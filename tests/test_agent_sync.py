@@ -125,6 +125,16 @@ class OwedMailTest(unittest.TestCase):
         self.sync("send", "--from", "claude", "--to", "codex", "--thread", "plan", "please review")
         self.assertIn("Codex has not replied", self.sync("watchdog", "check", "--max-minutes", "0"))
 
+    def test_telegram_ping_is_skipped_without_config(self):
+        spec = __import__("importlib.util").util.spec_from_file_location("sync_mod", SYNC)
+        mod = __import__("importlib.util").util.module_from_spec(spec)
+        os.environ["AGENT_SYNC_DIR"] = self.env["AGENT_SYNC_DIR"]
+        try:
+            spec.loader.exec_module(mod)
+            self.assertFalse(mod._ping_telegram("hello"))
+        finally:
+            os.environ.pop("AGENT_SYNC_DIR", None)
+
     @unittest.skipUnless(sys.platform == "darwin", "watchdog on/off uses macOS launchd")
     def test_watchdog_on_dry_run_writes_session_only_job(self):
         import plistlib

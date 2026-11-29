@@ -261,6 +261,42 @@ def fmt_owed(msgs):
             f"send any message on the same thread (use --no-reply if nothing else is needed):\n" + "\n".join(lines))
 
 
+def _read_env_var(path, name):
+    with open(os.path.expanduser(path)) as f:
+        for line in f:
+            if line.startswith(name + "="):
+                return line.split("=", 1)[1].strip().strip('"')
+    return None
+
+
+def _ping_telegram(text):
+    """Message the user from their Telegram bot when config.json has telegram_chat_id,
+    telegram_token_file and telegram_token_var. The token stays in that file. Returns True if sent."""
+    cfg = load_state(CONFIG) or {}
+    chat_id, token_file = cfg.get("telegram_chat_id"), cfg.get("telegram_token_file")
+    if not (chat_id and token_file):
+        return False
+    try:
+        import urllib.parse
+        import urllib.request
+        token = _read_env_var(token_file, cfg.get("telegram_token_var", "TELEGRAM_BOT_TOKEN"))
+        if not token:
+            return False
+        body = urllib.parse.urlencode({"chat_id": chat_id, "text": text}).encode()
+        with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/sendMessage", data=body, timeout=10) as r:
+            return json.load(r).get("ok", False)
+    except Exception as e:
+        print(f"telegram ping failed: {type(e).__name__}")
+        return False
+
+
+def _ping(text):
+    """macOS notification, plus a Telegram message when configured."""
+    if sys.platform == "darwin":
+        os.system("osascript -e " + json.dumps(f'display notification "{text}" with title "agent-sync"'))
+    return _ping_telegram(f"agent-sync: {text}")
+
+
 def watchdog_check(limit, notify):
     """Report replies owed for `limit`+ minutes; with notify, one macOS notification per message."""
     late = [(me, m) for me in AGENT_NAMES for m in owed(me) if _age_min(m) >= limit]
@@ -269,8 +305,8 @@ def watchdog_check(limit, notify):
     for me, m in late:
         text = f"{AGENT_NAMES[me]} has not replied to #{m['id']} ({m['thread']}) for {_age_min(m)} min"
         print(text)
-        if notify and m["id"] not in seen and sys.platform == "darwin":
-            os.system("osascript -e " + json.dumps(f'display notification "{text}" with title "agent-sync"'))
+        if notify and m["id"] not in seen:
+            _ping(text)
             seen.add(m["id"])
     save_state(seen_path, {"ids": sorted(seen)[-500:]})
     if not late:
@@ -391,6 +427,9 @@ def mail_cli(args):
             return watchdog_off()
         if action == "status":
             return watchdog_status()
+        if action == "test":
+            print("test ping sent" + (" (Telegram too)" if _ping("watchdog test: pings reach you here") else ""))
+            return 0
         return watchdog_check(limit, notify="--notify" in args)
     if args[0] == "inbox":
         me = args[args.index("--me") + 1]
