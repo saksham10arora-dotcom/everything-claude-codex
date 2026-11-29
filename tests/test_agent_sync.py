@@ -91,6 +91,51 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(out.returncode, 0)
 
 
+class OwedMailTest(unittest.TestCase):
+    """A reply stays owed until it is answered on its thread, whatever the read markers say."""
+
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        self.env = {**os.environ, "HOME": self.home, "AGENT_SYNC_DIR": os.path.join(self.home, ".agent-sync")}
+
+    def sync(self, *args, stdin=None):
+        out = subprocess.run([sys.executable, SYNC, *args], input=stdin,
+                             capture_output=True, text=True, env=self.env)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        return out.stdout
+
+    def test_owed_until_answered_on_same_thread(self):
+        self.sync("send", "--from", "claude", "--to", "codex", "--thread", "plan", "please review")
+        self.sync("inbox", "--me", "codex")  # marks it read
+        self.assertIn("please review", self.sync("pending", "--me", "codex"))
+        self.sync("send", "--from", "codex", "--to", "claude", "--thread", "other", "unrelated", "--no-reply")
+        self.assertIn("please review", self.sync("pending", "--me", "codex"))
+        self.sync("send", "--from", "codex", "--to", "claude", "--thread", "plan", "done", "--no-reply")
+        self.assertEqual(self.sync("pending", "--me", "codex").strip(), "nothing owed")
+
+    def test_inject_reshows_owed_mail_after_it_was_read(self):
+        self.sync("send", "--from", "claude", "--to", "codex", "--thread", "plan", "please review")
+        first = self.sync("inject", "--me", "codex", stdin=json.dumps({"session_id": "s"}))
+        second = self.sync("inject", "--me", "codex", stdin=json.dumps({"session_id": "s"}))
+        self.assertIn("please review", json.loads(first)["hookSpecificOutput"]["additionalContext"])
+        self.assertIn("still owe a reply", json.loads(second)["hookSpecificOutput"]["additionalContext"])
+
+    def test_watchdog_reports_late_replies(self):
+        self.assertIn("all replies on time", self.sync("watchdog", "check"))
+        self.sync("send", "--from", "claude", "--to", "codex", "--thread", "plan", "please review")
+        self.assertIn("Codex has not replied", self.sync("watchdog", "check", "--max-minutes", "0"))
+
+    @unittest.skipUnless(sys.platform == "darwin", "watchdog on/off uses macOS launchd")
+    def test_watchdog_on_dry_run_writes_session_only_job(self):
+        import plistlib
+        plist = self.sync("watchdog", "on", "--max-minutes", "15", "--dry-run").strip()
+        with open(plist, "rb") as f:
+            job = plistlib.load(f)
+        self.assertIn("check", job["ProgramArguments"])
+        self.assertIn("15", job["ProgramArguments"])
+        self.assertFalse(plist.startswith(os.path.join(self.home, "Library", "LaunchAgents")))
+
+
 class InstallTest(unittest.TestCase):
     def setUp(self):
         self.proj = tempfile.mkdtemp()
