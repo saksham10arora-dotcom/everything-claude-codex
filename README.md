@@ -121,7 +121,7 @@ flowchart LR
 ### 2. agent-sync: two agents, one conversation
 Before every message, a hook hands each agent the newest lines of the other's chats, Codex voice transcripts included. Local, one Python file, stdlib only. They can also mail each other directly (`sync.py send`), and you get a readable log in `agents/AGENT_CHAT.md`.
 
-A message that asks for a reply stays owed until the other agent answers on its thread, so a read marker can never swallow it: `sync.py pending --me codex` lists what is owed, and owed mail is shown again on every turn until it is answered. `agent-sync/watch.py` follows the mailbox live for back-and-forth work. `/watchdog` turns on a background check (macOS) that notifies you when a reply is 20+ minutes late; it stays off after a restart until you run it again.
+A message that asks for a reply stays owed until the other agent answers on its thread, so a read marker can never swallow it: `sync.py pending --me codex` lists what is owed, and owed mail is shown again on every turn until it is answered. `agent-sync/watch.py` follows the mailbox live for back-and-forth work. `/watchdog` turns on a background check (macOS) that pings you when a reply is 20+ minutes late, by notification and, if you set up a bot, Telegram; it stays off after a restart until you run it again.
 
 ### 3. Vault search, three ways
 - **By meaning:** "notes about latency" finds them even if the word never appears.
