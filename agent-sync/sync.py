@@ -25,7 +25,7 @@ HOME = os.path.expanduser("~")
 STATE_DIR = os.environ.get("AGENT_SYNC_DIR") or os.path.join(HOME, ".agent-sync")
 MAIL = os.path.join(STATE_DIR, "mail.jsonl")         # append-only agent-to-agent messages
 CONFIG = os.path.join(STATE_DIR, "config.json")      # {"chat_md": "<markdown file the user reads>"}
-SEND_LIMIT_PER_HOUR = 30                             # stops two agents ping-ponging forever
+SEND_LIMIT_PER_HOUR = int(os.environ.get("AGENT_SYNC_SEND_LIMIT", "30"))  # per agent; stops endless ping-pong; 0 = no limit
 AGENT_NAMES = {"claude": "Claude", "codex": "Codex"}
 USER_NAME = os.environ.get("AGENT_SYNC_USER", "the user")
 CLAUDE_GLOB = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(HOME, ".claude"), "projects/*/*.jsonl")
@@ -205,7 +205,7 @@ def send(sender, to, body, thread=None, reply_wanted=True):
     os.makedirs(STATE_DIR, exist_ok=True)
     msgs = _mail_all()
     hour_ago = _now() - timedelta(hours=1)
-    if sum(1 for m in msgs if m["from"] == sender and parse_ts(m["ts"]) > hour_ago) >= SEND_LIMIT_PER_HOUR:
+    if SEND_LIMIT_PER_HOUR and sum(1 for m in msgs if m["from"] == sender and parse_ts(m["ts"]) > hour_ago) >= SEND_LIMIT_PER_HOUR:
         print(f"refused: {sender} already sent {SEND_LIMIT_PER_HOUR} messages in the last hour")
         return None
     mid = (msgs[-1]["id"] + 1) if msgs else 1
@@ -226,6 +226,130 @@ def unread(me, mark=True):
     if mark and msgs:
         save_state(rp, {"last": msgs[-1]["id"]})
     return msgs
+
+
+OWED_WINDOW = timedelta(hours=48)   # older unanswered mail is history, not a debt
+WATCHDOG_LABEL = "dev.ecx.agent-sync-watchdog"
+
+
+def owed(me):
+    """Messages to `me` that want a reply and have no later message from `me` on the same thread.
+
+    Unlike unread(), this cannot be consumed by a read marker: a message stays owed until
+    it is actually answered on its thread.
+    """
+    msgs = _mail_all()
+    cutoff = _now() - OWED_WINDOW
+    last_from_me = {}
+    for m in msgs:
+        if m["from"] == me:
+            last_from_me[m["thread"]] = m["id"]
+    return [
+        m for m in msgs
+        if m["to"] == me and m["reply_wanted"] and parse_ts(m["ts"]) > cutoff
+        and last_from_me.get(m["thread"], 0) < m["id"]
+    ]
+
+
+def _age_min(m):
+    return int((_now() - parse_ts(m["ts"])).total_seconds() // 60)
+
+
+def fmt_owed(msgs):
+    lines = [f"#{m['id']} ({_age_min(m)} min ago, thread {m['thread']}): {m['body'][:600]}" for m in msgs]
+    return (f"[agent-sync] You still owe a reply on {len(msgs)} message(s). They stay listed until you "
+            f"send any message on the same thread (use --no-reply if nothing else is needed):\n" + "\n".join(lines))
+
+
+def watchdog_check(limit, notify):
+    """Report replies owed for `limit`+ minutes; with notify, one macOS notification per message."""
+    late = [(me, m) for me in AGENT_NAMES for m in owed(me) if _age_min(m) >= limit]
+    seen_path = os.path.join(STATE_DIR, "watchdog-notified.json")
+    seen = set((load_state(seen_path) or {}).get("ids", []))
+    for me, m in late:
+        text = f"{AGENT_NAMES[me]} has not replied to #{m['id']} ({m['thread']}) for {_age_min(m)} min"
+        print(text)
+        if notify and m["id"] not in seen and sys.platform == "darwin":
+            os.system("osascript -e " + json.dumps(f'display notification "{text}" with title "agent-sync"'))
+            seen.add(m["id"])
+    save_state(seen_path, {"ids": sorted(seen)[-500:]})
+    if not late:
+        print("all replies on time")
+    return 0
+
+
+def _watchdog_paths():
+    return (os.path.join(STATE_DIR, "bin", "sync.py"),
+            os.path.join(STATE_DIR, "launchd", WATCHDOG_LABEL + ".plist"),
+            os.path.join(STATE_DIR, "watchdog.log"))
+
+
+def _launchctl(*args):
+    import subprocess
+    return subprocess.run(["launchctl", *args], capture_output=True, text=True)
+
+
+def watchdog_on(limit, dry_run=False):
+    """Load the watchdog for this login session only (it is off again after a restart)."""
+    if sys.platform != "darwin":
+        print("watchdog on/off needs macOS launchd. Elsewhere, run 'sync.py watchdog check --notify' from cron.")
+        return 1
+    import plistlib
+    import shutil
+    script, plist, log = _watchdog_paths()
+    os.makedirs(os.path.dirname(script), exist_ok=True)
+    os.makedirs(os.path.dirname(plist), exist_ok=True)
+    # launchd jobs cannot read protected folders such as ~/Desktop, so run a copy from the state dir.
+    shutil.copy2(os.path.abspath(__file__), script)
+    with open(plist, "wb") as f:
+        plistlib.dump({
+            "Label": WATCHDOG_LABEL,
+            "ProgramArguments": [sys.executable, script, "watchdog", "check",
+                                 "--max-minutes", str(limit), "--notify"],
+            "EnvironmentVariables": {"AGENT_SYNC_DIR": STATE_DIR},
+            "StartInterval": 300,
+            "RunAtLoad": True,
+            "StandardOutPath": log,
+            "StandardErrorPath": log,
+        }, f)
+    if dry_run:
+        print(plist)
+        return 0
+    domain = f"gui/{os.getuid()}"
+    _launchctl("bootout", f"{domain}/{WATCHDOG_LABEL}")
+    result = _launchctl("bootstrap", domain, plist)
+    if result.returncode:
+        print(f"could not start the watchdog: {result.stderr.strip()}")
+        return 1
+    print(f"watchdog on: checks every 5 min and notifies when a reply is {limit}+ min late. "
+          "It stays off after a restart until you turn it on again.")
+    return 0
+
+
+def watchdog_off():
+    if sys.platform != "darwin":
+        print("watchdog on/off needs macOS launchd.")
+        return 1
+    _launchctl("bootout", f"gui/{os.getuid()}/{WATCHDOG_LABEL}")
+    print("watchdog off")
+    return 0
+
+
+def watchdog_status():
+    running = sys.platform == "darwin" and _launchctl("print", f"gui/{os.getuid()}/{WATCHDOG_LABEL}").returncode == 0
+    print(f"watchdog: {'on' if running else 'off'}")
+    log = _watchdog_paths()[2]
+    if os.path.exists(log):
+        with open(log) as f:
+            lines = [line.strip() for line in f if line.strip()]
+        if lines:
+            print(f"last check: {lines[-1]}")
+    for me in AGENT_NAMES:
+        msgs = owed(me)
+        oldest = max((_age_min(m) for m in msgs), default=0)
+        print(f"{AGENT_NAMES[me]} owes {len(msgs)} repl{'y' if len(msgs) == 1 else 'ies'}"
+              + (f", oldest {oldest} min" if msgs else ""))
+    return 0
 
 
 def fmt_mail(me, msgs):
@@ -253,6 +377,21 @@ def mail_cli(args):
             print("usage: sync.py send --from claude --to codex [--thread T] [--no-reply] \"message\"")
             return 2
         return 0 if send(opt("--from"), opt("--to"), body, opt("--thread"), "--no-reply" not in args) else 1
+    if args[0] == "pending":
+        me = args[args.index("--me") + 1]
+        msgs = owed(me)
+        print(fmt_owed(msgs) if msgs else "nothing owed")
+        return 0
+    if args[0] == "watchdog":
+        action = args[1] if len(args) > 1 and not args[1].startswith("--") else "check"
+        limit = int(args[args.index("--max-minutes") + 1]) if "--max-minutes" in args else 20
+        if action == "on":
+            return watchdog_on(limit, dry_run="--dry-run" in args)
+        if action == "off":
+            return watchdog_off()
+        if action == "status":
+            return watchdog_status()
+        return watchdog_check(limit, notify="--notify" in args)
     if args[0] == "inbox":
         me = args[args.index("--me") + 1]
         msgs = unread(me, mark=False)
@@ -295,11 +434,19 @@ def inject(me, session_id):
         state["since"] = turns[-1]["dt"].isoformat()
     save_state(state_path, state)
     parts = []
+    msgs = []
     try:
         msgs = unread(me, mark=False)
         if msgs:
             parts.append(fmt_mail(me, msgs))
             unread(me, mark=True)  # only after it is formatted: a crash never loses mail
+    except Exception:
+        pass
+    try:
+        shown = {m["id"] for m in msgs} if msgs else set()
+        still_owed = [m for m in owed(me) if m["id"] not in shown]
+        if still_owed:
+            parts.append(fmt_owed(still_owed[-5:]))  # re-shown every turn until answered
     except Exception:
         pass
     if turns:
@@ -346,7 +493,7 @@ def main():
     if sys.argv[1:2] == ["install"]:
         install(os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.getcwd()))
         return
-    if sys.argv[1:2] in (["send"], ["inbox"]):
+    if sys.argv[1:2] in (["send"], ["inbox"], ["pending"], ["watchdog"]):
         sys.exit(mail_cli(sys.argv[1:]))
     try:
         args = sys.argv[1:]

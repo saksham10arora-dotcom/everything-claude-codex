@@ -29,7 +29,7 @@ you talk to either agent  ->  both remember  ->  your notes answer  ->  your pho
 
 | Included | Count | What it gives you |
 |---|---:|---|
-| Skills | **19** | `/boot`, `/daily`, `/weekly`, `/catchup`, `/standup`, `/opps`, `/outreach`, `/content`, `/ship`, `/video-notes`, `/wiki` and more |
+| Skills | **20** | `/boot`, `/daily`, `/weekly`, `/catchup`, `/standup`, `/opps`, `/outreach`, `/content`, `/ship`, `/video-notes`, `/wiki`, `/watchdog` and more |
 | Hooks | **21** | Memory loading, tests before "done", a health check at every session start, a working danger guard, MCP health checks, AI-tell guard |
 | Search engines | **3** | By meaning (ChromaDB), by relationship (LightRAG graph), by image (CLIP over your slides and screenshots) |
 | Agents, one memory | **2** | Claude Code and Codex read the same memory and see each other's latest messages |
@@ -87,8 +87,8 @@ If ECX saves you time, a [star](https://github.com/saksham10arora-dotcom/everyth
 ```text
 everything-claude-codex/
 |-- agent-sync/      Claude <-> Codex: each sees the other's newest messages, plus agent-to-agent mail
-|-- skills/          19 skills: boot, daily, weekly, catchup, standup, opps, outreach, email, content, brand, resume,
-|                    money, project, summary, ship, tldr, wiki, wiki-health, video-notes
+|-- skills/          20 skills: boot, daily, weekly, catchup, standup, opps, outreach, email, content, brand, resume,
+|                    money, project, summary, ship, tldr, wiki, wiki-health, video-notes, watchdog
 |-- hooks/           tests before done, guard, MCP health, session memory, inbox, archive, AI-tell guard, usage
 |-- vault-search/    3 MCP servers (meaning, graph, router) + image search + nightly indexers
 |-- phone-vault/     after-every-reply GitHub sync, phone capture auto-merge, cloud boot rules
@@ -120,6 +120,8 @@ flowchart LR
 
 ### 2. agent-sync: two agents, one conversation
 Before every message, a hook hands each agent the newest lines of the other's chats, Codex voice transcripts included. Local, one Python file, stdlib only. They can also mail each other directly (`sync.py send`), and you get a readable log in `agents/AGENT_CHAT.md`.
+
+A message that asks for a reply stays owed until the other agent answers on its thread, so a read marker can never swallow it: `sync.py pending --me codex` lists what is owed, and owed mail is shown again on every turn until it is answered. `agent-sync/watch.py` follows the mailbox live for back-and-forth work. `/watchdog` turns on a background check (macOS) that notifies you when a reply is 20+ minutes late; it stays off after a restart until you run it again.
 
 ### 3. Vault search, three ways
 - **By meaning:** "notes about latency" finds them even if the word never appears.
