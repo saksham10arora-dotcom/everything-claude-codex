@@ -20,6 +20,8 @@ BLOCK = [
 ]
 ASK = [
     (r"\brm\s+-[a-zA-Z]*r[a-zA-Z]*f|\brm\s+-[a-zA-Z]*f[a-zA-Z]*r", "deletes files recursively"),
+    (r"\b(curl|wget)\b[^|;&\n]*\|\s*(sudo\s+(-\S+\s+)*)?(\S*/)?(sh|bash|zsh)\b",
+     "pipes a download straight into a shell"),
     (r"\bsudo\b", "runs as root"),
     (r"\bgit\s+push\b.*(--force\b|-f\b|\s\+\S)", "force-pushes and can overwrite history"),
     (r"\bgit\s+reset\s+--hard\b", "throws away uncommitted work"),
