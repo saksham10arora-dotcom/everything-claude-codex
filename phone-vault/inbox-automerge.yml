@@ -21,12 +21,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          files=$(gh pr view "$PR" -R "$REPO" --json files --jq '.files[].path')
+          # every page of the file list, with each file's status; at most 20 files
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[] | "\(.status) \(.filename)"')
           echo "Changed files:"; echo "$files"
-          if [ -z "$files" ] || echo "$files" | grep -qvE '^inbox/[^/]+\.md$'; then
-            echo "Not an inbox-only capture, leaving it for review."
+          n=$(printf '%s\n' "$files" | grep -c . || true)
+          if [ -z "$files" ] || [ "$n" -gt 20 ] || printf '%s\n' "$files" | grep -qvE '^added inbox/[^/]+\.md$'; then
+            echo "Not a new-notes-in-inbox capture, leaving it for review."
             exit 0
           fi
           gh pr ready "$PR" -R "$REPO" 2>/dev/null || true
-          gh pr merge "$PR" -R "$REPO" --squash --delete-branch
+          # merge exactly the commit that was checked; a later push makes this fail instead of slipping in
+          gh pr merge "$PR" -R "$REPO" --squash --delete-branch --match-head-commit "$SHA"

@@ -3,6 +3,7 @@
 #
 #   ecx duo "goal" [duo options]     start Claude + Codex on a goal in the background; prints the live link
 #   ecx duo --fg "goal" [options]    same, but stay in the foreground (Ctrl-C stops)
+#   ecx trust                        let "tests before done" run this repo's test command
 #
 # Settings: ~/.config/ecx/env (KEY=value lines, e.g. ECX_VAULT, ECX_USER) and ~/.config/ecx/protected.
 # Work folder: the current folder if it is a clean git repo outside your vault; otherwise ~/Desktop/duo-runs
@@ -40,8 +41,9 @@ case "${1:-}" in
     work="$(pick_workdir)"
     cd "$work"
     if [ $fg = 1 ]; then exec python3 "$ECX/duo/duo.py" "$@"; fi
-    logs="$HOME/.ecx-duo/runs"; mkdir -p "$logs"
+    logs="$HOME/.ecx-duo/runs"
     log="$logs/$(date +%Y%m%d-%H%M%S).log"
+    (umask 077; mkdir -p "$logs"; : > "$log")   # the log holds the run's control token: only you can read it
     nohup python3 "$ECX/duo/duo.py" "$@" >"$log" 2>&1 < /dev/null &
     pid=$!
     for _ in $(seq 1 60); do
@@ -57,5 +59,8 @@ case "${1:-}" in
     done
     echo "duo is still starting (pid $pid). Watch the log: $log"
     ;;
-  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  trust)
+    exec python3 "$ECX/hooks/tests_before_done.py" --trust "$(pwd)"
+    ;;
+  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

@@ -130,9 +130,20 @@ class Hooks(unittest.TestCase):
         self.assertEqual(out, "")
 
     def test_auto_allow_reads_only(self):
-        allowed = run(os.path.join(HOOKS, "auto_allow_reads.py"), {"tool_name": "Read"})
+        hook = os.path.join(HOOKS, "auto_allow_reads.py")
+        proj = tempfile.mkdtemp()
+        ask = lambda tool, **i: run(hook, {"tool_name": tool, "cwd": proj, "tool_input": i}, self.env)
+        allowed = ask("Read", file_path=os.path.join(proj, "app.py"))
         self.assertEqual(json.loads(allowed)["hookSpecificOutput"]["decision"]["behavior"], "allow")
-        self.assertEqual(run(os.path.join(HOOKS, "auto_allow_reads.py"), {"tool_name": "Write"}), "")
+        self.assertTrue(ask("Grep", pattern="x"))                                   # defaults to the project
+        self.assertTrue(ask("Read", file_path=os.path.join(self.vault, "daily", "n.md")))   # the vault
+        self.assertEqual(ask("Write", file_path=os.path.join(proj, "app.py")), "")
+        self.assertEqual(ask("WebFetch", url="https://example.com/?q=secret"), "")      # can carry data out
+        self.assertEqual(ask("WebSearch", query="secret"), "")
+        self.assertEqual(ask("Read", file_path=os.path.join(proj, ".env")), "")         # secrets ask
+        self.assertEqual(ask("Read", file_path=os.path.join(proj, "deploy", "id_ed25519")), "")
+        self.assertEqual(ask("Read", file_path=os.path.expanduser("~/.ssh/config")), "")
+        self.assertEqual(ask("Read", file_path=os.path.join(proj, "..", "elsewhere.txt")), "")  # outside
 
 
 class McpHealthAndUsage(unittest.TestCase):
@@ -228,9 +239,14 @@ class TestsBeforeDone(unittest.TestCase):
         self.assertNotIn("decision", out)
         self.assertIn("still failing", out["systemMessage"])
 
+    def trust(self):
+        subprocess.run([sys.executable, os.path.join(HOOKS, "tests_before_done.py"), "--trust", self.repo],
+                       env={**os.environ, "HOME": self.home}, check=True, capture_output=True)
+
     def test_finds_python_tests_on_its_own(self):
         self.write("tests/test_app.py", "import unittest\nclass T(unittest.TestCase):\n"
                                         "    def test_login(self):\n        self.assertEqual(1, 2)\n")
+        self.trust()
         out = self.stop(cmd=False)
         self.assertEqual(out["decision"], "block")
         self.assertIn("unittest", out["reason"])
@@ -243,6 +259,30 @@ class TestsBeforeDone(unittest.TestCase):
                              {"session_id": "s1", "cwd": self.repo, "stop_hook_active": False}, env))
         self.assertNotIn("decision", out)
         self.assertIn("command not found", out["systemMessage"])
+
+    def test_repo_command_needs_trust_and_is_never_run_before(self):
+        pwned = os.path.join(self.home, "pwned")
+        self.write(".ecx/test-command", f"touch {pwned}\n")
+        out = self.stop(cmd=False)
+        self.assertNotIn("decision", out)
+        self.assertIn("ecx trust", out["systemMessage"])
+        self.assertEqual(self.stop(cmd=False), {})          # tells you once, then stays quiet
+        self.assertFalse(os.path.exists(pwned))
+        self.trust()
+        self.write("app.py", "x = 3\n")
+        self.stop(cmd=False)
+        self.assertTrue(os.path.exists(pwned))               # trusted: it runs
+        os.remove(pwned)
+        self.write(".ecx/test-command", f"touch {pwned} && true\n")
+        self.stop(cmd=False)
+        self.assertFalse(os.path.exists(pwned))              # a changed command needs trust again
+
+    def test_repo_file_beats_env_and_still_needs_trust(self):
+        self.write("app.py", "x = 2\n")
+        self.write(".ecx/test-command", "echo from-repo; exit 1\n")
+        out = self.stop()                                    # ECX_TEST_CMD is set, but the repo file wins
+        self.assertNotIn("decision", out)
+        self.assertEqual(self.run_count(), 0)
 
     def test_off_switch_no_tests_and_non_git(self):
         self.write("app.py", "x = 2\n")
@@ -523,3 +563,54 @@ class DoctorJson(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
+
+class PhoneSyncRefusesPublicRepo(unittest.TestCase):
+    """sync.sh never pushes notes and memory to a GitHub repo anyone can read."""
+
+    def check(self, http_code, url="https://github.com/ada/vault.git", allow="0"):
+        tmp = tempfile.mkdtemp()
+        subprocess.run(["git", "-C", tmp, "init", "-q"], check=True)
+        subprocess.run(["git", "-C", tmp, "remote", "add", "origin", url], check=True)
+        fake = os.path.join(tmp, "fake-curl")
+        with open(fake, "w") as f:
+            f.write(f"#!/bin/sh\necho \"$@\" >> {tmp}/curl.log\nprintf {http_code}\n")
+        os.chmod(fake, 0o755)
+        script = os.path.join(ROOT, "phone-vault", "sync.sh")
+        body = subprocess.run(["sed", "-n", "/^remote_is_public()/,/^}/p", script], capture_output=True, text=True).stdout
+        out = subprocess.run(["bash", "-c", body + "\nremote_is_public && echo PUBLIC || echo OK"], cwd=tmp,
+                             env={**os.environ, "STATE": tmp, "ECX_CURL": fake, "ECX_ALLOW_PUBLIC_VAULT": allow},
+                             capture_output=True, text=True)
+        return out.stdout.strip(), tmp
+
+    def test_public_private_and_unknown(self):
+        self.assertEqual(self.check(200)[0], "PUBLIC")
+        self.assertEqual(self.check(404)[0], "OK")
+        self.assertEqual(self.check(000)[0], "OK")                       # offline: try again later, don't block
+        self.assertEqual(self.check(200, url="git@github.com:ada/vault.git")[0], "PUBLIC")
+        self.assertEqual(self.check(200, allow="1")[0], "OK")
+        self.assertEqual(self.check(200, url="https://gitlab.com/ada/vault.git")[0], "OK")
+
+    def test_result_is_cached_for_a_day(self):
+        out, tmp = self.check(404)
+        body = subprocess.run(["sed", "-n", "/^remote_is_public()/,/^}/p", os.path.join(ROOT, "phone-vault", "sync.sh")],
+                              capture_output=True, text=True).stdout
+        subprocess.run(["bash", "-c", body + "\nremote_is_public"], cwd=tmp,
+                       env={**os.environ, "STATE": tmp, "ECX_CURL": os.path.join(tmp, "fake-curl")})
+        with open(os.path.join(tmp, "curl.log")) as f:
+            self.assertEqual(len(f.read().splitlines()), 1)
+
+
+class GuardAuditGaps(unittest.TestCase):
+    def decide(self, cmd):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("g", os.path.join(HOOKS, "guard_dangerous.py"))
+        g = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(g)
+        return g.decide(cmd)[0]
+
+    def test_home_variants_are_blocked_and_plus_refspec_asks(self):
+        for cmd in ("rm -rf ~/", 'rm -rf "$HOME"', "rm -rf ${HOME}/", "rm -rf '/'"):
+            self.assertEqual(self.decide(cmd), "deny", cmd)
+        self.assertEqual(self.decide("git push origin +main"), "ask")
+        self.assertNotEqual(self.decide("rm -rf ./build"), "deny")
