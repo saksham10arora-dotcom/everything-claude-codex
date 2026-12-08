@@ -11,7 +11,8 @@ Runs only in a git repo, only when something changed since the last green run
 (HEAD, tracked changes, untracked files), and only when it finds a test command:
     .ecx/test-command   one line in the repo ("off" turns the hook off there)
     $ECX_TEST_CMD
-    package.json "test" script, bun.lockb/bun.lock (bun test), deno.json(c)
+    package.json "test" script (pnpm or yarn when their lockfile is there, else npm),
+    bun.lockb/bun.lock (bun test), deno.json(c)
     (deno test), pytest config, tests/ with test_*.py,
     Cargo.toml, go.mod, a Makefile with a "test:" target
 A command that comes from the repo (.ecx/test-command or one found on its own) runs
@@ -86,6 +87,10 @@ def test_command(root):
         except ValueError:
             script = ""
         if script and "no test specified" not in script:
+            if has("pnpm-lock.yaml"):
+                return "pnpm test"
+            if has("yarn.lock"):
+                return "yarn test"
             return "npm test --silent"
     if has("pytest.ini") or has("conftest.py") or "[tool.pytest" in read(root, "pyproject.toml"):
         return "python3 -m pytest -q"

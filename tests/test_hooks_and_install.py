@@ -320,6 +320,15 @@ class DetectBunAndDeno(unittest.TestCase):
         pkg = '{"scripts": {"test": "jest"}}\n'
         self.assertEqual(self.detect({"package.json": pkg, "bun.lockb": ""}), "npm test --silent")
 
+    def test_lockfile_picks_pnpm_or_yarn_and_falls_back_to_npm(self):
+        pkg = '{"scripts": {"test": "jest"}}\n'
+        self.assertEqual(self.detect({"package.json": pkg, "pnpm-lock.yaml": ""}), "pnpm test")
+        self.assertEqual(self.detect({"package.json": pkg, "yarn.lock": ""}), "yarn test")
+        self.assertEqual(self.detect({"package.json": pkg, "package-lock.json": "{}"}), "npm test --silent")
+        self.assertEqual(self.detect({"package.json": pkg}), "npm test --silent")
+        # A lockfile alone, with no test script, still means there's nothing to run.
+        self.assertIsNone(self.detect({"package.json": "{}\n", "pnpm-lock.yaml": ""}))
+
     def test_existing_detections_win_over_bun_and_deno(self):
         self.assertEqual(self.detect({"bun.lock": "", "pytest.ini": ""}), "python3 -m pytest -q")
         self.assertEqual(self.detect({"deno.json": "{}\n", "conftest.py": ""}), "python3 -m pytest -q")
