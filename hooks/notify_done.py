@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Stop hook: macOS notification when a reply that took a while is done
+"""Stop hook: desktop notification when a reply that took a while is done
 (idea from affaan-m/ECC, rewritten small). Quick replies stay silent.
+macOS uses osascript; Linux uses notify-send when it's installed.
 """
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -79,8 +81,15 @@ def main():
     project = os.path.basename((hook.get("cwd") or "").rstrip("/")) or "Claude"
     body = " ".join(reply.split())[:140] or "Done"
     mins = f"{int(secs // 60)}m {int(secs % 60)}s" if secs >= 60 else f"{int(secs)}s"
-    script = f"display notification {json.dumps(body)} with title {json.dumps('Claude done · ' + project)} subtitle {json.dumps('took ' + mins)}"
-    subprocess.run(["osascript", "-e", script], timeout=5, capture_output=True)
+    notify("Claude done · " + project, "took " + mins, body)
+
+
+def notify(title, subtitle, body):
+    if sys.platform == "darwin":
+        script = f"display notification {json.dumps(body)} with title {json.dumps(title)} subtitle {json.dumps(subtitle)}"
+        subprocess.run(["osascript", "-e", script], timeout=5, capture_output=True)
+    elif sys.platform.startswith("linux") and shutil.which("notify-send"):
+        subprocess.run(["notify-send", title, f"{subtitle}: {body}"], timeout=5, capture_output=True)
 
 
 if __name__ == "__main__":
