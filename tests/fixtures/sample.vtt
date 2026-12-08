@@ -1,0 +1,10 @@
+WEBVTT
+
+00:00:01.000 --> 00:00:04.000
+<c>hello</c> <c>world</c> this is
+
+00:00:04.000 --> 00:00:08.000
+world this is a test
+
+00:00:35.000 --> 00:00:39.000
+a test of chunking captions
