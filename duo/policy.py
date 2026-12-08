@@ -44,6 +44,9 @@ OUTWARD = [  # card: sends, publishes, deploys or reaches another machine. Fail 
     (r"\bcurl\b.*(\s-X\s*(POST|PUT|PATCH|DELETE)|--request\s+(POST|PUT|PATCH|DELETE)|\s--data|\s-d|\s--json|\s-F|\s--form"
      r"|\s-T\s|--upload-file)", "sends data to the internet"),
     (r"\bwget\b.*--post", "sends data to the internet"),
+    (r"\|\s*(sudo\s+)?(\S*/)?((ba|z|da|k|fi)?sh|python[0-9.]*|node|perl|ruby|bun|deno|php|osascript)\b",
+     "pipes text into an interpreter that runs it"),
+    (r"\b(curl|wget|http|https|xh)\b[^|;&]*https?://[^\s'\"]*\?", "sends data in a URL query string"),
     (r"\b(http|https|xh)\s+(POST|PUT|PATCH|DELETE)\b", "sends data to the internet"),
     (r"publish|deploy|release", "may publish, deploy or release something"),
     (r"\b(docker|podman)\b.*\bpush\b", "pushes an image"),
@@ -70,6 +73,10 @@ DESTRUCTIVE = [  # card: discards work, rewrites history, or switches the branch
 READ_ONLY = ("cd", "ls", "cat", "head", "tail", "wc", "grep", "rg", "git status", "git log", "git diff", "git show",
              "git ls-files", "git rev-parse", "git blame", "git grep", "du", "df", "date", "uname",
              "pwd", "echo", "tree", "which", "python --version", "python3 --version", "node --version", "file", "stat")
+WRITE_WORDS = re.compile(r"(^|[_\-.])(send|post|create|update|delete|remove|write|set|put|add|publish|click|submit|"
+                         r"schedule|move|rename|upload|execute|exec|run|trash|archive|merge|approve|reply|forward|share|"
+                         r"invite|pay|buy|order|book|edit|insert|patch|modify|launch|start|stop|kill|deploy|type|fill|"
+                         r"press|navigate|install|grant|revoke|transfer|cancel|close|open)([_\-.]|$)", re.I)
 READ_VERBS = re.compile(r"^(get|list|search|read|fetch|query|find|describe|status|whoami|lookup|count|check|health|"
                         r"recall|view|show|explain|path|smart_search|graph_search)", re.I)
 CLAUDE_SAFE = {"Task", "Agent", "TodoWrite", "TodoRead", "ToolSearch", "Skill", "LSP", "EnterPlanMode", "ExitPlanMode",
@@ -85,6 +92,10 @@ def unwrap(cmd):
         return m.group("body").replace('\\"', '"')
     m = BARE_WRAPPER.match(cmd or "")
     return m.group("body") if m else (cmd or "")
+
+
+SECRET_FILE = re.compile(r"(^|/)(\.env[^/]*|keys\.env|\.netrc|\.pgpass|id_[a-z0-9]+|[^/]*\.(pem|key|p12|pfx))$"
+                         r"|(^|/)\.(ssh|aws|gnupg|kube|docker)(/|$)", re.I)
 
 
 def _abs(path, ctx):
@@ -135,6 +146,8 @@ def _args_of(words, names):
     while i < len(words):
         w = words[i]
         name = None
+        if os.path.basename(w) in names and w not in SEPARATORS:
+            w = os.path.basename(w)
         if w in names:
             name, i = w, i + 1
         elif w == "git" and i + 1 < len(words) and words[i + 1] in names:
@@ -190,6 +203,21 @@ def _structure(cmd, ctx):
     words = _words(words_src)
     if words is None:
         return "has quoting duo cannot read"
+    for name, args in _args_of(words, {"cp", "install", "sed", "dd"}):
+        files = [a for a in args if not a.startswith("-")]
+        if name == "dd":
+            for a in args:
+                if a.startswith("of=") and _risky_target(a[3:], ctx):
+                    return f"overwrites {a[3:]} with dd"
+        elif name == "sed":
+            if any(a.startswith("-i") or a.startswith("--in-place") for a in args):
+                for t in files[1:]:
+                    if _risky_target(t, ctx):
+                        return f"edits {t} in place, which was there before this run"
+        elif len(files) >= 2:
+            dest = _abs(files[-1], ctx)
+            if not _inside(dest, ctx.workdir) or (not os.path.isdir(dest) and _existed(dest, ctx)):
+                return f"replaces {files[-1]}, which was there before this run"
     for name, args in _args_of(words, {"rm", "mv"}):
         files = [a for a in args if not a.startswith("-")]
         if name == "rm":
@@ -213,7 +241,8 @@ def _structure(cmd, ctx):
 
 TESTS = ("pytest", "python -m pytest", "python3 -m pytest", "python -m unittest", "python3 -m unittest", "npm test",
          "npm run test", "yarn test", "pnpm test", "cargo test", "go test", "make test", "bun test")
-SAFE_PIPE_TARGETS = ("head", "tail", "wc", "grep", "rg", "uniq", "cut", "cat", "less", "awk", "sed -n", "tr")
+SAFE_PIPE_TARGETS = ("head", "tail", "wc", "grep", "rg", "uniq", "cut", "cat", "less", "sed -n", "tr")
+SED_PRINT = re.compile(r"sed -n\s+(['\"]?)(\d+|\$)(,(\d+|\$))?p\1(\s+[^\s-]\S*)*$")  # sed -n '1,40p' file only
 ENV_PREFIX = re.compile(r"^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+")
 
 
@@ -226,7 +255,7 @@ def _read_only(cmd, ctx):
         if not _inside(_abs(m.group(1).strip("'\""), ctx), run_folder):
             return False
         c = c.replace(m.group(0), " ")
-    if re.search(r">|`|\$\(|\btee\b|\bsed\s+-i|\s-o\s|--output", c):
+    if re.search(r">|`|\$\(|\btee\b|\bsed\s+-i|\s-o\s|--output|--pre\b|--ext-diff|--textconv", c):
         return False
     for part in re.split(r"&&|\|\||;|\||&|\n", c):
         p = ENV_PREFIX.sub("", part.strip().strip("()").strip())
@@ -234,6 +263,8 @@ def _read_only(cmd, ctx):
             continue
         if not any(p == r or p.startswith(r + " ") for r in READ_ONLY + TESTS + SAFE_PIPE_TARGETS):
             return False
+        if p.startswith("sed -n") and not SED_PRINT.match(p):
+            return False                                   # sed scripts can write files (w) or run commands (e)
     return True
 
 
@@ -259,7 +290,11 @@ def _file(req, ctx):
     p = _abs(req.input.get("path", ""), ctx)
     t = req.tool
     if t == "read":
-        return "allow", ""
+        if SECRET_FILE.search(p):
+            return "card", f"This reads {p}, which looks like a secrets file."
+        if _inside(p, ctx.workdir) or any(_inside(p, r) for r in ctx.readable):
+            return "allow", ""
+        return "card", f"This reads {p}, outside the work folder."
     run_folder = os.path.join(ctx.workdir, ".duo")
     if ctx.phase == "plan" and not _inside(p, run_folder):
         return "block", "The plan is not approved yet. Write notes in the run folder."
@@ -284,9 +319,11 @@ def classify(req, ctx):
     if req.tool == "mcp" or req.tool.startswith("mcp__"):
         name = req.input.get("name") or req.tool
         last = re.split(r"__|\.|/", name)[-1]
-        if READ_VERBS.match(last):
+        if READ_VERBS.match(last) and not WRITE_WORDS.search(last):
             return "allow", ""
         return "card", f"The tool {name} may act outside this folder (send, post, click, change or schedule)."
+    if req.tool == "web" and "?" in (req.input.get("url") or "") and "://" in (req.input.get("url") or ""):
+        return "card", "This fetches a URL with a query string, which can carry data out."
     if req.tool in CLAUDE_SAFE:
         return "allow", ""
     return "card", f"duo does not know the tool {req.tool}, so it asks first."

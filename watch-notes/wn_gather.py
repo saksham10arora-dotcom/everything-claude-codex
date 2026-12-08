@@ -9,7 +9,7 @@ the Claude plan instead of fighting congested free VLM APIs.
 Usage:
   python wn_gather.py <youtube-url-or-id> --label ep2 --out-dir <notes-folder>
 """
-import argparse, glob, json, os, shutil, subprocess, sys, tempfile
+import argparse, glob, json, os, re, shutil, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wn_frames
 
@@ -60,6 +60,7 @@ def main():
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--max-frames", type=int, default=8)
     a = ap.parse_args()
+    a.label = re.sub(r"[^A-Za-z0-9_-]", "-", a.label)[:80] or "video"   # used in file names: no ../ or slashes
 
     img = os.path.join(a.out_dir, "hover-notes-images")
     os.makedirs(img, exist_ok=True)
@@ -69,7 +70,7 @@ def main():
         vid = download(url, tmp)
         m = meta(tmp)
         frames = wn_frames.extract_keyframes(vid, img, a.label, 3.0, 5, a.max_frames)
-        tpath = f"/tmp/{a.label}-transcript.txt"
+        tpath = os.path.join(tempfile.mkdtemp(prefix="wn-transcript-"), f"{a.label}-transcript.txt")  # private, unique
         lang = transcript(m.get("id", ""), tpath)
         print(json.dumps({
             "meta": m,

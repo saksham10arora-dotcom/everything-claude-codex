@@ -25,6 +25,26 @@ fi
 trap 'rm -rf "$LOCK"' EXIT
 cd "$VAULT" || { log "vault missing"; exit 0; }
 
+# Refuse to push if the GitHub repo is public (memory and notes would be published).
+# An unauthenticated API call sees a private repo as 404. Checked at most once a day.
+# ECX_ALLOW_PUBLIC_VAULT=1 skips the check if you really want a public vault.
+remote_is_public() {
+  [ "${ECX_ALLOW_PUBLIC_VAULT:-0}" = "1" ] && return 1
+  local url slug code cache="$STATE/visibility"
+  url=$(git remote get-url origin 2>/dev/null) || return 1
+  slug=$(printf '%s' "$url" | sed -nE 's#^(https://github\.com/|git@github\.com:)([^/]+/[^/]+)$#\2#p' | sed 's/\.git$//')
+  [ -n "$slug" ] || return 1                                   # not GitHub: can't check
+  if [ -n "$(find "$cache" -mmin -1440 2>/dev/null)" ]; then
+    [ "$(cat "$cache")" = "public:$slug" ]; return
+  fi
+  code=$("${ECX_CURL:-curl}" -s -o /dev/null -w '%{http_code}' --max-time 10 "https://api.github.com/repos/$slug") || return 1
+  case "$code" in
+    200) echo "public:$slug" > "$cache"; return 0 ;;
+    404) echo "private:$slug" > "$cache"; return 1 ;;
+    *)   return 1 ;;                                           # offline or rate-limited: try again next run
+  esac
+}
+
 run_once() {
   if [ "$(git rev-parse --abbrev-ref HEAD 2>/dev/null)" != "master" ]; then log "skip: not on master"; return; fi
   if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ] || [ -f .git/MERGE_HEAD ]; then log "skip: git busy"; return; fi
@@ -59,6 +79,11 @@ run_once() {
     return
   fi
   if [ "$(git rev-list --count origin/master..master 2>/dev/null)" != "0" ]; then
+    if remote_is_public; then
+      log "REFUSED: the vault's GitHub repo is public, so nothing was pushed. Make it private (or set ECX_ALLOW_PUBLIC_VAULT=1)."
+      osascript -e 'display notification "Your vault repo is PUBLIC, so sync stopped. Make it private." with title "vault-sync"' >/dev/null 2>&1
+      return
+    fi
     if git push -q origin master >>"$LOG" 2>&1; then log "pushed"; else log "push failed (offline?)"; fi
   fi
 }

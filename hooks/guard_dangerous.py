@@ -10,7 +10,8 @@ import re
 import sys
 
 BLOCK = [
-    (r"\brm\s+-[a-zA-Z]*[rf][a-zA-Z]*\s+(-\S+\s+)*(/|~|\$HOME|/\*|~/\*)(\s|$)", "deletes your whole disk or home folder"),
+    (r"\brm\s+-[a-zA-Z]*[rf][a-zA-Z]*\s+(-\S+\s+)*['\"]?(/|~/?|\$\{?HOME\}?/?|/\*|~/\*|\$\{?HOME\}?/\*)['\"]?(\s|$)",
+     "deletes your whole disk or home folder"),
     (r"\bfind\s+(-\S+\s+)*(/|~|~/|\$HOME|\$HOME/|/\*|~/\*)(\s+.*)?\s+['\"]?-delete\b", "deletes your whole disk or home folder"),
     (r"\bmkfs(\.\w+)?\b", "formats a disk"),
     (r"\bdd\b.*\bof=/dev/(disk|sd|nvme)", "overwrites a raw disk"),
@@ -20,7 +21,7 @@ BLOCK = [
 ASK = [
     (r"\brm\s+-[a-zA-Z]*r[a-zA-Z]*f|\brm\s+-[a-zA-Z]*f[a-zA-Z]*r", "deletes files recursively"),
     (r"\bsudo\b", "runs as root"),
-    (r"\bgit\s+push\b.*(--force\b|-f\b)", "force-pushes and can overwrite history"),
+    (r"\bgit\s+push\b.*(--force\b|-f\b|\s\+\S)", "force-pushes and can overwrite history"),
     (r"\bgit\s+reset\s+--hard\b", "throws away uncommitted work"),
     (r"\bDROP\s+(TABLE|DATABASE)\b|\bTRUNCATE\s+TABLE\b", "deletes database data"),
     (r"\bchmod\s+(-R\s+)?777\b", "makes files writable by everyone"),

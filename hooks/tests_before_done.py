@@ -14,6 +14,12 @@ Runs only in a git repo, only when something changed since the last green run
     package.json "test" script, bun.lockb/bun.lock (bun test), deno.json(c)
     (deno test), pytest config, tests/ with test_*.py,
     Cargo.toml, go.mod, a Makefile with a "test:" target
+A command that comes from the repo (.ecx/test-command or one found on its own) runs
+only after you trust that repo: `ecx trust` (or `python3 tests_before_done.py --trust`)
+in the repo. Trust is stored outside the repo, in ~/.ecx/trusted.json, and is tied to
+the exact command, so a changed command must be trusted again. Until then the hook
+tells you once and does nothing, so a cloned repo can't run its own code through it.
+$ECX_TEST_CMD is yours, so it needs no trust.
 If the test runner itself is missing (exit 127) it tells you instead of blocking.
 After 3 failed tries in a row it lets the agent stop and tells you, instead of
 looping. Turn it off everywhere with ECX_TEST_ON_STOP=0.
@@ -27,6 +33,7 @@ import subprocess
 import sys
 
 STATE = os.path.expanduser("~/.ecx/state/tests-before-done.json")
+TRUST = os.path.expanduser("~/.ecx/trusted.json")
 MAX_TRIES = int(os.environ.get("ECX_TEST_MAX_TRIES", "3"))
 TIMEOUT = int(os.environ.get("ECX_TEST_TIMEOUT", "300"))
 TAIL = 40                                      # lines of test output handed back to the agent
@@ -121,6 +128,41 @@ def say(**out):
     print(json.dumps(out))
 
 
+def digest(cmd):
+    return hashlib.sha256(cmd.encode()).hexdigest()
+
+
+def load_trust():
+    try:
+        with open(TRUST) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def is_trusted(root, cmd):
+    if os.environ.get("ECX_TEST_CMD") and cmd == os.environ["ECX_TEST_CMD"] \
+            and not read(root, os.path.join(".ecx", "test-command")).strip():
+        return True                             # set by the user, not by the repo
+    return load_trust().get(os.path.realpath(root)) == digest(cmd)
+
+
+def trust(path):
+    root = toplevel(path)
+    cmd = test_command(root) if root else None
+    if not cmd or cmd == "off":
+        print("No test command found here, so there is nothing to trust.")
+        return 1
+    data = load_trust()
+    data[os.path.realpath(root)] = digest(cmd)
+    os.makedirs(os.path.dirname(TRUST), exist_ok=True)
+    with open(TRUST, "w") as f:
+        json.dump(data, f, indent=1)
+    os.chmod(TRUST, 0o600)
+    print(f"Trusted {root}: tests before done will run `{cmd}` here.")
+    return 0
+
+
 def main():
     if os.environ.get("ECX_TEST_ON_STOP") == "0":
         return
@@ -134,6 +176,16 @@ def main():
         return
 
     state = load()
+    if not is_trusted(root, cmd):
+        nagged = state.setdefault("nagged", {})
+        key = os.path.realpath(root) + ":" + digest(cmd)
+        if key not in nagged:
+            nagged[key] = 1
+            save(state)
+            say(systemMessage=f"ECX: tests before done is off in {root}. Its test command (`{cmd}`) comes from "
+                              "the repo, and ECX doesn't run a repo's own commands until you trust it. "
+                              "To turn it on here, run `ecx trust` in this repo.")
+        return
     session = payload.get("session_id") or "?"
     if not payload.get("stop_hook_active"):    # a new turn, not a retry we caused: reset the count
         state["tries"].pop(session, None)
@@ -179,6 +231,8 @@ def main():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--trust":
+        sys.exit(trust(sys.argv[2] if len(sys.argv) > 2 else os.getcwd()))
     try:
         main()
     except Exception:
