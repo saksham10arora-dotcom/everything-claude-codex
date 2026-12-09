@@ -635,3 +635,74 @@ class GuardAuditGaps(unittest.TestCase):
             self.assertEqual(self.decide(cmd), "deny", cmd)
         self.assertEqual(self.decide("git push origin +main"), "ask")
         self.assertNotEqual(self.decide("rm -rf ./build"), "deny")
+
+
+class InstallReruns(unittest.TestCase):
+    """Re-running the installer after things change around it (Dec 2026 review)."""
+
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        self.vault = os.path.join(self.home, "Mobile Documents", "my vault")
+        self.env = {**os.environ, "HOME": self.home}
+        self.args = [sys.executable, os.path.join(ROOT, "scripts", "install.py"), "--vault", self.vault, "--name", "Ada"]
+
+    def install(self, *extra, check=True):
+        return subprocess.run(self.args + list(extra), env=self.env, check=check, capture_output=True, text=True)
+
+    def commands(self, path):
+        with open(path) as f:
+            cfg = json.load(f)
+        return [h["command"] for groups in cfg["hooks"].values() for g in groups for h in g["hooks"]]
+
+    def test_python_upgrade_updates_hooks_instead_of_duplicating_them(self):
+        self.install()
+        settings = os.path.join(self.home, ".claude", "settings.json")
+        with open(settings) as f:
+            text = f.read()
+        with open(settings, "w") as f:                      # as if installed with another Python before
+            f.write(text.replace(json.dumps(sys.executable)[1:-1], "/old/python3.9"))
+        out = self.install().stdout
+        self.assertIn("0 global hooks added", out)
+        cmds = self.commands(settings)
+        self.assertEqual(sum("guard_dangerous.py" in c for c in cmds), 1)
+        self.assertEqual(sum("tests_before_done.py" in c for c in cmds), 1)
+        self.assertFalse(any("/old/python3.9" in c for c in cmds))
+
+    def test_moved_ecx_leaves_no_broken_skill_links(self):
+        skills = os.path.join(self.home, ".claude", "skills")
+        os.makedirs(skills)
+        os.symlink(os.path.join(self.home, "old-ecx", "skills", "boot"), os.path.join(skills, "boot"))  # dangling
+        mine = os.path.join(skills, "my-skill")
+        os.makedirs(mine)
+        self.install()
+        self.assertTrue(os.path.exists(os.path.join(skills, "boot", "SKILL.md")))
+        self.assertTrue(os.path.isdir(mine))
+
+    def test_invalid_settings_json_stops_before_anything_changes(self):
+        settings = os.path.join(self.home, ".claude", "settings.json")
+        os.makedirs(os.path.dirname(settings))
+        with open(settings, "w") as f:
+            f.write('{"model": "opus",}')
+        out = self.install(check=False)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("aren't valid JSON", out.stdout)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertFalse(os.path.exists(self.vault))
+        with open(settings) as f:
+            self.assertEqual(f.read(), '{"model": "opus",}')
+
+    def test_cron_lines_quote_paths_with_spaces_and_are_added_once(self):
+        bin_dir = os.path.join(self.home, "bin")
+        os.makedirs(bin_dir)
+        tab = os.path.join(self.home, "crontab.txt")
+        fake = os.path.join(bin_dir, "crontab")
+        with open(fake, "w") as f:      # a stand-in crontab that keeps the table in a file
+            f.write(f'#!/bin/sh\nif [ "$1" = "-l" ]; then cat "{tab}" 2>/dev/null; else cat > "{tab}"; fi\n')
+        os.chmod(fake, 0o755)
+        self.env["PATH"] = bin_dir + os.pathsep + os.environ["PATH"]
+        self.install("--with-cron")
+        self.install("--with-cron")
+        with open(tab) as f:
+            lines = [line for line in f.read().splitlines() if line.strip()]
+        self.assertEqual(len(lines), 4)
+        self.assertIn(f"ECX_VAULT='{os.path.realpath(self.vault)}'", lines[0])   # the space-y path is quoted
