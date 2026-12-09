@@ -75,6 +75,15 @@ class CatchupTest(unittest.TestCase):
         self.assertNotIn("current pineapple chat", out)
         self.assertNotIn("second topic about pineapple", out)
 
+    def test_a_transcript_with_invalid_utf8_is_still_read(self):
+        path = os.path.join(self.proj, "older-a.jsonl")
+        with open(path, "ab") as f:
+            f.write(b'{"type": "assistant", "message": {"content": "bad \xff byte here"}}\n')
+        os.utime(path, (time.time() - 600, time.time() - 600))
+        out = self.run_main()
+        self.assertIn("first topic about apples", out)
+        self.assertIn("byte here", out)
+
 
 if __name__ == "__main__":
     unittest.main()
