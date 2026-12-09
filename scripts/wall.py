@@ -5,7 +5,6 @@
 
 It rewrites only the part of README.md between <!-- wall:stars:start --> and <!-- wall:stars:end -->.
 """
-import json
 import os
 import subprocess
 

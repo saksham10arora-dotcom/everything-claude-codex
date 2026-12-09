@@ -39,7 +39,7 @@ def checkout(cache, repo, base, dest):
 
 
 def diff(d, base):
-    out = subprocess.run(["git", "-C", d, "add", "-A"], capture_output=True)
+    subprocess.run(["git", "-C", d, "add", "-A"], capture_output=True)
     names = subprocess.run(["git", "-C", d, "diff", "--cached", "--name-only", base], capture_output=True, text=True).stdout.split()
     keep = [n for n in names if not n.startswith(".duo/") and "/tests/" not in f"/{n}" and not os.path.basename(n).startswith("test_")
             and not n.endswith("_test.py")]

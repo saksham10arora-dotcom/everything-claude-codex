@@ -11,7 +11,7 @@ Run standalone to eyeball what it picks:
     python wn_frames.py /path/to/video.mp4 --label talk --out /tmp/kf
 """
 from __future__ import annotations
-import argparse, glob, os, shutil, subprocess, sys, tempfile
+import argparse, glob, os, shutil, subprocess, tempfile
 from PIL import Image
 import imagehash
 

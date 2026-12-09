@@ -8,8 +8,6 @@ Run: python3.11 multimodal_ingest.py
 
 import os
 import json
-import base64
-import io
 from pathlib import Path
 
 import torch
