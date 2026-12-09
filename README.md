@@ -203,7 +203,7 @@ codex plugin marketplace add obsidianmd/obsidian-skills   # then install Obsidia
 
 **Does it overwrite my config?** Never. It merges, skips anything already there, and saves a `.ecx-bak` copy first.
 
-**How do I remove it?** Run `./install.sh --uninstall --vault ~/vault` with the same vault you installed with. It restores every `.ecx-bak` file and removes the skill links that point into this repo in `~/.claude/skills` and `~/.agents/skills`. Skills you added yourself are left alone.
+**How do I remove it?** Run `./install.sh --uninstall --vault ~/vault` with the same vault you installed with. It takes out exactly what ECX added (its hooks, status line, env values and vault-search MCP servers) and removes the skill links that point into this repo in `~/.claude/skills` and `~/.agents/skills`. Anything you changed in those files after installing stays, and skills you added yourself are left alone. Add `--dry-run` to see the plan first.
 
 ## Team setup
 

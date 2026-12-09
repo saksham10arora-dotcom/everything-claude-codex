@@ -8,7 +8,6 @@ import tempfile
 import time
 import unittest
 
-from scripts.uninstall import find
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 HOOKS = os.path.join(ROOT, "hooks")
@@ -444,25 +443,7 @@ class InstallDryRun(unittest.TestCase):
 
 
 class Uninstall(unittest.TestCase):
-    def test_find_deduplicates_paths_through_symlinked_roots(self):
-        home = tempfile.mkdtemp()
-        vault = os.path.join(home, "vault")
-        os.makedirs(vault)
-        marker = os.path.join(vault, "settings.ecx-new")
-        with open(marker, "w"):
-            pass
-
-        alias = os.path.join(home, "vault-alias")
-        try:
-            os.symlink(vault, alias, target_is_directory=True)
-        except (NotImplementedError, OSError) as exc:
-            self.skipTest(f"symlinks are unavailable: {exc}")
-
-        found = find([home, os.path.realpath(alias)], ".ecx-new")
-        self.assertEqual(len(found), 1)
-        self.assertEqual(os.path.realpath(found[0]), os.path.realpath(marker))
-
-    def test_uninstall_restores_settings_and_keeps_own_skills(self):
+    def test_uninstall_returns_settings_to_how_they_were_and_keeps_own_skills(self):
         home = tempfile.mkdtemp()
         vault = os.path.join(home, "my vault")
         env = {**os.environ, "HOME": home, "USERPROFILE": home}
@@ -482,8 +463,7 @@ class Uninstall(unittest.TestCase):
         subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "uninstall.py"), "--vault", vault],
                        env=env, check=True, capture_output=True)
         with open(settings) as f:
-            self.assertEqual(f.read(), original)
-        self.assertFalse(os.path.exists(settings + ".ecx-bak"))
+            self.assertEqual(json.load(f), json.loads(original))
         self.assertTrue(os.path.isfile(os.path.join(own, "SKILL.md")))
         self.assertEqual([n for n in os.listdir(skills) if os.path.islink(os.path.join(skills, n))], [])
 
@@ -499,6 +479,42 @@ class Uninstall(unittest.TestCase):
                        env=env, check=True, capture_output=True)
         self.assertFalse(os.path.exists(settings))
         self.assertFalse(os.path.exists(settings + ".ecx-new"))
+
+    def test_uninstall_keeps_changes_made_after_install(self):
+        home = tempfile.mkdtemp()
+        vault = os.path.join(home, "my vault")
+        env = {**os.environ, "HOME": home, "USERPROFILE": home}
+        settings = os.path.join(home, ".claude", "settings.json")
+        os.makedirs(os.path.dirname(settings))
+        with open(settings, "w") as f:
+            json.dump({"theme": "dark"}, f)
+        subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "install.py"), "--vault", vault, "--name", "Ada"],
+                       env=env, check=True, capture_output=True)
+        with open(settings) as f:
+            cfg = json.load(f)
+        cfg["permissions"] = {"allow": ["Bash(npm test)"]}                     # added after install
+        cfg["hooks"]["Stop"].append({"hooks": [{"type": "command", "command": "echo my own hook"}]})
+        with open(settings, "w") as f:
+            json.dump(cfg, f)
+        mcp = os.path.join(vault, ".mcp.json")
+        with open(mcp) as f:
+            servers = json.load(f)
+        servers["mcpServers"]["my-server"] = {"command": "my-mcp"}
+        with open(mcp, "w") as f:
+            json.dump(servers, f)
+        subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "uninstall.py"), "--vault", vault],
+                       env=env, check=True, capture_output=True)
+        with open(settings) as f:
+            after = json.load(f)
+        self.assertEqual(after["theme"], "dark")
+        self.assertEqual(after["permissions"], {"allow": ["Bash(npm test)"]})
+        self.assertEqual(after["hooks"], {"Stop": [{"hooks": [{"type": "command", "command": "echo my own hook"}]}]})
+        self.assertNotIn("statusLine", after)
+        with open(mcp) as f:
+            self.assertEqual(json.load(f), {"mcpServers": {"my-server": {"command": "my-mcp"}}})
+        vault_settings = os.path.join(vault, ".claude", "settings.json")
+        self.assertFalse(os.path.exists(vault_settings))           # ECX made it and nothing else is in it
+        self.assertFalse(os.path.exists(os.path.join(home, ".codex", "hooks.json")))
 
 
 class UninstallDryRun(unittest.TestCase):
@@ -529,7 +545,7 @@ class UninstallDryRun(unittest.TestCase):
                        env=env, check=True, capture_output=True)
         out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "uninstall.py"), "--vault", vault, "--dry-run"],
                              env=env, check=True, capture_output=True, text=True).stdout
-        self.assertIn("would restore", out)
+        self.assertIn("would take out of ~/.claude/settings.json", out)
         self.assertIn("would remove link", out)
 
 
