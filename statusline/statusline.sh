@@ -1,10 +1,13 @@
 #!/bin/bash
 # Status line: context bar + unread mail from Codex.
 #   ctx [████░░░░░░] 42%  ·  ✉ 2 from Codex
+# On Windows (Git Bash) python3 is often the Microsoft Store placeholder; python is the real one.
+PY=python3
+case $OSTYPE in msys*|cygwin*) PY=python ;; esac
 read -r DATA
-PERCENT=$(echo "$DATA" | python3 -c 'import json,sys; print(int(float(json.load(sys.stdin).get("context_window",{}).get("used_percentage") or 0)))' 2>/dev/null)
+PERCENT=$(echo "$DATA" | "$PY" -c 'import json,sys; print(int(float(json.load(sys.stdin).get("context_window",{}).get("used_percentage") or 0)))' 2>/dev/null)
 [ -n "$PERCENT" ] || exit 0
-BAR=$(python3 -c "p=$PERCENT//10; print('█'*p + '░'*(10-p))")
+BAR=$("$PY" -c "p=$PERCENT//10; print('█'*p + '░'*(10-p))")
 # https://no-color.org: a non-empty NO_COLOR turns every colour off.
 if [ -n "${NO_COLOR:-}" ]; then C=""; M=""; R=""
 else
@@ -12,7 +15,7 @@ else
   M="\033[36m"; R="\033[0m"
 fi
 printf "${C}ctx [%s] %d%%${R}" "$BAR" "$PERCENT"
-UNREAD=$(python3 - <<'PY' 2>/dev/null
+UNREAD=$("$PY" - <<'PY' 2>/dev/null
 import json, os
 d = os.path.expanduser("~/.agent-sync")
 try:
