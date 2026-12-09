@@ -6,7 +6,7 @@
 PY=python3
 case $OSTYPE in msys*) PY=python ;; cygwin*) [[ -e /usr/bin/msys-2.0.dll ]] && PY=python ;; esac
 read -r DATA
-PERCENT=$(echo "$DATA" | "$PY" -c 'import json,sys; print(int(float(json.load(sys.stdin).get("context_window",{}).get("used_percentage") or 0)))' 2>/dev/null)
+PERCENT=$(printf '%s\n' "$DATA" | "$PY" -c 'import json,sys; print(max(0, min(100, int(float((json.load(sys.stdin).get("context_window") or {}).get("used_percentage") or 0)))))' 2>/dev/null)
 [ -n "$PERCENT" ] || exit 0
 BAR=$("$PY" -c "p=$PERCENT//10; print('█'*p + '░'*(10-p))")
 # https://no-color.org: a non-empty NO_COLOR turns every colour off.
@@ -18,15 +18,26 @@ fi
 printf "${C}ctx [%s] %d%%${R}" "$BAR" "$PERCENT"
 UNREAD=$("$PY" - <<'PY' 2>/dev/null
 import json, os
-d = os.path.expanduser("~/.agent-sync")
+d = os.environ.get("AGENT_SYNC_DIR") or os.path.expanduser("~/.agent-sync")
 try:
-    last = json.load(open(os.path.join(d, "mail-read-claude.json"))).get("last", 0)
-except Exception:
+    with open(os.path.join(d, "mail-read-claude.json"), encoding="utf-8") as marker:
+        last = int(json.load(marker).get("last", 0))
+except (OSError, ValueError, TypeError, AttributeError):
     last = 0
+unread = 0
 try:
-    print(sum(1 for l in open(os.path.join(d, "mail.jsonl")) if l.strip() and (m := json.loads(l))["to"] == "claude" and m["id"] > last))
-except Exception:
-    print(0)
+    with open(os.path.join(d, "mail.jsonl"), encoding="utf-8", errors="replace") as mail:
+        for line in mail:
+            try:
+                message = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(message, dict) and message.get("to") == "claude":
+                message_id = message.get("id")
+                unread += type(message_id) is int and message_id > last
+except OSError:
+    pass
+print(unread)
 PY
 )
 [ "${UNREAD:-0}" -gt 0 ] && printf "  ·  ${M}✉ %s from Codex${R}" "$UNREAD"

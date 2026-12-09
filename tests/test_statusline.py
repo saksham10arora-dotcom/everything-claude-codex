@@ -10,20 +10,24 @@ SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "statusl
 ESC = "\x1b["
 
 
-def run(no_color=None):
+def run(no_color=None, custom_mail=False, percent=42):
     """Run the script on a 42% context sample, with one unread mail from Codex."""
     with tempfile.TemporaryDirectory() as home:
-        sync = os.path.join(home, ".agent-sync")
+        sync = os.path.join(home, "custom-mail" if custom_mail else ".agent-sync")
         os.makedirs(sync)
         with open(os.path.join(sync, "mail.jsonl"), "w") as fh:
+            if custom_mail:
+                fh.write("invalid row\n")
             fh.write(json.dumps({"id": 1, "to": "claude"}) + "\n")
-        env = {k: v for k, v in os.environ.items() if k != "NO_COLOR"}
+        env = {k: v for k, v in os.environ.items() if k not in {"NO_COLOR", "AGENT_SYNC_DIR"}}
         env["HOME"] = home
+        if custom_mail:
+            env["AGENT_SYNC_DIR"] = sync
         if no_color is not None:
             env["NO_COLOR"] = no_color
         result = subprocess.run(
             ["bash", SCRIPT],
-            input=json.dumps({"context_window": {"used_percentage": 42}}) + "\n",
+            input=json.dumps({"context_window": {"used_percentage": percent}}) + "\n",
             capture_output=True,
             text=True,
             env=env,
@@ -46,6 +50,13 @@ class StatusLineColour(unittest.TestCase):
 
     def test_an_empty_no_color_keeps_the_colours(self):
         self.assertIn(ESC, run(""))
+
+    def test_reads_custom_mail_dir_and_skips_invalid_rows(self):
+        self.assertIn("✉ 1 from Codex", run(custom_mail=True))
+
+    def test_clamps_the_percent_and_bar_width(self):
+        self.assertIn("ctx [██████████] 100%", run(percent=105))
+        self.assertIn("ctx [░░░░░░░░░░] 0%", run(percent=-10))
 
 
 if __name__ == "__main__":
