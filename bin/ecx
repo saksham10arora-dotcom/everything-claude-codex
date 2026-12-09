@@ -10,6 +10,8 @@
 # (override with ECX_DUO_RUNS), a small git repo duo creates for goals that are not about one codebase.
 set -euo pipefail
 ECX="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")/.." && pwd)"
+# Optional per-user settings, not in the repo, so shellcheck can't follow it.
+# shellcheck source=/dev/null
 [ -f "$HOME/.config/ecx/env" ] && { set -a; . "$HOME/.config/ecx/env"; set +a; }
 
 pick_workdir() {

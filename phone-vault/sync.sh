@@ -57,6 +57,8 @@ run_once() {
   [ -f .remember/hot.md ] && cp .remember/hot.md context/hot.md
   [ -f .remember/recent.md ] && cp .remember/recent.md context/recent.md
   # today's Mac sessions (recent.md only gets them after the daily rotation)
+  # Names are fixed (today-YYYY-MM-DD[.done].md) and ls -t is what sorts by time.
+  # shellcheck disable=SC2010
   t=$(ls -t .remember/today-*.md 2>/dev/null | grep -v '\.done\.md$' | head -1)
   { [ -n "$t" ] && { printf '# Mac sessions, %s\n\n' "$(basename "$t" .md | sed 's/^today-//')"; cat "$t"; }
     [ -s .remember/now.md ] && cat .remember/now.md; } > context/today.md   # now.md = newest entries, not yet folded into today
