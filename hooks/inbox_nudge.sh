@@ -2,8 +2,9 @@
 # SessionStart: capture first, organize later. Lists unsorted notes in inbox/
 # so the agent files them (phone captures land here too).
 # On Windows (Git Bash) python3 is often the Microsoft Store placeholder; python is the real one.
+# Git Bash can report OSTYPE=cygwin too; real Cygwin (no msys-2.0.dll) keeps python3.
 PY=python3
-case $OSTYPE in msys*|cygwin*) PY=python ;; esac
+case $OSTYPE in msys*) PY=python ;; cygwin*) [[ -e /usr/bin/msys-2.0.dll ]] && PY=python ;; esac
 V="${ECX_VAULT:-$HOME/vault}"
 files=$(ls "$V"/inbox/*.md 2>/dev/null | sed 's|.*/||')
 [ -n "$files" ] || exit 0

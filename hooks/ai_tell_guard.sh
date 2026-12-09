@@ -4,8 +4,9 @@
 # ECX_AI_TELLS). Only checks folders listed in ECX_PUBLISH_DIRS
 # (default: content, personal). Warns, never blocks.
 # On Windows (Git Bash) python3 is often the Microsoft Store placeholder; python is the real one.
+# Git Bash can report OSTYPE=cygwin too; real Cygwin (no msys-2.0.dll) keeps python3.
 PY=python3
-case $OSTYPE in msys*|cygwin*) PY=python ;; esac
+case $OSTYPE in msys*) PY=python ;; cygwin*) [[ -e /usr/bin/msys-2.0.dll ]] && PY=python ;; esac
 f=$("$PY" -c 'import json,sys; d=json.load(sys.stdin); print(d.get("tool_input",{}).get("file_path") or d.get("tool_response",{}).get("filePath") or "")' 2>/dev/null)
 [ -f "$f" ] || exit 0
 here=$(cd "$(dirname "$0")" && pwd)

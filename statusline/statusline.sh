@@ -2,8 +2,9 @@
 # Status line: context bar + unread mail from Codex.
 #   ctx [████░░░░░░] 42%  ·  ✉ 2 from Codex
 # On Windows (Git Bash) python3 is often the Microsoft Store placeholder; python is the real one.
+# Git Bash can report OSTYPE=cygwin too; real Cygwin (no msys-2.0.dll) keeps python3.
 PY=python3
-case $OSTYPE in msys*|cygwin*) PY=python ;; esac
+case $OSTYPE in msys*) PY=python ;; cygwin*) [[ -e /usr/bin/msys-2.0.dll ]] && PY=python ;; esac
 read -r DATA
 PERCENT=$(echo "$DATA" | "$PY" -c 'import json,sys; print(int(float(json.load(sys.stdin).get("context_window",{}).get("used_percentage") or 0)))' 2>/dev/null)
 [ -n "$PERCENT" ] || exit 0
