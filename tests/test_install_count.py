@@ -47,7 +47,7 @@ class CountInstall(unittest.TestCase):
         home = tempfile.mkdtemp()
         out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "install.py"),
                               "--vault", os.path.join(home, "vault"), "--name", "Ada"],
-                             env={**os.environ, "HOME": home}, check=True, capture_output=True, text=True).stdout
+                             env={**os.environ, "HOME": home, "USERPROFILE": home}, check=True, capture_output=True, text=True).stdout
         self.assertNotIn("Install count", out)
         self.assertFalse(os.path.exists(os.path.join(home, ".ecx", "counted")))
 
@@ -55,7 +55,7 @@ class CountInstall(unittest.TestCase):
         home = tempfile.mkdtemp()
         out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "install.py"),
                               "--vault", os.path.join(home, "vault"), "--name", "Ada", "--dry-run", "--count-install"],
-                             env={**os.environ, "HOME": home}, check=True, capture_output=True, text=True).stdout
+                             env={**os.environ, "HOME": home, "USERPROFILE": home}, check=True, capture_output=True, text=True).stdout
         self.assertIn("would count this install", out)
         self.assertFalse(os.path.exists(os.path.join(home, ".ecx", "counted")))
 

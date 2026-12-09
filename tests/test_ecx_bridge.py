@@ -20,7 +20,7 @@ def ts(minutes_ago):
 class Bridge(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
-        self.env = {**os.environ, "HOME": self.home, "AGENT_SYNC_DIR": os.path.join(self.home, ".agent-sync")}
+        self.env = {**os.environ, "HOME": self.home, "USERPROFILE": self.home, "AGENT_SYNC_DIR": os.path.join(self.home, ".agent-sync")}
         for k in ("ECX_VAULT", "AGENT_SYNC_USER", "CLAUDE_CONFIG_DIR", "CODEX_HOME"):
             self.env.pop(k, None)
         claude = os.path.join(self.home, ".claude", "projects", "-tmp-proj", "s1.jsonl")

@@ -160,7 +160,7 @@ class Hooks(unittest.TestCase):
 class McpHealthAndUsage(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
-        self.env = {"HOME": self.home}
+        self.env = {"HOME": self.home, "USERPROFILE": self.home}
 
     def test_mcp_blocks_after_two_failures_then_recovers(self):
         script = os.path.join(HOOKS, "mcp_health.py")
@@ -207,7 +207,7 @@ class TestsBeforeDone(unittest.TestCase):
             f.write(text)
 
     def stop(self, code=1, active=False, cwd=None, cmd=True):
-        env = {"HOME": self.home}
+        env = {"HOME": self.home, "USERPROFILE": self.home}
         if cmd:  # a test command that logs each run, prints a failure and exits with `code`
             env["ECX_TEST_CMD"] = (f"{sys.executable} -c \"import sys; open(r'{self.runs}', 'a').write('x'); "
                                    f"print('FAILED test_login'); sys.exit({code})\"")
@@ -252,7 +252,7 @@ class TestsBeforeDone(unittest.TestCase):
 
     def trust(self):
         subprocess.run([sys.executable, os.path.join(HOOKS, "tests_before_done.py"), "--trust", self.repo],
-                       env={**os.environ, "HOME": self.home}, check=True, capture_output=True)
+                       env={**os.environ, "HOME": self.home, "USERPROFILE": self.home}, check=True, capture_output=True)
 
     def test_finds_python_tests_on_its_own(self):
         self.write("tests/test_app.py", "import unittest\nclass T(unittest.TestCase):\n"
@@ -265,7 +265,7 @@ class TestsBeforeDone(unittest.TestCase):
 
     def test_missing_test_runner_does_not_block(self):
         self.write("app.py", "x = 2\n")
-        env = {"HOME": self.home, "ECX_TEST_CMD": "ecx-no-such-test-runner"}
+        env = {"HOME": self.home, "USERPROFILE": self.home, "ECX_TEST_CMD": "ecx-no-such-test-runner"}
         out = json.loads(run(os.path.join(HOOKS, "tests_before_done.py"),
                              {"session_id": "s1", "cwd": self.repo, "stop_hook_active": False}, env))
         self.assertNotIn("decision", out)
@@ -366,7 +366,7 @@ class SessionStartDoctor(unittest.TestCase):
     """doctor.py --hook: silent when healthy, a warning with the fix when not."""
 
     def doctor_hook(self, home, vault, data=None):
-        env = {**os.environ, "HOME": home, "ECX_DATA": data or os.path.join(home, ".ecx", "index")}
+        env = {**os.environ, "HOME": home, "USERPROFILE": home, "ECX_DATA": data or os.path.join(home, ".ecx", "index")}
         out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "doctor.py"), "--vault", vault, "--hook"],
                              input="{}", env=env, capture_output=True, text=True, timeout=30)
         self.assertEqual(out.returncode, 0)
@@ -401,7 +401,7 @@ class Install(unittest.TestCase):
     def test_install_is_idempotent_and_doctor_passes(self):
         home = tempfile.mkdtemp()
         vault = os.path.join(home, "my vault")
-        env = {**os.environ, "HOME": home}
+        env = {**os.environ, "HOME": home, "USERPROFILE": home}
         args = [sys.executable, os.path.join(ROOT, "scripts", "install.py"), "--vault", vault, "--name", "Ada"]
         subprocess.run(args, env=env, check=True, capture_output=True)
         second = subprocess.run(args, env=env, check=True, capture_output=True, text=True).stdout
@@ -430,7 +430,7 @@ class InstallDryRun(unittest.TestCase):
     def test_dry_run_changes_nothing_and_lists_the_plan(self):
         home = tempfile.mkdtemp()
         vault = os.path.join(home, "vault")
-        env = {**os.environ, "HOME": home}
+        env = {**os.environ, "HOME": home, "USERPROFILE": home}
         before = self.snapshot(home)
         out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "install.py"), "--vault", vault,
                               "--name", "Ada", "--with-search", "--with-phone", "--dry-run"],
@@ -445,7 +445,7 @@ class InstallDryRun(unittest.TestCase):
     def test_dry_run_after_install_reports_no_new_hooks(self):
         home = tempfile.mkdtemp()
         vault = os.path.join(home, "vault")
-        env = {**os.environ, "HOME": home}
+        env = {**os.environ, "HOME": home, "USERPROFILE": home}
         args = [sys.executable, os.path.join(ROOT, "scripts", "install.py"), "--vault", vault, "--name", "Ada"]
         subprocess.run(args, env=env, check=True, capture_output=True)
         before = self.snapshot(home)
@@ -671,7 +671,7 @@ class DoctorVaultSync(unittest.TestCase):
         with open(os.path.join(fake, "gh"), "w") as f:
             f.write(f"#!/bin/sh\nexit {gh_exit}\n")
         os.chmod(os.path.join(fake, "gh"), 0o755)
-        env = {**os.environ, "HOME": home, "PATH": fake + os.pathsep + os.environ["PATH"]}
+        env = {**os.environ, "HOME": home, "USERPROFILE": home, "PATH": fake + os.pathsep + os.environ["PATH"]}
         env.pop("ECX_ALLOW_PUBLIC_VAULT", None)
         out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "doctor.py"), "--vault", vault, "--json"],
                              capture_output=True, text=True, env=env).stdout
@@ -758,7 +758,8 @@ class ReviewGaps(unittest.TestCase):
     def test_glob_patterns_cannot_read_outside_the_project(self):
         hook = os.path.join(HOOKS, "auto_allow_reads.py")
         proj = tempfile.mkdtemp()
-        ask = lambda tool, **i: run(hook, {"tool_name": tool, "cwd": proj, "tool_input": i}, {"HOME": tempfile.mkdtemp()})
+        home = tempfile.mkdtemp()
+        ask = lambda tool, **i: run(hook, {"tool_name": tool, "cwd": proj, "tool_input": i}, {"HOME": home, "USERPROFILE": home})
         self.assertTrue(ask("Glob", pattern="src/**/*.py"))
         self.assertEqual(ask("Glob", pattern="/etc/**"), "")
         self.assertEqual(ask("Glob", pattern="~/.ssh/*"), "")
@@ -775,7 +776,7 @@ class ReviewGaps(unittest.TestCase):
             f.write("changed\n")
         # The test command starts a background process (like a test server) and never finishes.
         pidfile = os.path.join(home, "child.pid")
-        env = {"HOME": home, "ECX_TEST_TIMEOUT": "1",
+        env = {"HOME": home, "USERPROFILE": home, "ECX_TEST_TIMEOUT": "1",
                "ECX_TEST_CMD": f"sh -c 'echo $$ > {pidfile}; exec sleep 30' & sleep 30"}
         start = time.time()
         out = run(os.path.join(HOOKS, "tests_before_done.py"), {"session_id": "s", "cwd": repo}, env)
@@ -795,7 +796,7 @@ class ReviewGaps(unittest.TestCase):
             f.write("changed\n")
         cmd = f"{sys.executable} -c \"import sys; sys.stdout.buffer.write(b'bad \\xff byte FAILED'); sys.exit(1)\""
         out = run(os.path.join(HOOKS, "tests_before_done.py"), {"session_id": "s", "cwd": repo},
-                  {"HOME": home, "ECX_TEST_CMD": cmd})
+                  {"HOME": home, "USERPROFILE": home, "ECX_TEST_CMD": cmd})
         self.assertEqual(json.loads(out)["decision"], "block")
 
     def test_ai_tell_message_stays_valid_json_with_odd_file_names(self):
@@ -831,7 +832,7 @@ class InstallReruns(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
         self.vault = os.path.join(self.home, "Mobile Documents", "my vault")
-        self.env = {**os.environ, "HOME": self.home}
+        self.env = {**os.environ, "HOME": self.home, "USERPROFILE": self.home}
         self.args = [sys.executable, os.path.join(ROOT, "scripts", "install.py"), "--vault", self.vault, "--name", "Ada"]
 
     def install(self, *extra, check=True):
