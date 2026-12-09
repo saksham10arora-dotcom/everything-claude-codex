@@ -45,7 +45,11 @@ def start_server(log, orch, run_dir, port=0):
                 p = os.path.join(run_dir, "plan.md")
                 return self._ok(open(p).read() if os.path.exists(p) else "")
             if u.path == "/events":
-                return self._events(int(q.get("since", ["0"])[0] or 0))
+                try:
+                    since = int(q.get("since", ["0"])[0])
+                except ValueError:
+                    return self._ok("bad event cursor", code=400)
+                return self._events(since)
             self._ok("not found", code=404)
 
         def _events(self, since):
@@ -85,13 +89,16 @@ def start_server(log, orch, run_dir, port=0):
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}")
             except ValueError:
                 return self._ok("bad json", code=400)
+            if not isinstance(body, dict):
+                return self._ok("expected a JSON object", code=400)
             path = urllib.parse.urlparse(self.path).path
+            action = body.get("action")
             if path == "/say" and str(body.get("text", "")).strip():
                 orch.say(str(body["text"]).strip())
             elif path == "/card" and body.get("id") and body.get("decision") in ("approve", "deny"):
                 orch.resolve_card(str(body["id"]), body["decision"], str(body.get("note", "")))
-            elif path == "/control" and body.get("action") in ACTIONS:
-                orch.control(body["action"])
+            elif path == "/control" and isinstance(action, str) and action in ACTIONS:
+                orch.control(action)
             else:
                 return self._ok("bad request", code=400)
             self._ok("ok")

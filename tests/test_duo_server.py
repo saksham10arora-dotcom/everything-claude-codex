@@ -86,6 +86,18 @@ class Server(unittest.TestCase):
         self.assertEqual([e["seq"] for e in lines], [2, 3])
         r.close()
 
+    def test_invalid_events_cursor(self):
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.get("/events?since=invalid")
+        self.assertEqual(e.exception.code, 400)
+
+    def test_post_rejects_invalid_json_shape(self):
+        for body in (None, [], {"action": ["pause"]}):
+            with self.subTest(body=body), self.assertRaises(urllib.error.HTTPError) as e:
+                self.post("/control", body)
+            self.assertEqual(e.exception.code, 400)
+        self.assertEqual(self.orch.calls, [])
+
     def test_plan_endpoint(self):
         open(os.path.join(self.rd, "plan.md"), "w").write("- [ ] a")
         self.assertEqual(self.get("/plan").read().decode(), "- [ ] a")
