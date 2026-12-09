@@ -5,6 +5,7 @@ including any change you made to those settings files after installing:
   - the ECX hooks in ~/.claude/settings.json, ~/.codex/hooks.json and the vault's
     .claude/settings.json and .codex/hooks.json
   - the ECX status line, the vault env values ECX set, and the vault-search MCP servers
+  - the Antigravity, Cursor and OpenCode bridges (--with-agy / --with-cursor / --with-opencode)
   - settings files ECX created from nothing, once nothing else is left in them
   - the skill links that point into this repo (skills you added yourself stay)
 
@@ -110,7 +111,54 @@ def strip_other(cfg):
     return gone
 
 
-def clean_file(path):
+def drop_ecx(entries):
+    """Remove ECX commands from a flat list of {"command": ...} hook entries. Returns how many went."""
+    kept = [e for e in entries if not (isinstance(e, dict) and is_ecx_command(e.get("command")))]
+    gone = len(entries) - len(kept)
+    entries[:] = kept
+    return gone
+
+
+def strip_agy(cfg):
+    """~/.gemini/config/hooks.json: {name: {Event: [entries]}}."""
+    n = 0
+    for name in list(cfg):
+        block = cfg[name]
+        if not isinstance(block, dict):
+            continue
+        for event in list(block):
+            if isinstance(block[event], list):
+                n += drop_ecx(block[event])
+                if not block[event]:
+                    del block[event]
+        if not block:
+            del cfg[name]
+    return [f"{n} hook{'s' if n != 1 else ''}"] if n else []
+
+
+def strip_cursor(cfg):
+    """~/.cursor/hooks.json: {"version": 1, "hooks": {event: [entries]}}."""
+    n = 0
+    hooks = cfg.get("hooks")
+    if isinstance(hooks, dict):
+        for event in list(hooks):
+            if isinstance(hooks[event], list):
+                n += drop_ecx(hooks[event])
+                if not hooks[event]:
+                    del hooks[event]
+        if not hooks:
+            del cfg["hooks"]
+            if cfg == {"version": 1}:
+                cfg.clear()
+    return [f"{n} hook{'s' if n != 1 else ''}"] if n else []
+
+
+def strip_claude(cfg):
+    n = strip_hooks(cfg)
+    return ([f"{n} hook{'s' if n != 1 else ''}"] if n else []) + strip_other(cfg)
+
+
+def clean_file(path, strip=strip_claude):
     """Take ECX's entries out of one settings file, keeping everything else in it."""
     if not os.path.exists(path):
         return
@@ -123,9 +171,7 @@ def clean_file(path):
         return
     if not isinstance(cfg, dict):
         return
-    n = strip_hooks(cfg)
-    gone = strip_other(cfg)
-    what = ", ".join(([f"{n} hook{'s' if n != 1 else ''}"] if n else []) + gone)
+    what = ", ".join(strip(cfg))
     if created and not cfg:
         if DRY:
             say("-", f"would remove {short(path)} (ECX created it and nothing else is in it)")
@@ -186,7 +232,18 @@ def main():
                  os.path.join(vault, ".mcp.json")):
         clean_file(path)
 
-    # 2. Skill links that point into this repo
+    # 2. Antigravity, Cursor and OpenCode bridges
+    clean_file(os.path.join(HOME, ".gemini", "config", "hooks.json"), strip_agy)
+    clean_file(os.path.join(HOME, ".cursor", "hooks.json"), strip_cursor)
+    plugin = os.path.join(HOME, ".config", "opencode", "plugin", "ecx.js")
+    if os.path.isfile(plugin) and "ECX for OpenCode" in open(plugin, errors="replace").read():
+        if DRY:
+            say("-", f"would remove {short(plugin)}")
+        else:
+            os.remove(plugin)
+            say("-", f"removed {short(plugin)}")
+
+    # 3. Skill links that point into this repo
     print("Skills")
     for target in SKILL_DIRS:
         if not os.path.isdir(target):
