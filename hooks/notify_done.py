@@ -38,9 +38,12 @@ def in_quiet_hours(value, now):
 
 
 def tail_entries(path):
+    start = max(0, os.path.getsize(path) - TAIL)
     with open(path, "rb") as f:
-        f.seek(max(0, os.path.getsize(path) - TAIL))
-        lines = f.read().splitlines()[1:]
+        f.seek(start)
+        lines = f.read().splitlines()
+    if start:
+        lines = lines[1:]                     # we landed mid-line: drop the partial one
     out = []
     for raw in lines:
         try:

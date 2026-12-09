@@ -15,9 +15,16 @@ days = int(sys.argv[1]) if len(sys.argv) > 1 else 7
 since = time.strftime("%Y-%m-%d", time.localtime(time.time() - days * 86400))
 
 latest = {}                                   # rows are cumulative: keep the last per session
-for line in open(LOG):
-    r = json.loads(line)
-    latest[r["session"]] = r
+if not os.path.exists(LOG):
+    print("No usage recorded yet. It fills in after your first Claude Code reply with ECX installed.")
+    sys.exit(0)
+with open(LOG, errors="replace") as f:
+    for line in f:
+        try:
+            r = json.loads(line)
+            latest[r["session"]] = r
+        except (ValueError, KeyError, TypeError):
+            continue
 
 
 def fmt(n):
