@@ -25,7 +25,7 @@ for d in ${ECX_PUBLISH_DIRS:-content personal}; do
         [ -n "$p" ] && printf '%s\n' "$lc" | grep -qwF -- "$p" && found="${found:+$found, }$p"
       done < "$tells" 2>/dev/null
       [ -n "$found" ] && msg="${msg:+$msg }AI tell: phrases found in $name: $found. Rewrite those sentences before publishing."
-      [ -n "$msg" ] && python3 -c 'import json,sys; print(json.dumps({"systemMessage": sys.argv[1]}))' "$msg"
+      [ -n "$msg" ] && "$PY" -c 'import json,sys; print(json.dumps({"systemMessage": sys.argv[1]}))' "$msg"
       exit 0;;
   esac
 done
