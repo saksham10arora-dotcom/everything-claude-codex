@@ -14,9 +14,9 @@ for d in ${ECX_PUBLISH_DIRS:-content personal}; do
       grep -q "—" "$f" && msg="AI tell: em dash found in $name. Rewrite those sentences before publishing."
       found=""
       # Curly apostrophes (’) from editors match straight ones ('). Lowercase with tr, not grep -i.
-      lc=$(sed "s/\xe2\x80\x99/'/g" "$f" | tr 'A-Z' 'a-z')
+      lc=$(sed "s/\xe2\x80\x99/'/g" "$f" | tr '[:upper:]' '[:lower:]')
       while IFS= read -r p; do
-        p=$(printf '%s' "$p" | tr -d '\r' | sed "s/\xe2\x80\x99/'/g" | tr 'A-Z' 'a-z')
+        p=$(printf '%s' "$p" | tr -d '\r' | sed "s/\xe2\x80\x99/'/g" | tr '[:upper:]' '[:lower:]')
         # -w: whole words/phrases only, so "delved" or "delivery" don't match "delve".
         [ -n "$p" ] && printf '%s\n' "$lc" | grep -qwF -- "$p" && found="${found:+$found, }$p"
       done < "$tells" 2>/dev/null

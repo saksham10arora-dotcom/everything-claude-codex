@@ -5,6 +5,8 @@
 # min-3-human-messages threshold still apply, so this is cheap.
 sid=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("session_id",""))' 2>/dev/null)
 [ -n "$sid" ] || exit 0
+# Plugin cache folders are plain version numbers; sort -V picks the newest.
+# shellcheck disable=SC2012
 P=$(ls -d "$HOME"/.claude/plugins/cache/claude-plugins-official/remember/*/ 2>/dev/null | sort -V | tail -1)
 [ -n "$P" ] || exit 0
 export CLAUDE_PROJECT_DIR="${CLAUDE_PROJECT_DIR:-${ECX_VAULT:-$HOME/vault}}"
