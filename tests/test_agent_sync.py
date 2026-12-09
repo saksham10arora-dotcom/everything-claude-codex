@@ -221,5 +221,114 @@ class InstallTest(unittest.TestCase):
             self.assertEqual(f.read(), "{ not json")
 
 
+class MailRobustnessTest(unittest.TestCase):
+    """Bugs found in the Dec 2026 review: id races, one bad line breaking all mail, unsafe names."""
+
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        self.dir = os.path.join(self.home, ".agent-sync")
+        self.env = {**os.environ, "HOME": self.home, "AGENT_SYNC_DIR": self.dir}
+
+    def run_sync(self, *args, stdin=None):
+        return subprocess.run([sys.executable, SYNC, *args], input=stdin,
+                              capture_output=True, text=True, env=self.env)
+
+    def mail(self):
+        with open(os.path.join(self.dir, "mail.jsonl")) as f:
+            return [json.loads(line) for line in f if line.strip().startswith("{")]
+
+    def test_parallel_sends_never_share_an_id(self):
+        procs = [subprocess.Popen([sys.executable, SYNC, "send", "--from", "claude", "--to", "codex", f"msg {i}"],
+                                  stdout=subprocess.DEVNULL, env=self.env) for i in range(12)]
+        for p in procs:
+            self.assertEqual(p.wait(), 0)
+        ids = [m["id"] for m in self.mail()]
+        self.assertEqual(len(ids), 12)
+        self.assertEqual(sorted(ids), list(range(1, 13)))
+
+    def test_one_damaged_line_does_not_stop_mail(self):
+        self.assertEqual(self.run_sync("send", "--from", "claude", "--to", "codex", "first").returncode, 0)
+        with open(os.path.join(self.dir, "mail.jsonl"), "a") as f:
+            f.write('{"id": 2, "ts": "broken half-writ\n')
+            f.write('not json at all\n')
+        out = self.run_sync("send", "--from", "claude", "--to", "codex", "second")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("sent #2", out.stdout)
+        inbox = self.run_sync("inbox", "--me", "codex")
+        self.assertEqual(inbox.returncode, 0, inbox.stderr)
+        self.assertIn("first", inbox.stdout)
+        self.assertIn("second", inbox.stdout)
+
+    def test_names_cannot_escape_the_state_folder(self):
+        out = self.run_sync("inbox", "--me", "../../evil")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        hook = subprocess.run([sys.executable, SYNC, "inject", "--me", "claude"],
+                              input=json.dumps({"session_id": "../../../pwned"}),
+                              capture_output=True, text=True, env=self.env)
+        self.assertEqual(hook.returncode, 0)
+        self.assertFalse(os.path.exists(os.path.join(self.home, "pwned.json")))
+        for name in os.listdir(self.dir):
+            self.assertNotIn("/", name)
+        self.assertTrue(any(n.startswith("claude-") and "pwned" in n for n in os.listdir(self.dir)))
+
+    def test_missing_flags_print_usage_instead_of_a_traceback(self):
+        for args in (["inbox"], ["pending", "--me"], ["watchdog", "check", "--max-minutes", "soon"]):
+            out = self.run_sync(*args)
+            self.assertEqual(out.returncode, 2, args)
+            self.assertNotIn("Traceback", out.stderr)
+
+    def test_old_session_cursors_are_pruned(self):
+        os.makedirs(self.dir)
+        old = os.path.join(self.dir, "claude-oldsession.json")
+        with open(old, "w") as f:
+            f.write("{}")
+        os.utime(old, (1, 1))
+        subprocess.run([sys.executable, SYNC, "inject", "--me", "claude"], input=json.dumps({"session_id": "new"}),
+                       capture_output=True, text=True, env=self.env)
+        self.assertFalse(os.path.exists(old))
+        self.assertTrue(os.path.exists(os.path.join(self.dir, "claude-new.json")))
+
+
+class WatchTest(unittest.TestCase):
+    WATCH = os.path.join(os.path.dirname(__file__), "..", "agent-sync", "watch.py")
+
+    def test_waits_for_mail_file_and_survives_truncation(self):
+        home = tempfile.mkdtemp()
+        d = os.path.join(home, ".agent-sync")
+        sys.path.insert(0, os.path.dirname(self.WATCH))
+        import importlib
+        import threading
+        os.environ["AGENT_SYNC_DIR"] = d
+        try:
+            watch = importlib.reload(importlib.import_module("watch"))
+        finally:
+            os.environ.pop("AGENT_SYNC_DIR", None)
+            sys.path.pop(0)
+        path = os.path.join(d, "mail.jsonl")
+        got = []
+        gen = watch.follow(path, poll=0.05)
+        t = threading.Thread(target=lambda: [got.append(line) for line in gen], daemon=True)
+        t.start()                                   # file does not exist yet: must wait, not crash
+        import time
+        time.sleep(0.2)
+        os.makedirs(d)
+        with open(path, "w") as f:
+            f.write("")
+        time.sleep(0.2)
+        with open(path, "a") as f:
+            f.write("one\n")
+        time.sleep(0.3)
+        with open(path, "w") as f:                  # mail cleared...
+            f.write("")
+        time.sleep(0.3)
+        with open(path, "a") as f:                  # ...then new mail arrives
+            f.write("two\n")
+        deadline = time.time() + 3
+        while time.time() < deadline and got != ["one\n", "two\n"]:
+            time.sleep(0.05)
+        self.assertEqual(got, ["one\n", "two\n"])
+        self.assertTrue(t.is_alive())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -8,7 +8,6 @@ import tempfile
 import time
 import unittest
 
-from scripts.uninstall import find
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 HOOKS = os.path.join(ROOT, "hooks")
@@ -308,12 +307,16 @@ class TestsBeforeDone(unittest.TestCase):
 class DetectBunAndDeno(unittest.TestCase):
     """tests_before_done picks the test command for Bun and Deno projects."""
 
-    def detect(self, files):
-        """files: {relative path: content}. Returns the command test_command picks."""
+    def load(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location("tests_before_done", os.path.join(HOOKS, "tests_before_done.py"))
         hook = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(hook)
+        return hook
+
+    def detect(self, files):
+        """files: {relative path: content}. Returns the command test_command picks."""
+        hook = self.load()
         with tempfile.TemporaryDirectory() as root:
             for name, content in files.items():
                 path = os.path.join(root, name)
@@ -341,11 +344,19 @@ class DetectBunAndDeno(unittest.TestCase):
         # A lockfile alone, with no test script, still means there's nothing to run.
         self.assertIsNone(self.detect({"package.json": "{}\n", "pnpm-lock.yaml": ""}))
 
+    def test_python_command_avoids_the_windows_store_placeholder(self):
+        from unittest import mock
+        with mock.patch("os.name", "nt"):
+            self.assertEqual(self.load().PYTHON, "python")
+        with mock.patch("os.name", "posix"):
+            self.assertEqual(self.load().PYTHON, "python3")
+
     def test_existing_detections_win_over_bun_and_deno(self):
-        self.assertEqual(self.detect({"bun.lock": "", "pytest.ini": ""}), "python3 -m pytest -q")
-        self.assertEqual(self.detect({"deno.json": "{}\n", "conftest.py": ""}), "python3 -m pytest -q")
+        py = self.load().PYTHON
+        self.assertEqual(self.detect({"bun.lock": "", "pytest.ini": ""}), f"{py} -m pytest -q")
+        self.assertEqual(self.detect({"deno.json": "{}\n", "conftest.py": ""}), f"{py} -m pytest -q")
         self.assertEqual(self.detect({"bun.lockb": "", "tests/test_a.py": ""}),
-                         "python3 -m unittest discover -s tests")
+                         f"{py} -m unittest discover -s tests")
         self.assertEqual(self.detect({"deno.json": "{}\n", "Cargo.toml": ""}), "cargo test -q")
         self.assertEqual(self.detect({"bun.lock": "", "go.mod": ""}), "go test ./...")
         self.assertEqual(self.detect({"bun.lock": "", "Makefile": "test:\n\techo ok\n"}), "make test")
@@ -444,25 +455,7 @@ class InstallDryRun(unittest.TestCase):
 
 
 class Uninstall(unittest.TestCase):
-    def test_find_deduplicates_paths_through_symlinked_roots(self):
-        home = tempfile.mkdtemp()
-        vault = os.path.join(home, "vault")
-        os.makedirs(vault)
-        marker = os.path.join(vault, "settings.ecx-new")
-        with open(marker, "w"):
-            pass
-
-        alias = os.path.join(home, "vault-alias")
-        try:
-            os.symlink(vault, alias, target_is_directory=True)
-        except (NotImplementedError, OSError) as exc:
-            self.skipTest(f"symlinks are unavailable: {exc}")
-
-        found = find([home, os.path.realpath(alias)], ".ecx-new")
-        self.assertEqual(len(found), 1)
-        self.assertEqual(os.path.realpath(found[0]), os.path.realpath(marker))
-
-    def test_uninstall_restores_settings_and_keeps_own_skills(self):
+    def test_uninstall_returns_settings_to_how_they_were_and_keeps_own_skills(self):
         home = tempfile.mkdtemp()
         vault = os.path.join(home, "my vault")
         env = {**os.environ, "HOME": home, "USERPROFILE": home}
@@ -482,8 +475,7 @@ class Uninstall(unittest.TestCase):
         subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "uninstall.py"), "--vault", vault],
                        env=env, check=True, capture_output=True)
         with open(settings) as f:
-            self.assertEqual(f.read(), original)
-        self.assertFalse(os.path.exists(settings + ".ecx-bak"))
+            self.assertEqual(json.load(f), json.loads(original))
         self.assertTrue(os.path.isfile(os.path.join(own, "SKILL.md")))
         self.assertEqual([n for n in os.listdir(skills) if os.path.islink(os.path.join(skills, n))], [])
 
@@ -499,6 +491,42 @@ class Uninstall(unittest.TestCase):
                        env=env, check=True, capture_output=True)
         self.assertFalse(os.path.exists(settings))
         self.assertFalse(os.path.exists(settings + ".ecx-new"))
+
+    def test_uninstall_keeps_changes_made_after_install(self):
+        home = tempfile.mkdtemp()
+        vault = os.path.join(home, "my vault")
+        env = {**os.environ, "HOME": home, "USERPROFILE": home}
+        settings = os.path.join(home, ".claude", "settings.json")
+        os.makedirs(os.path.dirname(settings))
+        with open(settings, "w") as f:
+            json.dump({"theme": "dark"}, f)
+        subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "install.py"), "--vault", vault, "--name", "Ada"],
+                       env=env, check=True, capture_output=True)
+        with open(settings) as f:
+            cfg = json.load(f)
+        cfg["permissions"] = {"allow": ["Bash(npm test)"]}                     # added after install
+        cfg["hooks"]["Stop"].append({"hooks": [{"type": "command", "command": "echo my own hook"}]})
+        with open(settings, "w") as f:
+            json.dump(cfg, f)
+        mcp = os.path.join(vault, ".mcp.json")
+        with open(mcp) as f:
+            servers = json.load(f)
+        servers["mcpServers"]["my-server"] = {"command": "my-mcp"}
+        with open(mcp, "w") as f:
+            json.dump(servers, f)
+        subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "uninstall.py"), "--vault", vault],
+                       env=env, check=True, capture_output=True)
+        with open(settings) as f:
+            after = json.load(f)
+        self.assertEqual(after["theme"], "dark")
+        self.assertEqual(after["permissions"], {"allow": ["Bash(npm test)"]})
+        self.assertEqual(after["hooks"], {"Stop": [{"hooks": [{"type": "command", "command": "echo my own hook"}]}]})
+        self.assertNotIn("statusLine", after)
+        with open(mcp) as f:
+            self.assertEqual(json.load(f), {"mcpServers": {"my-server": {"command": "my-mcp"}}})
+        vault_settings = os.path.join(vault, ".claude", "settings.json")
+        self.assertFalse(os.path.exists(vault_settings))           # ECX made it and nothing else is in it
+        self.assertFalse(os.path.exists(os.path.join(home, ".codex", "hooks.json")))
 
 
 class UninstallDryRun(unittest.TestCase):
@@ -529,7 +557,7 @@ class UninstallDryRun(unittest.TestCase):
                        env=env, check=True, capture_output=True)
         out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "uninstall.py"), "--vault", vault, "--dry-run"],
                              env=env, check=True, capture_output=True, text=True).stdout
-        self.assertIn("would restore", out)
+        self.assertIn("would take out of ~/.claude/settings.json", out)
         self.assertIn("would remove link", out)
 
 
@@ -581,45 +609,126 @@ class DoctorJson(unittest.TestCase):
         self.assertNotIn("ECX doctor", result.stdout)
 
 
+
+class UpdateHot(unittest.TestCase):
+    """PostCompact hook that writes the compaction summary into hot.md."""
+
+    def run_hook(self, vault, summary):
+        return subprocess.run([sys.executable, os.path.join(ROOT, "memory", "update_hot.py")],
+                              input=json.dumps({"summary": summary}), capture_output=True, text=True,
+                              env={**os.environ, "ECX_VAULT": vault})
+
+    def hot(self, text):
+        vault = tempfile.mkdtemp()
+        os.makedirs(os.path.join(vault, ".remember"))
+        with open(os.path.join(vault, ".remember", "hot.md"), "w") as f:
+            f.write(text)
+        return vault
+
+    def read(self, vault):
+        with open(os.path.join(vault, ".remember", "hot.md")) as f:
+            return f.read()
+
+    def test_backslashes_in_a_summary_are_kept_as_text(self):
+        vault = self.hot("# HOT\n# Updated: x\n\n## WHO\nme\n")
+        out = self.run_hook(vault, r"Fixed C:\Users\dev and the regex \d+")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn(r"C:\Users\dev and the regex \d+", self.read(vault))
+
+    def test_each_compaction_replaces_the_last_block(self):
+        vault = self.hot("# HOT\n# Updated: x\n\n## WHO\nme\n")
+        self.run_hook(vault, "first summary\n\n---\n\nwith a rule inside")
+        self.run_hook(vault, "second summary")
+        text = self.read(vault)
+        self.assertEqual(text.count("## LAST SESSION"), 1)
+        self.assertIn("second summary", text)
+        self.assertNotIn("with a rule inside", text)
+        self.assertTrue(text.rstrip().endswith("me"))
+
+    def test_hot_md_without_a_who_section_still_gets_the_block(self):
+        vault = self.hot("# my notes\n")
+        self.run_hook(vault, "a summary")
+        self.assertIn("a summary", self.read(vault))
+
+
+class DoctorVaultSync(unittest.TestCase):
+    """With phone sync on, doctor says so when gh can't confirm the repo is private."""
+
+    def run_doctor(self, gh_exit):
+        home = tempfile.mkdtemp()
+        vault = os.path.join(home, "vault")
+        os.makedirs(os.path.join(vault, ".claude"))
+        subprocess.run(["git", "init", "-q", vault], check=True)
+        subprocess.run(["git", "-C", vault, "remote", "add", "origin", "https://github.com/ada/notes.git"], check=True)
+        with open(os.path.join(vault, ".claude", "settings.json"), "w") as f:
+            json.dump({"hooks": {"Stop": [{"hooks": [{"type": "command",
+                       "command": f"(nohup bash {ROOT}/phone-vault/sync.sh >/dev/null 2>&1 &)"}]}]}}, f)
+        os.makedirs(os.path.join(home, ".vault-sync"))
+        with open(os.path.join(home, ".vault-sync", "sync.log"), "w") as f:
+            f.write("2026-12-09 15:00:00 Vault push skipped: could not verify a private destination.\n")
+        fake = os.path.join(home, "bin")
+        os.makedirs(fake)
+        with open(os.path.join(fake, "gh"), "w") as f:
+            f.write(f"#!/bin/sh\nexit {gh_exit}\n")
+        os.chmod(os.path.join(fake, "gh"), 0o755)
+        env = {**os.environ, "HOME": home, "PATH": fake + os.pathsep + os.environ["PATH"]}
+        env.pop("ECX_ALLOW_PUBLIC_VAULT", None)
+        out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "doctor.py"), "--vault", vault, "--json"],
+                             capture_output=True, text=True, env=env).stdout
+        return {c["name"]: c for c in json.loads(out)["checks"]}
+
+    def test_signed_out_gh_is_a_failing_check(self):
+        checks = self.run_doctor(gh_exit=1)
+        name = "GitHub CLI signed in (sync checks the repo is private before each push)"
+        self.assertIs(checks[name]["ok"], False)
+        self.assertIn("gh auth login", checks[name]["fix"])
+
+    def test_a_skipped_push_shows_as_a_failed_last_sync(self):
+        checks = self.run_doctor(gh_exit=0)
+        last = [c for n, c in checks.items() if n.startswith("last sync:")]
+        self.assertEqual([c["ok"] for c in last], [False])
+
+
 if __name__ == "__main__":
     unittest.main()
 
 
 
 class PhoneSyncRefusesPublicRepo(unittest.TestCase):
-    """sync.sh never pushes notes and memory to a GitHub repo anyone can read."""
+    def check(self, visibility, *, push_urls=(), allow="0", status="0"):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
+            subprocess.run(["git", "remote", "add", "origin", "https://github.com/ada/vault.git"], cwd=tmp, check=True)
+            for url in push_urls:
+                subprocess.run(["git", "remote", "set-url", "--add", "--push", "origin", url], cwd=tmp, check=True)
+            fake = os.path.join(tmp, "gh")
+            with open(fake, "w") as f:
+                f.write('#!/bin/sh\nprintf "%s\\n" "$4" >> gh.log\nprintf "%s\\n" "$VISIBILITY"\nexit "$API_STATUS"\n')
+            os.chmod(fake, 0o755)
+            script = os.path.join(ROOT, "phone-vault", "sync.sh")
+            body = subprocess.run(["sed", "-n", "/^remote_allows_push()/,/^}/p", script],
+                                  capture_output=True, check=True, text=True).stdout
+            result = subprocess.run(["bash", "-c", body + "\nremote_allows_push"], cwd=tmp,
+                                    env={**os.environ, "PATH": tmp + os.pathsep + os.environ["PATH"],
+                                         "VISIBILITY": visibility, "API_STATUS": status,
+                                         "ECX_ALLOW_PUBLIC_VAULT": allow})
+            log = os.path.join(tmp, "gh.log")
+            if os.path.exists(log):
+                with open(log) as f:
+                    return result.returncode, f.read().strip()
+            return result.returncode, ""
 
-    def check(self, http_code, url="https://github.com/ada/vault.git", allow="0"):
-        tmp = tempfile.mkdtemp()
-        subprocess.run(["git", "-C", tmp, "init", "-q"], check=True)
-        subprocess.run(["git", "-C", tmp, "remote", "add", "origin", url], check=True)
-        fake = os.path.join(tmp, "fake-curl")
-        with open(fake, "w") as f:
-            f.write(f"#!/bin/sh\necho \"$@\" >> {tmp}/curl.log\nprintf {http_code}\n")
-        os.chmod(fake, 0o755)
-        script = os.path.join(ROOT, "phone-vault", "sync.sh")
-        body = subprocess.run(["sed", "-n", "/^remote_is_public()/,/^}/p", script], capture_output=True, text=True).stdout
-        out = subprocess.run(["bash", "-c", body + "\nremote_is_public && echo PUBLIC || echo OK"], cwd=tmp,
-                             env={**os.environ, "STATE": tmp, "ECX_CURL": fake, "ECX_ALLOW_PUBLIC_VAULT": allow},
-                             capture_output=True, text=True)
-        return out.stdout.strip(), tmp
+    def test_requires_verified_private_repo(self):
+        self.assertEqual(self.check("private"), (0, "repos/ada/vault"))
+        for visibility in ("public", "internal", ""):
+            self.assertNotEqual(self.check(visibility)[0], 0)
+        self.assertNotEqual(self.check("private", status="1")[0], 0)
 
-    def test_public_private_and_unknown(self):
-        self.assertEqual(self.check(200)[0], "PUBLIC")
-        self.assertEqual(self.check(404)[0], "OK")
-        self.assertEqual(self.check(000)[0], "OK")                       # offline: try again later, don't block
-        self.assertEqual(self.check(200, url="git@github.com:ada/vault.git")[0], "PUBLIC")
-        self.assertEqual(self.check(200, allow="1")[0], "OK")
-        self.assertEqual(self.check(200, url="https://gitlab.com/ada/vault.git")[0], "OK")
-
-    def test_result_is_cached_for_a_day(self):
-        out, tmp = self.check(404)
-        body = subprocess.run(["sed", "-n", "/^remote_is_public()/,/^}/p", os.path.join(ROOT, "phone-vault", "sync.sh")],
-                              capture_output=True, text=True).stdout
-        subprocess.run(["bash", "-c", body + "\nremote_is_public"], cwd=tmp,
-                       env={**os.environ, "STATE": tmp, "ECX_CURL": os.path.join(tmp, "fake-curl")})
-        with open(os.path.join(tmp, "curl.log")) as f:
-            self.assertEqual(len(f.read().splitlines()), 1)
+    def test_checks_the_configured_push_destination(self):
+        self.assertEqual(self.check("private", push_urls=("git@github.com:ada/notes.git",)), (0, "repos/ada/notes"))
+        self.assertNotEqual(self.check("private", push_urls=("https://example.com/ada/notes",))[0], 0)
+        self.assertNotEqual(self.check("private", push_urls=("git@github.com:ada/notes", "git@github.com:ada/other"))[0], 0)
+        self.assertEqual(self.check("public", allow="1"), (0, ""))
 
 
 class GuardAuditGaps(unittest.TestCase):
@@ -635,3 +744,153 @@ class GuardAuditGaps(unittest.TestCase):
             self.assertEqual(self.decide(cmd), "deny", cmd)
         self.assertEqual(self.decide("git push origin +main"), "ask")
         self.assertNotEqual(self.decide("rm -rf ./build"), "deny")
+
+
+class ReviewGaps(unittest.TestCase):
+    """Gaps found in the Dec 2026 review."""
+
+    def test_long_rm_options_are_caught(self):
+        for cmd in ("rm --recursive --force /", "rm -r --force ~", "rm --force --recursive $HOME"):
+            self.assertEqual(decision(cmd), "deny", cmd)
+        self.assertEqual(decision("rm --recursive --force ./build"), "ask")
+        self.assertEqual(decision("rm --force notes.txt"), "allow")
+
+    def test_glob_patterns_cannot_read_outside_the_project(self):
+        hook = os.path.join(HOOKS, "auto_allow_reads.py")
+        proj = tempfile.mkdtemp()
+        ask = lambda tool, **i: run(hook, {"tool_name": tool, "cwd": proj, "tool_input": i}, {"HOME": tempfile.mkdtemp()})
+        self.assertTrue(ask("Glob", pattern="src/**/*.py"))
+        self.assertEqual(ask("Glob", pattern="/etc/**"), "")
+        self.assertEqual(ask("Glob", pattern="~/.ssh/*"), "")
+        self.assertEqual(ask("Glob", pattern="../other/**"), "")
+        self.assertEqual(ask("Glob", pattern="**/.env"), "")
+        for name in (".npmrc", ".git-credentials", "credentials.json", "secrets.yaml"):
+            self.assertEqual(ask("Read", file_path=os.path.join(proj, name)), "", name)
+
+    def test_tests_timeout_kills_child_processes_and_returns(self):
+        home, repo = tempfile.mkdtemp(), tempfile.mkdtemp()
+        for args in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
+            subprocess.run(["git", "-C", repo, *args], check=True)
+        with open(os.path.join(repo, "a.txt"), "w") as f:
+            f.write("changed\n")
+        # The test command starts a background process (like a test server) and never finishes.
+        pidfile = os.path.join(home, "child.pid")
+        env = {"HOME": home, "ECX_TEST_TIMEOUT": "1",
+               "ECX_TEST_CMD": f"sh -c 'echo $$ > {pidfile}; exec sleep 30' & sleep 30"}
+        start = time.time()
+        out = run(os.path.join(HOOKS, "tests_before_done.py"), {"session_id": "s", "cwd": repo}, env)
+        self.assertLess(time.time() - start, 15)
+        self.assertIn("timed out", json.loads(out)["systemMessage"])
+        with open(pidfile) as f:
+            child = int(f.read())
+        time.sleep(0.3)
+        alive = subprocess.run(["ps", "-o", "stat=", "-p", str(child)], capture_output=True, text=True).stdout.strip()
+        self.assertTrue(alive == "" or alive.startswith("Z"), "the test command's child process was left running")
+
+    def test_test_output_with_invalid_utf8_still_blocks(self):
+        home, repo = tempfile.mkdtemp(), tempfile.mkdtemp()
+        for args in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
+            subprocess.run(["git", "-C", repo, *args], check=True)
+        with open(os.path.join(repo, "a.txt"), "w") as f:
+            f.write("changed\n")
+        cmd = f"{sys.executable} -c \"import sys; sys.stdout.buffer.write(b'bad \\xff byte FAILED'); sys.exit(1)\""
+        out = run(os.path.join(HOOKS, "tests_before_done.py"), {"session_id": "s", "cwd": repo},
+                  {"HOME": home, "ECX_TEST_CMD": cmd})
+        self.assertEqual(json.loads(out)["decision"], "block")
+
+    def test_ai_tell_message_stays_valid_json_with_odd_file_names(self):
+        vault = tempfile.mkdtemp()
+        path = os.path.join(vault, "content", 'my "draft" \\ post.md')
+        os.makedirs(os.path.dirname(path))
+        with open(path, "w") as f:
+            f.write("A line — with an em dash.\n")
+        out = run(os.path.join(HOOKS, "ai_tell_guard.sh"), {"tool_input": {"file_path": path}}, {}, "bash")
+        self.assertIn("em dash", json.loads(out)["systemMessage"])
+
+    def test_notify_done_keeps_the_first_line_of_a_short_transcript(self):
+        sys.path.insert(0, HOOKS)
+        try:
+            import notify_done
+        finally:
+            sys.path.pop(0)
+        path = os.path.join(tempfile.mkdtemp(), "t.jsonl")
+        with open(path, "w") as f:
+            f.write(json.dumps({"type": "user", "n": 1}) + "\n" + json.dumps({"type": "assistant", "n": 2}) + "\n")
+        self.assertEqual([e["n"] for e in notify_done.tail_entries(path)], [1, 2])
+
+    def test_usage_report_without_a_log_explains_instead_of_crashing(self):
+        out = subprocess.run([sys.executable, os.path.join(HOOKS, "usage_report.py")], capture_output=True, text=True,
+                             env={**os.environ, "HOME": tempfile.mkdtemp(), "USERPROFILE": tempfile.mkdtemp()})
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("No usage recorded yet", out.stdout)
+
+
+class InstallReruns(unittest.TestCase):
+    """Re-running the installer after things change around it (Dec 2026 review)."""
+
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        self.vault = os.path.join(self.home, "Mobile Documents", "my vault")
+        self.env = {**os.environ, "HOME": self.home}
+        self.args = [sys.executable, os.path.join(ROOT, "scripts", "install.py"), "--vault", self.vault, "--name", "Ada"]
+
+    def install(self, *extra, check=True):
+        return subprocess.run(self.args + list(extra), env=self.env, check=check, capture_output=True, text=True)
+
+    def commands(self, path):
+        with open(path) as f:
+            cfg = json.load(f)
+        return [h["command"] for groups in cfg["hooks"].values() for g in groups for h in g["hooks"]]
+
+    def test_python_upgrade_updates_hooks_instead_of_duplicating_them(self):
+        self.install()
+        settings = os.path.join(self.home, ".claude", "settings.json")
+        with open(settings) as f:
+            text = f.read()
+        with open(settings, "w") as f:                      # as if installed with another Python before
+            f.write(text.replace(json.dumps(sys.executable)[1:-1], "/old/python3.9"))
+        out = self.install().stdout
+        self.assertIn("0 global hooks added", out)
+        cmds = self.commands(settings)
+        self.assertEqual(sum("guard_dangerous.py" in c for c in cmds), 1)
+        self.assertEqual(sum("tests_before_done.py" in c for c in cmds), 1)
+        self.assertFalse(any("/old/python3.9" in c for c in cmds))
+
+    def test_moved_ecx_leaves_no_broken_skill_links(self):
+        skills = os.path.join(self.home, ".claude", "skills")
+        os.makedirs(skills)
+        os.symlink(os.path.join(self.home, "old-ecx", "skills", "boot"), os.path.join(skills, "boot"))  # dangling
+        mine = os.path.join(skills, "my-skill")
+        os.makedirs(mine)
+        self.install()
+        self.assertTrue(os.path.exists(os.path.join(skills, "boot", "SKILL.md")))
+        self.assertTrue(os.path.isdir(mine))
+
+    def test_invalid_settings_json_stops_before_anything_changes(self):
+        settings = os.path.join(self.home, ".claude", "settings.json")
+        os.makedirs(os.path.dirname(settings))
+        with open(settings, "w") as f:
+            f.write('{"model": "opus",}')
+        out = self.install(check=False)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("aren't valid JSON", out.stdout)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertFalse(os.path.exists(self.vault))
+        with open(settings) as f:
+            self.assertEqual(f.read(), '{"model": "opus",}')
+
+    def test_cron_lines_quote_paths_with_spaces_and_are_added_once(self):
+        bin_dir = os.path.join(self.home, "bin")
+        os.makedirs(bin_dir)
+        tab = os.path.join(self.home, "crontab.txt")
+        fake = os.path.join(bin_dir, "crontab")
+        with open(fake, "w") as f:      # a stand-in crontab that keeps the table in a file
+            f.write(f'#!/bin/sh\nif [ "$1" = "-l" ]; then cat "{tab}" 2>/dev/null; else cat > "{tab}"; fi\n')
+        os.chmod(fake, 0o755)
+        self.env["PATH"] = bin_dir + os.pathsep + os.environ["PATH"]
+        self.install("--with-cron")
+        self.install("--with-cron")
+        with open(tab) as f:
+            lines = [line for line in f.read().splitlines() if line.strip()]
+        self.assertEqual(len(lines), 4)
+        self.assertIn(f"ECX_VAULT='{os.path.realpath(self.vault)}'", lines[0])   # the space-y path is quoted

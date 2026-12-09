@@ -12,7 +12,8 @@ import re
 import sys
 
 READ_ONLY = {"Read", "Glob", "Grep", "LS", "NotebookRead"}
-SECRET = re.compile(r"(^|/)(\.env[^/]*|keys\.env|\.netrc|\.pgpass|id_[a-z0-9]+|[^/]*\.(pem|key|p12|pfx))$"
+SECRET = re.compile(r"(^|/)(\.env[^/]*|keys\.env|\.netrc|\.pgpass|\.npmrc|\.pypirc|\.git-credentials|"
+                    r"credentials(\.json)?|secrets?\.(json|ya?ml|toml)|id_[a-z0-9]+|[^/]*\.(pem|key|p12|pfx))$"
                     r"|(^|/)\.(ssh|aws|gnupg|kube|docker|config/gcloud|config/gh)(/|$)", re.I)
 
 
@@ -28,14 +29,29 @@ def target(hook):
     return i.get("file_path") or i.get("notebook_path") or i.get("path") or hook.get("cwd") or os.getcwd()
 
 
+def paths(hook):
+    """Every path the call reads. A Glob pattern can point outside `path` on its own
+    (an absolute pattern, ~, or ..), so its fixed leading part is checked too."""
+    base = hook.get("cwd") or os.getcwd()
+    first = os.path.realpath(os.path.join(base, os.path.expanduser(target(hook))))
+    out = [first]
+    pattern = (hook.get("tool_input") or {}).get("pattern") or ""
+    if hook.get("tool_name") == "Glob" and pattern:
+        fixed = re.split(r"[*?\[{]", os.path.expanduser(pattern), maxsplit=1)[0]
+        out.append(os.path.realpath(os.path.join(first, fixed)))
+        if SECRET.search(pattern):
+            out.append(pattern)                    # e.g. **/.env: asks for secret files by name
+    return out
+
+
 def allowed(hook):
     if hook.get("tool_name") not in READ_ONLY:
         return False
-    base = hook.get("cwd") or os.getcwd()
-    path = os.path.realpath(os.path.join(base, os.path.expanduser(target(hook))))
-    if SECRET.search(path):
-        return False
-    return any(path == r or path.startswith(r + os.sep) for r in roots(hook))
+    rs = roots(hook)
+    for path in paths(hook):
+        if SECRET.search(path) or not any(path == r or path.startswith(r + os.sep) for r in rs):
+            return False
+    return True
 
 
 try:

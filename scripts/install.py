@@ -4,6 +4,7 @@ files, and backs up every settings file it changes (*.ecx-bak).
 
     python3 scripts/install.py --vault ~/vault --name "Ada"
     python3 scripts/install.py --vault ~/vault --name "Ada" --with-search --with-cron --with-phone
+    python3 scripts/install.py --vault ~/vault --name "Ada" --with-agy --with-cursor --with-opencode
     python3 scripts/install.py --vault ~/vault --name "Ada" --dry-run     (print the plan, change nothing)
 """
 import argparse
@@ -11,6 +12,7 @@ import datetime
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -64,6 +66,22 @@ def load_json(path):
         return json.load(f)
 
 
+def check_json_files(paths):
+    """Stop before changing anything if a settings file ECX merges into isn't valid JSON."""
+    bad = []
+    for path in paths:
+        try:
+            load_json(path)
+        except ValueError as e:
+            bad.append(f"{path.replace(HOME, '~')} ({e})")
+    if bad:
+        print("\nECX didn't change anything: these settings files aren't valid JSON, so it can't merge into them safely:")
+        for b in bad:
+            print(f"  x {b}")
+        print("Fix them (or move them aside), then run the installer again.\n")
+        sys.exit(1)
+
+
 def save_json(path, data):
     if DRY:
         say("~" if os.path.exists(path) else "+", f"would {'merge into' if os.path.exists(path) else 'write'} {path.replace(HOME, '~')}")
@@ -78,11 +96,28 @@ def save_json(path, data):
         f.write("\n")
 
 
+ECX_SCRIPT = re.compile(r"[\\/](hooks|scripts|agent-sync|memory|phone-vault|statusline)[\\/]([^\\/\"]+)\"(.*)$")
+
+
+def script_key(command):
+    """What an ECX hook runs, without the Python or ECX path in front of it: a re-run after a
+    Python upgrade, or with ECX in a new folder, then finds the hook it added before."""
+    m = ECX_SCRIPT.search(command or "")
+    return (m.group(1), m.group(2), m.group(3).strip().rstrip(")").replace(" &", "").strip()) if m else None
+
+
 def add_hooks(cfg, event, command, matcher=None, timeout=10):
-    """Add one command hook unless the same command is already there."""
+    """Add one command hook unless it is already there. An older copy of the same ECX hook
+    (another Python or ECX path) is updated in place instead of added twice."""
     groups = cfg.setdefault("hooks", {}).setdefault(event, [])
     if any(h.get("command") == command for g in groups for h in g.get("hooks", [])):
         return False
+    key = script_key(command)
+    for g in groups:
+        for h in g.get("hooks", []):
+            if key and script_key(h.get("command")) == key:
+                h["command"] = command
+                return False
     group = {"hooks": [{"type": "command", "command": command, "timeout": timeout}]}
     if matcher:
         group["matcher"] = matcher
@@ -91,7 +126,9 @@ def add_hooks(cfg, event, command, matcher=None, timeout=10):
 
 
 def q(path):
-    return f'"{path}"'
+    """Double-quote a path for a hook command. Characters a shell treats specially inside
+    double quotes are escaped, so an unusual folder name can't change the command."""
+    return '"' + re.sub(r'(["\\$`])', r"\\\1", path) + '"'
 
 
 def count_install(marker, opener=None):
@@ -121,6 +158,9 @@ def main():
     ap.add_argument("--with-search", action="store_true", help="install the vault search stack (ChromaDB, LightRAG, CLIP) into ~/.ecx/venv")
     ap.add_argument("--with-cron", action="store_true", help="re-index the vault every evening")
     ap.add_argument("--with-phone", action="store_true", help="sync the vault to its GitHub remote after every reply")
+    ap.add_argument("--with-agy", action="store_true", help="Antigravity: newest Claude/Codex turns and agent mail at session start")
+    ap.add_argument("--with-cursor", action="store_true", help="Cursor: newest Claude/Codex turns and agent mail at session start")
+    ap.add_argument("--with-opencode", action="store_true", help="OpenCode: newest Claude/Codex turns and agent mail before every message")
     ap.add_argument("--dry-run", action="store_true", help="print every file it would write, link or merge, and change nothing")
     ap.add_argument("--count-install", action="store_true", help="add this install to the public install count (one request to GitHub, no data sent)")
     a = ap.parse_args()
@@ -135,6 +175,14 @@ def main():
               "{{MEMORY_DIR}}": memory_dir(vault), "{{DATE}}": datetime.date.today().isoformat()}
     env = {"ECX_VAULT": vault, "ECX_DATA": data, "AGENT_SYNC_USER": a.name}
     E = f"ECX_VAULT={q(vault)} ECX_DATA={q(data)} AGENT_SYNC_USER={q(a.name)}"   # passed explicitly to every vault hook
+
+    gpath = os.path.join(HOME, ".claude", "settings.json")
+    vpath = os.path.join(vault, ".claude", "settings.json")
+    cpath = os.path.join(vault, ".codex", "hooks.json")
+    cgpath = os.path.join(HOME, ".codex", "hooks.json")
+    cfgp = os.path.join(HOME, ".agent-sync", "config.json")
+    mpath = os.path.join(vault, ".mcp.json")
+    check_json_files([gpath, vpath, cpath, cgpath, cfgp, mpath])
 
     print(f"\nECX: installing for {a.name}\n  vault: {vault}\n")
     if DRY:
@@ -155,15 +203,19 @@ def main():
         added = 0
         for name in sorted(os.listdir(os.path.join(ECX, "skills"))):
             dst = os.path.join(target, name)
-            if not os.path.exists(dst):
+            if os.path.islink(dst) and not os.path.exists(dst):
+                # a link left by an ECX that was moved or deleted: point it here instead of crashing
                 if not DRY:
-                    os.symlink(os.path.join(ECX, "skills", name), dst)
-                added += 1
+                    os.unlink(dst)
+            elif os.path.lexists(dst):
+                continue                           # your own skill, or already linked: left alone
+            if not DRY:
+                os.symlink(os.path.join(ECX, "skills", name), dst)
+            added += 1
         say("+", f"{added} skills {'would be ' if DRY else ''}linked into {target.replace(HOME, '~')}")
 
     # 3. Global hooks: work in every project
     print("Hooks")
-    gpath = os.path.join(HOME, ".claude", "settings.json")
     g = load_json(gpath)
     h = os.path.join(ECX, "hooks")
     n = 0
@@ -182,7 +234,6 @@ def main():
     say("+", f"{n} global hooks added to ~/.claude/settings.json")
 
     # 4. Vault hooks: memory, inbox, agent-sync, AI-tell guard
-    vpath = os.path.join(vault, ".claude", "settings.json")
     v = load_json(vpath)
     v.setdefault("env", {}).update(env)
     n = 0
@@ -200,7 +251,6 @@ def main():
     say("+", f"{n} vault hooks added to {vpath.replace(HOME, '~')}")
 
     # 5. Codex: same agent-sync hook (Codex asks you to trust new hooks once)
-    cpath = os.path.join(vault, ".codex", "hooks.json")
     c = load_json(cpath)
     n = int(add_hooks(c, "UserPromptSubmit", f"{E} {PY} {q(ECX + '/agent-sync/sync.py')} inject --me codex", None, 5))
     n += add_hooks(c, "SessionStart", f"{E} {PY} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
@@ -210,22 +260,60 @@ def main():
     say("+", f"{n} Codex hooks added to .codex/hooks.json (approve them once: run `codex`, type /hooks, press t)")
 
     # Codex, every project: tests run before Codex can call a task done
-    cgpath = os.path.join(HOME, ".codex", "hooks.json")
     cg = load_json(cgpath)
     n = int(add_hooks(cg, "Stop", f"{PY} {q(h + '/tests_before_done.py')}", None, 600))
     save_json(cgpath, cg)
     say("+", f"{n} Codex hooks added to ~/.codex/hooks.json (tests before done; approve once in Codex: /hooks, press t)")
 
+    # Antigravity, Cursor and OpenCode: no per-message hook, so a bridge hands them the
+    # newest Claude/Codex turns and their agent mail (agent-sync/ecx_bridge.py)
+    if a.with_agy or a.with_cursor or a.with_opencode:
+        print("Other agents")
+        # no VAR=value prefix: these tools may run the command without a shell. The bridge
+        # reads the name and vault from ~/.agent-sync/config.json instead.
+        bridge = f"{shlex.quote(PY)} {shlex.quote(ECX + '/agent-sync/ecx_bridge.py')}"
+    if a.with_agy:
+        apath = os.path.join(HOME, ".gemini", "config", "hooks.json")
+        ag = load_json(apath)
+        block = ag.setdefault("ecx-session-start", {}).setdefault("SessionStart", [])
+        block[:] = [x for x in block if "ecx_bridge.py" not in str(x.get("command", ""))]
+        block.append({"type": "command", "command": f"{bridge} --me agy --format agy", "timeout": 10})
+        save_json(apath, ag)
+        say("+", "Antigravity: session-start hook in ~/.gemini/config/hooks.json (mail name: agy)")
+    if a.with_cursor:
+        upath = os.path.join(HOME, ".cursor", "hooks.json")
+        cu = load_json(upath)
+        cu.setdefault("version", 1)
+        block = cu.setdefault("hooks", {}).setdefault("sessionStart", [])
+        block[:] = [x for x in block if "ecx_bridge.py" not in str(x.get("command", ""))]
+        block.append({"command": f"{bridge} --me cursor --format cursor", "timeout": 10})
+        save_json(upath, cu)
+        say("+", "Cursor: session-start hook in ~/.cursor/hooks.json (mail name: cursor)")
+    if a.with_opencode:
+        opath = os.path.join(HOME, ".config", "opencode", "plugin", "ecx.js")
+        with open(os.path.join(ECX, "agent-sync", "opencode", "ecx.js")) as f:
+            plugin = (f.read().replace('"__ECX_PYTHON__"', json.dumps(PY))
+                      .replace('"__ECX_BRIDGE__"', json.dumps(os.path.join(ECX, "agent-sync", "ecx_bridge.py"))))
+        mine = not os.path.exists(opath) or "ECX for OpenCode" in open(opath, errors="replace").read()
+        if not mine:
+            say("i", f"OpenCode: {opath.replace(HOME, '~')} is someone else's plugin, left as is")
+        elif DRY:
+            say("+", f"would write {opath.replace(HOME, '~')}")
+        else:
+            mkdir(os.path.dirname(opath))
+            with open(opath, "w") as f:
+                f.write(plugin)
+            say("+", "OpenCode: plugin in ~/.config/opencode/plugin/ecx.js (mail name: opencode)")
+
     # agent mail renders to a markdown file you can read
     mkdir(os.path.join(HOME, ".agent-sync"))
-    cfgp = os.path.join(HOME, ".agent-sync", "config.json")
     cfg = load_json(cfgp)
     cfg.setdefault("chat_md", os.path.join(vault, "agents", "AGENT_CHAT.md"))
+    cfg.update({"user": a.name, "vault": vault})        # read by agent-sync/ecx_bridge.py
     save_json(cfgp, cfg)
 
     # 6. Vault search MCP servers (vault-rag, vault-graph, vault-router)
     print("Vault search")
-    mpath = os.path.join(vault, ".mcp.json")
     m = load_json(mpath)
     servers = m.setdefault("mcpServers", {})
     for name, script in (("vault-rag", "mcp_server.py"), ("vault-graph", "lightrag_mcp_server.py"), ("vault-router", "smart_router_mcp_server.py")):
@@ -248,15 +336,18 @@ def main():
     # 7. Nightly jobs
     if a.with_cron:
         print("Nightly jobs")
+        sq = shlex.quote   # a vault in iCloud ("Mobile Documents") has spaces in its path
+        envs = f"ECX_VAULT={sq(vault)} ECX_DATA={sq(data)}"
+        log = lambda name: sq(os.path.join(data, name))
         jobs = {
-            "ingest.py": f"30 20 * * * ECX_VAULT={vault} ECX_DATA={data} {search_py} {ECX}/vault-search/ingest.py >> {data}/ingest.log 2>&1",
-            "lightrag_ingest.py": f"0 21 * * * ECX_VAULT={vault} ECX_DATA={data} {search_py} {ECX}/vault-search/lightrag_ingest.py --folder research personal projects >> {data}/lightrag.log 2>&1",
-            "multimodal_ingest.py": f"0 22 * * * ECX_VAULT={vault} ECX_DATA={data} {search_py} {ECX}/vault-search/multimodal_ingest.py >> {data}/images.log 2>&1",
-            "tracker_staleness.py": f"0 9 * * * ECX_VAULT={vault} {PY} {ECX}/jobs/tracker_staleness.py >> {data}/staleness.log 2>&1",
+            "ingest.py": f"30 20 * * * {envs} {sq(search_py)} {sq(ECX + '/vault-search/ingest.py')} >> {log('ingest.log')} 2>&1",
+            "lightrag_ingest.py": f"0 21 * * * {envs} {sq(search_py)} {sq(ECX + '/vault-search/lightrag_ingest.py')} --folder research personal projects >> {log('lightrag.log')} 2>&1",
+            "multimodal_ingest.py": f"0 22 * * * {envs} {sq(search_py)} {sq(ECX + '/vault-search/multimodal_ingest.py')} >> {log('images.log')} 2>&1",
+            "tracker_staleness.py": f"0 9 * * * ECX_VAULT={sq(vault)} {sq(PY)} {sq(ECX + '/jobs/tracker_staleness.py')} >> {log('staleness.log')} 2>&1",
         }
         mkdir(data)
         cur = subprocess.run(["crontab", "-l"], capture_output=True, text=True).stdout
-        new = [line for key, line in jobs.items() if f"{ECX}/" not in cur or key not in cur]
+        new = [line for key, line in jobs.items() if f"/{key}" not in cur]
         if DRY:
             for line in new:
                 say("+", f"would add crontab line: {line}")

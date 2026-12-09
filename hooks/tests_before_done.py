@@ -30,6 +30,7 @@ import hashlib
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 
@@ -38,6 +39,7 @@ TRUST = os.path.expanduser("~/.ecx/trusted.json")
 MAX_TRIES = int(os.environ.get("ECX_TEST_MAX_TRIES", "3"))
 TIMEOUT = int(os.environ.get("ECX_TEST_TIMEOUT", "300"))
 TAIL = 40                                      # lines of test output handed back to the agent
+PYTHON = "python" if os.name == "nt" else "python3"  # python3 is the Microsoft Store placeholder on Windows
 CACHE_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "node_modules",
               ".venv", "venv", "target", "dist", "build", ".next", "coverage"}
 
@@ -93,11 +95,11 @@ def test_command(root):
                 return "yarn test"
             return "npm test --silent"
     if has("pytest.ini") or has("conftest.py") or "[tool.pytest" in read(root, "pyproject.toml"):
-        return "python3 -m pytest -q"
+        return f"{PYTHON} -m pytest -q"
     for d in ("tests", "test"):
         if os.path.isdir(os.path.join(root, d)) and any(
                 n.startswith("test") and n.endswith(".py") for n in os.listdir(os.path.join(root, d))):
-            return f"python3 -m unittest discover -s {d}"
+            return f"{PYTHON} -m unittest discover -s {d}"
     if has("Cargo.toml"):
         return "cargo test -q"
     if has("go.mod"):
@@ -168,6 +170,28 @@ def trust(path):
     return 0
 
 
+def run_tests(cmd, root):
+    """Run the test command in its own process group, so a timeout stops every process it
+    started (a test server, a watcher) instead of hanging on their open output pipes."""
+    posix = os.name == "posix"
+    p = subprocess.Popen(cmd, shell=True, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         text=True, errors="replace", env={**os.environ, "CI": "1"},
+                         start_new_session=posix)
+    try:
+        out, err = p.communicate(timeout=TIMEOUT)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL) if posix else p.kill()
+        except OSError:
+            pass
+        try:
+            p.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        raise
+    return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+
+
 def main():
     if os.environ.get("ECX_TEST_ON_STOP") == "0":
         return
@@ -202,8 +226,7 @@ def main():
         return
 
     try:
-        p = subprocess.run(cmd, shell=True, cwd=root, capture_output=True, text=True,
-                           timeout=TIMEOUT, env={**os.environ, "CI": "1"})
+        p = run_tests(cmd, root)
     except subprocess.TimeoutExpired:
         save(state)
         say(systemMessage=f"ECX: tests timed out after {TIMEOUT}s (`{cmd}`), so they didn't block the stop.")

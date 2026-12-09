@@ -19,7 +19,6 @@ import sys, os, re, json, glob, time
 # Match the vault and anything opened inside it (e.g. vault/site).
 _VAULT = os.path.realpath(os.path.expanduser(os.environ.get("ECX_VAULT", "~/vault")))
 PROJECT_GLOB = os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", _VAULT) + "*")
-LIVE_WINDOW = 120  # files modified within this many seconds are the current/live session
 
 
 def all_transcripts():
@@ -28,10 +27,6 @@ def all_transcripts():
         files.extend(glob.glob(os.path.join(d, "*.jsonl")))
     files.sort(key=lambda f: os.path.getmtime(f), reverse=True)
     return files
-
-
-def is_live(f):
-    return (time.time() - os.path.getmtime(f)) < LIVE_WINDOW
 
 
 def clean(t):
@@ -51,7 +46,8 @@ def clean(t):
 def messages(path):
     """Yield (who, text) for every real human/assistant message in a transcript."""
     try:
-        lines = open(path, encoding="utf-8").read().splitlines()
+        with open(path, encoding="utf-8", errors="replace") as f:   # one odd byte must not stop /catchup
+            lines = f.read().splitlines()
     except OSError:
         return
     for line in lines:

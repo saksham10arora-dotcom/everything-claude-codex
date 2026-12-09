@@ -1,17 +1,32 @@
 #!/usr/bin/env python3
-"""ECX uninstaller. Restores every settings file install.py backed up (*.ecx-bak)
-and removes the skill links that point into this repo. Anything else is left alone.
+"""ECX uninstaller. Takes out exactly what install.py added and keeps everything else,
+including any change you made to those settings files after installing:
+
+  - the ECX hooks in ~/.claude/settings.json, ~/.codex/hooks.json and the vault's
+    .claude/settings.json and .codex/hooks.json
+  - the ECX status line, the vault env values ECX set, and the vault-search MCP servers
+  - the Antigravity, Cursor and OpenCode bridges (--with-agy / --with-cursor / --with-opencode)
+  - settings files ECX created from nothing, once nothing else is left in them
+  - the skill links that point into this repo (skills you added yourself stay)
+
+The *.ecx-bak copies install.py saved are left where they are, as a record of your
+settings from before ECX.
 
     python3 scripts/uninstall.py --vault ~/vault
     python3 scripts/uninstall.py --vault ~/vault --dry-run  (print the plan, change nothing)
     ./install.sh --uninstall --vault ~/vault
 """
 import argparse
+import json
 import os
+import re
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
 SKILL_DIRS = [os.path.join(HOME, ".claude", "skills"), os.path.join(HOME, ".agents", "skills")]
+SCRIPT_DIRS = ("hooks", "scripts", "agent-sync", "memory", "phone-vault", "statusline")
+ENV_KEYS = ("ECX_VAULT", "ECX_DATA", "AGENT_SYNC_USER")
+MCP_NAMES = ("vault-rag", "vault-graph", "vault-router")
 DRY = False   # set by --dry-run: report every change, make none
 
 
@@ -19,43 +34,163 @@ def say(sym, msg):
     print(f"  {sym} {msg}")
 
 
-def find(roots, suffix):
-    """Find files ending in suffix at each root and one folder level below it (dot-folders included)."""
-    found = {}   # keyed by normalized path: the vault can sit inside HOME, so roots overlap
-    roots = list(dict.fromkeys(os.path.normcase(os.path.realpath(root)) for root in roots))
-    for root in roots:
-        if not os.path.isdir(root):
+def short(path):
+    return path.replace(HOME, "~")
+
+
+def ecx_scripts():
+    """dir/name of every script ECX can install as a hook, e.g. hooks/guard_dangerous.py."""
+    out = set()
+    for d in SCRIPT_DIRS:
+        folder = os.path.join(ECX, d)
+        if os.path.isdir(folder):
+            out.update(f"{d}/{n}" for n in os.listdir(folder))
+    return out
+
+
+SCRIPTS = ecx_scripts()
+SCRIPT_RX = re.compile(r"[\\/](" + "|".join(SCRIPT_DIRS) + r")[\\/]([^\\/\"' ]+)")
+
+
+def is_ecx_command(command):
+    """True for a hook command that runs one of ECX's scripts, wherever ECX was installed from."""
+    return any(f"{m.group(1)}/{m.group(2)}" in SCRIPTS for m in SCRIPT_RX.finditer(command or ""))
+
+
+def strip_hooks(cfg):
+    """Remove ECX's hook entries; drop groups and events they leave empty. Returns how many went."""
+    removed = 0
+    hooks = cfg.get("hooks")
+    if not isinstance(hooks, dict):
+        return 0
+    for event in list(hooks):
+        groups = hooks[event] if isinstance(hooks[event], list) else []
+        kept_groups = []
+        for g in groups:
+            entries = g.get("hooks", []) if isinstance(g, dict) else []
+            kept = [h for h in entries if not (isinstance(h, dict) and is_ecx_command(h.get("command")))]
+            removed += len(entries) - len(kept)
+            if kept:
+                kept_groups.append({**g, "hooks": kept})
+            elif not entries:
+                kept_groups.append(g)              # not a hook group we understand: leave it
+        if kept_groups:
+            hooks[event] = kept_groups
+        else:
+            del hooks[event]
+    if not hooks:
+        del cfg["hooks"]
+    return removed
+
+
+def strip_other(cfg):
+    """Remove the status line, env values and MCP servers ECX added. Returns a list of what went."""
+    gone = []
+    line = cfg.get("statusLine")
+    if isinstance(line, dict) and "statusline/statusline.sh" in str(line.get("command", "")).replace("\\", "/"):
+        del cfg["statusLine"]
+        gone.append("status line")
+    env = cfg.get("env")
+    if isinstance(env, dict):
+        keys = [k for k in ENV_KEYS if k in env]
+        for k in keys:
+            del env[k]
+        if keys:
+            gone.append("env " + ", ".join(keys))
+        if not env:
+            del cfg["env"]
+    servers = cfg.get("mcpServers")
+    if isinstance(servers, dict):
+        names = [n for n in MCP_NAMES if "vault-search" in json.dumps(servers.get(n, "")).replace("\\\\", "/")]
+        for n in names:
+            del servers[n]
+        if names:
+            gone.append("MCP servers " + ", ".join(names))
+        if not servers:
+            del cfg["mcpServers"]
+    return gone
+
+
+def drop_ecx(entries):
+    """Remove ECX commands from a flat list of {"command": ...} hook entries. Returns how many went."""
+    kept = [e for e in entries if not (isinstance(e, dict) and is_ecx_command(e.get("command")))]
+    gone = len(entries) - len(kept)
+    entries[:] = kept
+    return gone
+
+
+def strip_agy(cfg):
+    """~/.gemini/config/hooks.json: {name: {Event: [entries]}}."""
+    n = 0
+    for name in list(cfg):
+        block = cfg[name]
+        if not isinstance(block, dict):
             continue
-        dirs = [root] + [os.path.join(root, d) for d in os.listdir(root) if os.path.isdir(os.path.join(root, d))]
-        for d in dirs:
-            for n in os.listdir(d):
-                if n.endswith(suffix):
-                    p = os.path.join(d, n)
-                    found.setdefault(os.path.normcase(os.path.realpath(p)), p)
-    return sorted(found.values())
+        for event in list(block):
+            if isinstance(block[event], list):
+                n += drop_ecx(block[event])
+                if not block[event]:
+                    del block[event]
+        if not block:
+            del cfg[name]
+    return [f"{n} hook{'s' if n != 1 else ''}"] if n else []
 
 
-def restore(backup):
-    """Put back the copy install.py saved before it first changed this file."""
-    path = backup[:-len(".ecx-bak")]
-    if DRY:
-        say("<", f"would restore {path.replace(HOME, '~')}")
+def strip_cursor(cfg):
+    """~/.cursor/hooks.json: {"version": 1, "hooks": {event: [entries]}}."""
+    n = 0
+    hooks = cfg.get("hooks")
+    if isinstance(hooks, dict):
+        for event in list(hooks):
+            if isinstance(hooks[event], list):
+                n += drop_ecx(hooks[event])
+                if not hooks[event]:
+                    del hooks[event]
+        if not hooks:
+            del cfg["hooks"]
+            if cfg == {"version": 1}:
+                cfg.clear()
+    return [f"{n} hook{'s' if n != 1 else ''}"] if n else []
+
+
+def strip_claude(cfg):
+    n = strip_hooks(cfg)
+    return ([f"{n} hook{'s' if n != 1 else ''}"] if n else []) + strip_other(cfg)
+
+
+def clean_file(path, strip=strip_claude):
+    """Take ECX's entries out of one settings file, keeping everything else in it."""
+    if not os.path.exists(path):
         return
-    os.replace(backup, path)
-    say("<", f"restored {path.replace(HOME, '~')}")
-
-
-def remove_created(marker):
-    """install.py made this file from nothing (marker *.ecx-new), so remove it."""
-    path = marker[:-len(".ecx-new")]
-    if DRY:
-        if os.path.exists(path):
-            say("-", f"would remove {path.replace(HOME, '~')} (created by ECX)")
+    created = os.path.exists(path + ".ecx-new")
+    try:
+        with open(path) as f:
+            cfg = json.load(f)
+    except ValueError:
+        say("x", f"{short(path)} isn't valid JSON, left as is. Remove the ECX entries by hand.")
         return
-    if os.path.exists(path):
+    if not isinstance(cfg, dict):
+        return
+    what = ", ".join(strip(cfg))
+    if created and not cfg:
+        if DRY:
+            say("-", f"would remove {short(path)} (ECX created it and nothing else is in it)")
+            return
         os.remove(path)
-        say("-", f"removed {path.replace(HOME, '~')} (created by ECX)")
-    os.remove(marker)
+        os.remove(path + ".ecx-new")
+        say("-", f"removed {short(path)} (ECX created it and nothing else is in it)")
+        return
+    if not what:
+        return
+    if DRY:
+        say("~", f"would take out of {short(path)}: {what}")
+        return
+    with open(path, "w") as f:
+        json.dump(cfg, f, indent=2)
+        f.write("\n")
+    if created:
+        os.remove(path + ".ecx-new")          # it holds your own settings now: it stays
+    say("~", f"took out of {short(path)}: {what}")
 
 
 def points_into_ecx(link):
@@ -80,7 +215,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--vault", default=os.path.join(HOME, "vault"))
     ap.add_argument("--dry-run", action="store_true",
-                    help="print every file it would restore or remove, and change nothing")
+                    help="print every change it would make, and change nothing")
     a = ap.parse_args()
     global DRY
     DRY = a.dry_run
@@ -90,19 +225,25 @@ def main():
     if DRY:
         print("  DRY RUN: nothing below is changed on disk.\n")
 
-    # 1. Settings files install.py changed: restore the backups, remove the ones it created
+    # 1. Settings files: only ECX's own entries come out
     print("Settings")
-    roots = [HOME, vault]
-    backups = find(roots, ".ecx-bak")
-    created = find(roots, ".ecx-new")
-    for b in backups:
-        restore(b)
-    for m in created:
-        remove_created(m)
-    if not backups and not created:
-        say("i", "no .ecx-bak files found, nothing to restore")
+    for path in (os.path.join(HOME, ".claude", "settings.json"), os.path.join(HOME, ".codex", "hooks.json"),
+                 os.path.join(vault, ".claude", "settings.json"), os.path.join(vault, ".codex", "hooks.json"),
+                 os.path.join(vault, ".mcp.json")):
+        clean_file(path)
 
-    # 2. Skill links that point into this repo
+    # 2. Antigravity, Cursor and OpenCode bridges
+    clean_file(os.path.join(HOME, ".gemini", "config", "hooks.json"), strip_agy)
+    clean_file(os.path.join(HOME, ".cursor", "hooks.json"), strip_cursor)
+    plugin = os.path.join(HOME, ".config", "opencode", "plugin", "ecx.js")
+    if os.path.isfile(plugin) and "ECX for OpenCode" in open(plugin, errors="replace").read():
+        if DRY:
+            say("-", f"would remove {short(plugin)}")
+        else:
+            os.remove(plugin)
+            say("-", f"removed {short(plugin)}")
+
+    # 3. Skill links that point into this repo
     print("Skills")
     for target in SKILL_DIRS:
         if not os.path.isdir(target):
@@ -111,16 +252,17 @@ def main():
                      if points_into_ecx(os.path.join(target, name))]
         if DRY:
             for link in ecx_links:
-                say("-", f"would remove link {link.replace(HOME, '~')}")
+                say("-", f"would remove link {short(link)}")
         else:
             for link in ecx_links:
                 remove_link(link)
-        say("-", f"{len(ecx_links)} skill links {'would be ' if DRY else ''}removed from {target.replace(HOME, '~')}")
+        say("-", f"{len(ecx_links)} skill links {'would be ' if DRY else ''}removed from {short(target)}")
 
     if DRY:
         print("\nDry run finished. Nothing was changed. Re-run without --dry-run to apply.\n")
         return
-    print("\nDone. Your own files and skills were not touched.\n")
+    print("\nDone. Your own settings, files and skills were not touched. "
+          "Your pre-ECX settings are still saved next to each file as *.ecx-bak.\n")
 
 
 if __name__ == "__main__":

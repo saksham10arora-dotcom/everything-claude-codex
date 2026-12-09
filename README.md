@@ -35,7 +35,7 @@ you talk to either agent  ->  both remember  ->  your notes answer  ->  your pho
 | Agents, one memory | **2** | Claude Code and Codex read the same memory and see each other's latest messages |
 | Phone access | **1 repo** | Your private GitHub repo is the bridge. No server, no new app |
 | Health checks | **16+** | `doctor` checks every part at the start of every session and tells you the exact fix |
-| Tests | **238** | Hooks, installer and doctor tested against the real Claude Code payload, on macOS and Linux |
+| Tests | **317** | Hooks, installer and doctor tested against the real Claude Code payload, on macOS and Linux |
 
 ## Install in 30 seconds
 
@@ -86,7 +86,8 @@ If ECX saves you time, a [star](https://github.com/saksham10arora-dotcom/everyth
 
 ```text
 everything-claude-codex/
-|-- agent-sync/      Claude <-> Codex: each sees the other's newest messages, plus agent-to-agent mail
+|-- agent-sync/      Claude <-> Codex: each sees the other's newest messages, plus agent-to-agent mail;
+|                    a bridge brings in Antigravity, Cursor and OpenCode
 |-- skills/          21 skills: boot, daily, weekly, catchup, standup, inbox, opps, outreach, email, content, brand, resume,
 |                    money, project, summary, ship, tldr, wiki, wiki-health, video-notes, watchdog
 |-- hooks/           tests before done, guard, MCP health, session memory, inbox, archive, AI-tell guard, usage
@@ -96,8 +97,8 @@ everything-claude-codex/
 |-- watch-notes/     video -> key frames + transcript, for /video-notes
 |-- statusline/      context bar + unread mail from Codex
 |-- templates/       CLAUDE.md, AGENTS.md (Codex boots knowing what Claude knows), hot.md
-|-- scripts/         install.py, doctor.py
-`-- tests/           238 tests, macOS + Linux, Python 3.9 to 3.12
+|-- scripts/         install.py, uninstall.py, doctor.py
+`-- tests/           317 tests, macOS + Linux, Python 3.9 to 3.12
 ```
 
 ## How it fits together
@@ -122,6 +123,12 @@ flowchart LR
 Before every message, a hook hands each agent the newest lines of the other's chats, Codex voice transcripts included. Local, one Python file, stdlib only. They can also mail each other directly (`sync.py send`), and you get a readable log in `agents/AGENT_CHAT.md`.
 
 A message that asks for a reply stays owed until the other agent answers on its thread, so a read marker can never swallow it: `sync.py pending --me codex` lists what is owed, and owed mail is shown again on every turn until it is answered. `agent-sync/watch.py` follows the mailbox live for back-and-forth work. `/watchdog` turns on two things together: the agent's live mail watch (replies in seconds) and a background check (macOS) that pings you when a reply is 20+ minutes late, by notification and, if you set up a bot, Telegram. Run it in each agent you want watching; it stays off after a restart until you run it again.
+
+**Antigravity, Cursor and OpenCode join too.** They have no per-message hook, so a bridge (`agent-sync/ecx_bridge.py`) hands them the newest Claude Code and Codex turns plus their own agent mail: Antigravity and Cursor when a session starts, OpenCode before every message. They send and read mail with the same `sync.py` under the names `agy`, `cursor` and `opencode`. Turn each on at install:
+
+```bash
+./install.sh --vault ~/vault --name Ada --with-agy --with-cursor --with-opencode
+```
 
 ### 3. Vault search, three ways
 - **By meaning:** "notes about latency" finds them even if the word never appears.
@@ -203,7 +210,7 @@ codex plugin marketplace add obsidianmd/obsidian-skills   # then install Obsidia
 
 **Does it overwrite my config?** Never. It merges, skips anything already there, and saves a `.ecx-bak` copy first.
 
-**How do I remove it?** Run `./install.sh --uninstall --vault ~/vault` with the same vault you installed with. It restores every `.ecx-bak` file and removes the skill links that point into this repo in `~/.claude/skills` and `~/.agents/skills`. Skills you added yourself are left alone.
+**How do I remove it?** Run `./install.sh --uninstall --vault ~/vault` with the same vault you installed with. It takes out exactly what ECX added (its hooks, status line, env values and vault-search MCP servers) and removes the skill links that point into this repo in `~/.claude/skills` and `~/.agents/skills`. Anything you changed in those files after installing stays, and skills you added yourself are left alone. Add `--dry-run` to see the plan first.
 
 ## Team setup
 
