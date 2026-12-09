@@ -307,12 +307,16 @@ class TestsBeforeDone(unittest.TestCase):
 class DetectBunAndDeno(unittest.TestCase):
     """tests_before_done picks the test command for Bun and Deno projects."""
 
-    def detect(self, files):
-        """files: {relative path: content}. Returns the command test_command picks."""
+    def load(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location("tests_before_done", os.path.join(HOOKS, "tests_before_done.py"))
         hook = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(hook)
+        return hook
+
+    def detect(self, files):
+        """files: {relative path: content}. Returns the command test_command picks."""
+        hook = self.load()
         with tempfile.TemporaryDirectory() as root:
             for name, content in files.items():
                 path = os.path.join(root, name)
@@ -340,11 +344,19 @@ class DetectBunAndDeno(unittest.TestCase):
         # A lockfile alone, with no test script, still means there's nothing to run.
         self.assertIsNone(self.detect({"package.json": "{}\n", "pnpm-lock.yaml": ""}))
 
+    def test_python_command_avoids_the_windows_store_placeholder(self):
+        from unittest import mock
+        with mock.patch("os.name", "nt"):
+            self.assertEqual(self.load().PYTHON, "python")
+        with mock.patch("os.name", "posix"):
+            self.assertEqual(self.load().PYTHON, "python3")
+
     def test_existing_detections_win_over_bun_and_deno(self):
-        self.assertEqual(self.detect({"bun.lock": "", "pytest.ini": ""}), "python3 -m pytest -q")
-        self.assertEqual(self.detect({"deno.json": "{}\n", "conftest.py": ""}), "python3 -m pytest -q")
+        py = self.load().PYTHON
+        self.assertEqual(self.detect({"bun.lock": "", "pytest.ini": ""}), f"{py} -m pytest -q")
+        self.assertEqual(self.detect({"deno.json": "{}\n", "conftest.py": ""}), f"{py} -m pytest -q")
         self.assertEqual(self.detect({"bun.lockb": "", "tests/test_a.py": ""}),
-                         "python3 -m unittest discover -s tests")
+                         f"{py} -m unittest discover -s tests")
         self.assertEqual(self.detect({"deno.json": "{}\n", "Cargo.toml": ""}), "cargo test -q")
         self.assertEqual(self.detect({"bun.lock": "", "go.mod": ""}), "go test ./...")
         self.assertEqual(self.detect({"bun.lock": "", "Makefile": "test:\n\techo ok\n"}), "make test")

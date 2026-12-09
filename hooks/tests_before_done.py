@@ -39,6 +39,7 @@ TRUST = os.path.expanduser("~/.ecx/trusted.json")
 MAX_TRIES = int(os.environ.get("ECX_TEST_MAX_TRIES", "3"))
 TIMEOUT = int(os.environ.get("ECX_TEST_TIMEOUT", "300"))
 TAIL = 40                                      # lines of test output handed back to the agent
+PYTHON = "python" if os.name == "nt" else "python3"  # python3 is the Microsoft Store placeholder on Windows
 CACHE_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "node_modules",
               ".venv", "venv", "target", "dist", "build", ".next", "coverage"}
 
@@ -94,11 +95,11 @@ def test_command(root):
                 return "yarn test"
             return "npm test --silent"
     if has("pytest.ini") or has("conftest.py") or "[tool.pytest" in read(root, "pyproject.toml"):
-        return "python3 -m pytest -q"
+        return f"{PYTHON} -m pytest -q"
     for d in ("tests", "test"):
         if os.path.isdir(os.path.join(root, d)) and any(
                 n.startswith("test") and n.endswith(".py") for n in os.listdir(os.path.join(root, d))):
-            return f"python3 -m unittest discover -s {d}"
+            return f"{PYTHON} -m unittest discover -s {d}"
     if has("Cargo.toml"):
         return "cargo test -q"
     if has("go.mod"):
