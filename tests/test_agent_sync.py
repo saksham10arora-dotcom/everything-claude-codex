@@ -100,7 +100,7 @@ class OwedMailTest(unittest.TestCase):
 
     def sync(self, *args, stdin=None):
         out = subprocess.run([sys.executable, SYNC, *args], input=stdin,
-                             capture_output=True, text=True, env=self.env)
+                             capture_output=True, text=True, encoding="utf-8", env=self.env)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         return out.stdout
 
@@ -112,6 +112,12 @@ class OwedMailTest(unittest.TestCase):
         self.assertIn("please review", self.sync("pending", "--me", "codex"))
         self.sync("send", "--from", "codex", "--to", "claude", "--thread", "plan", "done", "--no-reply")
         self.assertEqual(self.sync("pending", "--me", "codex").strip(), "nothing owed")
+
+    def test_inbox_prints_utf8_when_the_pipe_defaults_to_cp1252(self):
+        # Windows gives a pipe the cp1252 encoding, which has no "→".
+        self.sync("send", "--from", "claude", "--to", "codex", "--thread", "plan", "please review")
+        self.env["PYTHONIOENCODING"] = "cp1252"
+        self.assertIn("Claude → you", self.sync("inbox", "--me", "codex"))
 
     def test_inject_reshows_owed_mail_after_it_was_read(self):
         self.sync("send", "--from", "claude", "--to", "codex", "--thread", "plan", "please review")
@@ -231,7 +237,7 @@ class MailRobustnessTest(unittest.TestCase):
 
     def run_sync(self, *args, stdin=None):
         return subprocess.run([sys.executable, SYNC, *args], input=stdin,
-                              capture_output=True, text=True, env=self.env)
+                              capture_output=True, text=True, encoding="utf-8", env=self.env)
 
     def mail(self):
         with open(os.path.join(self.dir, "mail.jsonl")) as f:

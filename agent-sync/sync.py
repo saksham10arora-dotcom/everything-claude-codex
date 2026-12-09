@@ -595,6 +595,10 @@ def install(project):
 
 
 def main():
+    # Hooks and the mail commands read and write UTF-8. Windows defaults pipes to cp1252, which can't print "→".
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):  # None under pythonw
+            stream.reconfigure(encoding="utf-8")
     if sys.argv[1:2] == ["install"]:
         install(os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.getcwd()))
         return
