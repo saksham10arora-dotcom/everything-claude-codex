@@ -651,3 +651,82 @@ class GuardAuditGaps(unittest.TestCase):
             self.assertEqual(self.decide(cmd), "deny", cmd)
         self.assertEqual(self.decide("git push origin +main"), "ask")
         self.assertNotEqual(self.decide("rm -rf ./build"), "deny")
+
+
+class ReviewGaps(unittest.TestCase):
+    """Gaps found in the Dec 2026 review."""
+
+    def test_long_rm_options_are_caught(self):
+        for cmd in ("rm --recursive --force /", "rm -r --force ~", "rm --force --recursive $HOME"):
+            self.assertEqual(decision(cmd), "deny", cmd)
+        self.assertEqual(decision("rm --recursive --force ./build"), "ask")
+        self.assertEqual(decision("rm --force notes.txt"), "allow")
+
+    def test_glob_patterns_cannot_read_outside_the_project(self):
+        hook = os.path.join(HOOKS, "auto_allow_reads.py")
+        proj = tempfile.mkdtemp()
+        ask = lambda tool, **i: run(hook, {"tool_name": tool, "cwd": proj, "tool_input": i}, {"HOME": tempfile.mkdtemp()})
+        self.assertTrue(ask("Glob", pattern="src/**/*.py"))
+        self.assertEqual(ask("Glob", pattern="/etc/**"), "")
+        self.assertEqual(ask("Glob", pattern="~/.ssh/*"), "")
+        self.assertEqual(ask("Glob", pattern="../other/**"), "")
+        self.assertEqual(ask("Glob", pattern="**/.env"), "")
+        for name in (".npmrc", ".git-credentials", "credentials.json", "secrets.yaml"):
+            self.assertEqual(ask("Read", file_path=os.path.join(proj, name)), "", name)
+
+    def test_tests_timeout_kills_child_processes_and_returns(self):
+        home, repo = tempfile.mkdtemp(), tempfile.mkdtemp()
+        for args in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
+            subprocess.run(["git", "-C", repo, *args], check=True)
+        with open(os.path.join(repo, "a.txt"), "w") as f:
+            f.write("changed\n")
+        # The test command starts a background process (like a test server) and never finishes.
+        pidfile = os.path.join(home, "child.pid")
+        env = {"HOME": home, "ECX_TEST_TIMEOUT": "1",
+               "ECX_TEST_CMD": f"sh -c 'echo $$ > {pidfile}; exec sleep 30' & sleep 30"}
+        start = time.time()
+        out = run(os.path.join(HOOKS, "tests_before_done.py"), {"session_id": "s", "cwd": repo}, env)
+        self.assertLess(time.time() - start, 15)
+        self.assertIn("timed out", json.loads(out)["systemMessage"])
+        with open(pidfile) as f:
+            child = int(f.read())
+        time.sleep(0.3)
+        alive = subprocess.run(["ps", "-o", "stat=", "-p", str(child)], capture_output=True, text=True).stdout.strip()
+        self.assertTrue(alive == "" or alive.startswith("Z"), "the test command's child process was left running")
+
+    def test_test_output_with_invalid_utf8_still_blocks(self):
+        home, repo = tempfile.mkdtemp(), tempfile.mkdtemp()
+        for args in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
+            subprocess.run(["git", "-C", repo, *args], check=True)
+        with open(os.path.join(repo, "a.txt"), "w") as f:
+            f.write("changed\n")
+        cmd = f"{sys.executable} -c \"import sys; sys.stdout.buffer.write(b'bad \\xff byte FAILED'); sys.exit(1)\""
+        out = run(os.path.join(HOOKS, "tests_before_done.py"), {"session_id": "s", "cwd": repo},
+                  {"HOME": home, "ECX_TEST_CMD": cmd})
+        self.assertEqual(json.loads(out)["decision"], "block")
+
+    def test_ai_tell_message_stays_valid_json_with_odd_file_names(self):
+        vault = tempfile.mkdtemp()
+        path = os.path.join(vault, "content", 'my "draft" \\ post.md')
+        os.makedirs(os.path.dirname(path))
+        with open(path, "w") as f:
+            f.write("A line — with an em dash.\n")
+        out = run(os.path.join(HOOKS, "ai_tell_guard.sh"), {"tool_input": {"file_path": path}}, {}, "bash")
+        self.assertIn("em dash", json.loads(out)["systemMessage"])
+
+    def test_notify_done_keeps_the_first_line_of_a_short_transcript(self):
+        sys.path.insert(0, HOOKS)
+        try:
+            import notify_done
+        finally:
+            sys.path.pop(0)
+        path = os.path.join(tempfile.mkdtemp(), "t.jsonl")
+        with open(path, "w") as f:
+            f.write(json.dumps({"type": "user", "n": 1}) + "\n" + json.dumps({"type": "assistant", "n": 2}) + "\n")
+        self.assertEqual([e["n"] for e in notify_done.tail_entries(path)], [1, 2])
+
+    def test_usage_report_without_a_log_explains_instead_of_crashing(self):
+        out = subprocess.run([sys.executable, os.path.join(HOOKS, "usage_report.py")], capture_output=True, text=True,
+                             env={**os.environ, "HOME": tempfile.mkdtemp(), "USERPROFILE": tempfile.mkdtemp()})
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("No usage recorded yet", out.stdout)

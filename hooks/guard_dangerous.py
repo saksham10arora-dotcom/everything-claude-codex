@@ -9,8 +9,10 @@ import json
 import re
 import sys
 
+# Matches the short (-rf) and long (--recursive, --force) spellings of rm's options.
+RM_OPTS = r"\brm\s+(-\S+\s+)*(-[a-zA-Z]*[rRf][a-zA-Z]*|--recursive|--force)\s+(-\S+\s+)*"
 BLOCK = [
-    (r"\brm\s+-[a-zA-Z]*[rf][a-zA-Z]*\s+(-\S+\s+)*['\"]?(/|~/?|\$\{?HOME\}?/?|/\*|~/\*|\$\{?HOME\}?/\*)['\"]?(\s|$)",
+    (RM_OPTS + r"['\"]?(/|~/?|\$\{?HOME\}?/?|/\*|~/\*|\$\{?HOME\}?/\*)['\"]?(\s|$)",
      "deletes your whole disk or home folder"),
     (r"\bfind\s+(-\S+\s+)*(/|~|~/|\$HOME|\$HOME/|/\*|~/\*)(\s+.*)?\s+['\"]?-delete\b", "deletes your whole disk or home folder"),
     (r"\bmkfs(\.\w+)?\b", "formats a disk"),
@@ -19,7 +21,9 @@ BLOCK = [
     (r"\bchmod\s+(-R\s+)?777\s+(/|~|\$HOME)(\s|$)", "opens your whole system to everyone"),
 ]
 ASK = [
-    (r"\brm\s+-[a-zA-Z]*r[a-zA-Z]*f|\brm\s+-[a-zA-Z]*f[a-zA-Z]*r", "deletes files recursively"),
+    (r"\brm\s+-[a-zA-Z]*[rR][a-zA-Z]*f|\brm\s+-[a-zA-Z]*f[a-zA-Z]*[rR]"
+     r"|\brm\s+(\S+\s+)*--recursive\b(\s+\S+)*\s+(-[a-zA-Z]*f|--force)\b"
+     r"|\brm\s+(\S+\s+)*(-[a-zA-Z]*f|--force)\b(\s+\S+)*\s+(--recursive|-[a-zA-Z]*[rR])\b", "deletes files recursively"),
     (r"\b(curl|wget)\b[^|;&\n]*\|\s*(sudo\s+(-\S+\s+)*)?(\S*/)?(sh|bash|zsh)\b",
      "pipes a download straight into a shell"),
     (r"\bsudo\b", "runs as root"),
