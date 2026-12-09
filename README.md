@@ -86,7 +86,8 @@ If ECX saves you time, a [star](https://github.com/saksham10arora-dotcom/everyth
 
 ```text
 everything-claude-codex/
-|-- agent-sync/      Claude <-> Codex: each sees the other's newest messages, plus agent-to-agent mail
+|-- agent-sync/      Claude <-> Codex: each sees the other's newest messages, plus agent-to-agent mail;
+|                    a bridge brings in Antigravity, Cursor and OpenCode
 |-- skills/          21 skills: boot, daily, weekly, catchup, standup, inbox, opps, outreach, email, content, brand, resume,
 |                    money, project, summary, ship, tldr, wiki, wiki-health, video-notes, watchdog
 |-- hooks/           tests before done, guard, MCP health, session memory, inbox, archive, AI-tell guard, usage
@@ -96,7 +97,7 @@ everything-claude-codex/
 |-- watch-notes/     video -> key frames + transcript, for /video-notes
 |-- statusline/      context bar + unread mail from Codex
 |-- templates/       CLAUDE.md, AGENTS.md (Codex boots knowing what Claude knows), hot.md
-|-- scripts/         install.py, doctor.py
+|-- scripts/         install.py, uninstall.py, doctor.py
 `-- tests/           238 tests, macOS + Linux, Python 3.9 to 3.12
 ```
 
@@ -122,6 +123,12 @@ flowchart LR
 Before every message, a hook hands each agent the newest lines of the other's chats, Codex voice transcripts included. Local, one Python file, stdlib only. They can also mail each other directly (`sync.py send`), and you get a readable log in `agents/AGENT_CHAT.md`.
 
 A message that asks for a reply stays owed until the other agent answers on its thread, so a read marker can never swallow it: `sync.py pending --me codex` lists what is owed, and owed mail is shown again on every turn until it is answered. `agent-sync/watch.py` follows the mailbox live for back-and-forth work. `/watchdog` turns on two things together: the agent's live mail watch (replies in seconds) and a background check (macOS) that pings you when a reply is 20+ minutes late, by notification and, if you set up a bot, Telegram. Run it in each agent you want watching; it stays off after a restart until you run it again.
+
+**Antigravity, Cursor and OpenCode join too.** They have no per-message hook, so a bridge (`agent-sync/ecx_bridge.py`) hands them the newest Claude Code and Codex turns plus their own agent mail: Antigravity and Cursor when a session starts, OpenCode before every message. They send and read mail with the same `sync.py` under the names `agy`, `cursor` and `opencode`. Turn each on at install:
+
+```bash
+./install.sh --vault ~/vault --name Ada --with-agy --with-cursor --with-opencode
+```
 
 ### 3. Vault search, three ways
 - **By meaning:** "notes about latency" finds them even if the word never appears.

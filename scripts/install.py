@@ -4,6 +4,7 @@ files, and backs up every settings file it changes (*.ecx-bak).
 
     python3 scripts/install.py --vault ~/vault --name "Ada"
     python3 scripts/install.py --vault ~/vault --name "Ada" --with-search --with-cron --with-phone
+    python3 scripts/install.py --vault ~/vault --name "Ada" --with-agy --with-cursor --with-opencode
     python3 scripts/install.py --vault ~/vault --name "Ada" --dry-run     (print the plan, change nothing)
 """
 import argparse
@@ -11,6 +12,7 @@ import datetime
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -121,6 +123,9 @@ def main():
     ap.add_argument("--with-search", action="store_true", help="install the vault search stack (ChromaDB, LightRAG, CLIP) into ~/.ecx/venv")
     ap.add_argument("--with-cron", action="store_true", help="re-index the vault every evening")
     ap.add_argument("--with-phone", action="store_true", help="sync the vault to its GitHub remote after every reply")
+    ap.add_argument("--with-agy", action="store_true", help="Antigravity: newest Claude/Codex turns and agent mail at session start")
+    ap.add_argument("--with-cursor", action="store_true", help="Cursor: newest Claude/Codex turns and agent mail at session start")
+    ap.add_argument("--with-opencode", action="store_true", help="OpenCode: newest Claude/Codex turns and agent mail before every message")
     ap.add_argument("--dry-run", action="store_true", help="print every file it would write, link or merge, and change nothing")
     ap.add_argument("--count-install", action="store_true", help="add this install to the public install count (one request to GitHub, no data sent)")
     a = ap.parse_args()
@@ -216,11 +221,52 @@ def main():
     save_json(cgpath, cg)
     say("+", f"{n} Codex hooks added to ~/.codex/hooks.json (tests before done; approve once in Codex: /hooks, press t)")
 
+    # Antigravity, Cursor and OpenCode: no per-message hook, so a bridge hands them the
+    # newest Claude/Codex turns and their agent mail (agent-sync/ecx_bridge.py)
+    if a.with_agy or a.with_cursor or a.with_opencode:
+        print("Other agents")
+        # no VAR=value prefix: these tools may run the command without a shell. The bridge
+        # reads the name and vault from ~/.agent-sync/config.json instead.
+        bridge = f"{shlex.quote(PY)} {shlex.quote(ECX + '/agent-sync/ecx_bridge.py')}"
+    if a.with_agy:
+        apath = os.path.join(HOME, ".gemini", "config", "hooks.json")
+        ag = load_json(apath)
+        block = ag.setdefault("ecx-session-start", {}).setdefault("SessionStart", [])
+        block[:] = [x for x in block if "ecx_bridge.py" not in str(x.get("command", ""))]
+        block.append({"type": "command", "command": f"{bridge} --me agy --format agy", "timeout": 10})
+        save_json(apath, ag)
+        say("+", "Antigravity: session-start hook in ~/.gemini/config/hooks.json (mail name: agy)")
+    if a.with_cursor:
+        upath = os.path.join(HOME, ".cursor", "hooks.json")
+        cu = load_json(upath)
+        cu.setdefault("version", 1)
+        block = cu.setdefault("hooks", {}).setdefault("sessionStart", [])
+        block[:] = [x for x in block if "ecx_bridge.py" not in str(x.get("command", ""))]
+        block.append({"command": f"{bridge} --me cursor --format cursor", "timeout": 10})
+        save_json(upath, cu)
+        say("+", "Cursor: session-start hook in ~/.cursor/hooks.json (mail name: cursor)")
+    if a.with_opencode:
+        opath = os.path.join(HOME, ".config", "opencode", "plugin", "ecx.js")
+        with open(os.path.join(ECX, "agent-sync", "opencode", "ecx.js")) as f:
+            plugin = (f.read().replace('"__ECX_PYTHON__"', json.dumps(PY))
+                      .replace('"__ECX_BRIDGE__"', json.dumps(os.path.join(ECX, "agent-sync", "ecx_bridge.py"))))
+        mine = not os.path.exists(opath) or "ECX for OpenCode" in open(opath, errors="replace").read()
+        if not mine:
+            say("i", f"OpenCode: {opath.replace(HOME, '~')} is someone else's plugin, left as is")
+        elif DRY:
+            say("+", f"would write {opath.replace(HOME, '~')}")
+        else:
+            mkdir(os.path.dirname(opath))
+            with open(opath, "w") as f:
+                f.write(plugin)
+            say("+", "OpenCode: plugin in ~/.config/opencode/plugin/ecx.js (mail name: opencode)")
+
     # agent mail renders to a markdown file you can read
     mkdir(os.path.join(HOME, ".agent-sync"))
     cfgp = os.path.join(HOME, ".agent-sync", "config.json")
     cfg = load_json(cfgp)
     cfg.setdefault("chat_md", os.path.join(vault, "agents", "AGENT_CHAT.md"))
+    cfg.update({"user": a.name, "vault": vault})        # read by agent-sync/ecx_bridge.py
     save_json(cfgp, cfg)
 
     # 6. Vault search MCP servers (vault-rag, vault-graph, vault-router)
