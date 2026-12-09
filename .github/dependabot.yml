@@ -9,11 +9,15 @@ updates:
       actions:
         patterns: ["*"]
 
-  # Optional extras: /watch-notes and /vault-search requirements.
+  # Optional extras: /watch-notes and /vault-search requirements. These list the OLDEST
+  # versions that work (pip installs the newest anyway), so they only change when a
+  # requirement actually stops being met. Raising every floor to the latest release
+  # would drop Python 3.9 (numpy 2.x and recent torch need 3.10+).
   - package-ecosystem: pip
     directories:
       - /watch-notes
       - /vault-search
+    versioning-strategy: increase-if-necessary
     schedule:
       interval: weekly
     groups:
