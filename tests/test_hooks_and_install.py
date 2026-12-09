@@ -639,6 +639,44 @@ class UpdateHot(unittest.TestCase):
         self.assertIn("a summary", self.read(vault))
 
 
+class DoctorVaultSync(unittest.TestCase):
+    """With phone sync on, doctor says so when gh can't confirm the repo is private."""
+
+    def run_doctor(self, gh_exit):
+        home = tempfile.mkdtemp()
+        vault = os.path.join(home, "vault")
+        os.makedirs(os.path.join(vault, ".claude"))
+        subprocess.run(["git", "init", "-q", vault], check=True)
+        subprocess.run(["git", "-C", vault, "remote", "add", "origin", "https://github.com/ada/notes.git"], check=True)
+        with open(os.path.join(vault, ".claude", "settings.json"), "w") as f:
+            json.dump({"hooks": {"Stop": [{"hooks": [{"type": "command",
+                       "command": f"(nohup bash {ROOT}/phone-vault/sync.sh >/dev/null 2>&1 &)"}]}]}}, f)
+        os.makedirs(os.path.join(home, ".vault-sync"))
+        with open(os.path.join(home, ".vault-sync", "sync.log"), "w") as f:
+            f.write("2026-12-09 15:00:00 Vault push skipped: could not verify a private destination.\n")
+        fake = os.path.join(home, "bin")
+        os.makedirs(fake)
+        with open(os.path.join(fake, "gh"), "w") as f:
+            f.write(f"#!/bin/sh\nexit {gh_exit}\n")
+        os.chmod(os.path.join(fake, "gh"), 0o755)
+        env = {**os.environ, "HOME": home, "PATH": fake + os.pathsep + os.environ["PATH"]}
+        env.pop("ECX_ALLOW_PUBLIC_VAULT", None)
+        out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "doctor.py"), "--vault", vault, "--json"],
+                             capture_output=True, text=True, env=env).stdout
+        return {c["name"]: c for c in json.loads(out)["checks"]}
+
+    def test_signed_out_gh_is_a_failing_check(self):
+        checks = self.run_doctor(gh_exit=1)
+        name = "GitHub CLI signed in (sync checks the repo is private before each push)"
+        self.assertIs(checks[name]["ok"], False)
+        self.assertIn("gh auth login", checks[name]["fix"])
+
+    def test_a_skipped_push_shows_as_a_failed_last_sync(self):
+        checks = self.run_doctor(gh_exit=0)
+        last = [c for n, c in checks.items() if n.startswith("last sync:")]
+        self.assertEqual([c["ok"] for c in last], [False])
+
+
 if __name__ == "__main__":
     unittest.main()
 

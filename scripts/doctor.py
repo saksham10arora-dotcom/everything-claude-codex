@@ -194,10 +194,16 @@ def run(vault, quick=False):
         if shutil.which("gh") and not quick:
             out = subprocess.run(["gh", "repo", "view", remote, "--json", "isPrivate", "-q", ".isPrivate"], capture_output=True, text=True).stdout.strip()
             check(out == "true", "vault repo is private", "make the vault repo private: it holds your notes")
+        if "phone-vault/sync.sh" in v + " " + c and os.environ.get("ECX_ALLOW_PUBLIC_VAULT") != "1":
+            # sync.sh confirms the repo is private through gh before every push, and skips the push if it can't
+            signed_in = bool(shutil.which("gh")) and subprocess.run(["gh", "auth", "token"], capture_output=True).returncode == 0
+            check(signed_in, "GitHub CLI signed in (sync checks the repo is private before each push)",
+                  "install the GitHub CLI and run: gh auth login")
         log = os.path.join(HOME, ".vault-sync", "sync.log")
         if os.path.exists(log):
-            last = open(log).read().strip().splitlines()[-1:] or [""]
-            check("CONFLICT" not in last[0] and "failed" not in last[0], f"last sync: {last[0][:60]}", f"read {log}")
+            last = open(log, errors="replace").read().strip().splitlines()[-1:] or [""]
+            bad = ("CONFLICT", "failed", "skipped", "REFUSED")
+            check(not any(w in last[0] for w in bad), f"last sync: {last[0][:60]}", f"read {log}")
 
 
 if __name__ == "__main__":
