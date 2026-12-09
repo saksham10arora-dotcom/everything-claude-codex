@@ -33,26 +33,31 @@ if not summary:
 # Truncate summary to keep hot.md lean
 snippet = summary[:2500] + ("..." if len(summary) > 2500 else "")
 
-# Build replacement block
-block = f"\n## LAST SESSION (auto-updated)\n_{ts}_\n\n{snippet}\n\n---\n\n"
+# Build replacement block. It ends with an explicit marker, so a summary that has its own
+# "---" line in it can't cut the block short and leave stray text behind.
+END = "<!-- /last-session -->"
+block = f"\n## LAST SESSION (auto-updated)\n_{ts}_\n\n{snippet}\n\n{END}\n---\n\n"
 
 if not HOT.exists():
     sys.exit(0)
 content = HOT.read_text()
 
 # Update timestamp line
-content = re.sub(r"# Updated: .*", f"# Updated: {ts} (auto)", content)
+# Replacements go through a function, so backslashes in a summary (a Windows path, a regex)
+# are kept as text instead of being read as escapes by re.sub.
+content = re.sub(r"# Updated: .*", lambda m: f"# Updated: {ts} (auto)", content, count=1)
 
-# Replace existing block or insert before ## WHO
-if "## LAST SESSION (auto-updated)" in content:
-    content = re.sub(
-        r"\n## LAST SESSION \(auto-updated\).*?---\n\n",
-        block,
-        content,
-        flags=re.DOTALL,
-    )
-else:
+# Replace the existing block (new marker first, then the older "---" ending), or insert it
+if END in content:
+    content = re.sub(r"\n## LAST SESSION \(auto-updated\).*?" + re.escape(END) + r"\n---\n\n",
+                     lambda m: block, content, count=1, flags=re.DOTALL)
+elif "## LAST SESSION (auto-updated)" in content:
+    content = re.sub(r"\n## LAST SESSION \(auto-updated\).*?---\n\n", lambda m: block, content,
+                     count=1, flags=re.DOTALL)
+elif "\n## WHO" in content:
     content = content.replace("\n## WHO", block + "## WHO", 1)
+else:
+    content = content.rstrip("\n") + "\n" + block      # no WHO section: add it at the end
 
 HOT.write_text(content)
 print(f"hot.md updated at {ts}")

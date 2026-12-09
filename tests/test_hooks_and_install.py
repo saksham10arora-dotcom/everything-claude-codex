@@ -581,6 +581,48 @@ class DoctorJson(unittest.TestCase):
         self.assertNotIn("ECX doctor", result.stdout)
 
 
+
+class UpdateHot(unittest.TestCase):
+    """PostCompact hook that writes the compaction summary into hot.md."""
+
+    def run_hook(self, vault, summary):
+        return subprocess.run([sys.executable, os.path.join(ROOT, "memory", "update_hot.py")],
+                              input=json.dumps({"summary": summary}), capture_output=True, text=True,
+                              env={**os.environ, "ECX_VAULT": vault})
+
+    def hot(self, text):
+        vault = tempfile.mkdtemp()
+        os.makedirs(os.path.join(vault, ".remember"))
+        with open(os.path.join(vault, ".remember", "hot.md"), "w") as f:
+            f.write(text)
+        return vault
+
+    def read(self, vault):
+        with open(os.path.join(vault, ".remember", "hot.md")) as f:
+            return f.read()
+
+    def test_backslashes_in_a_summary_are_kept_as_text(self):
+        vault = self.hot("# HOT\n# Updated: x\n\n## WHO\nme\n")
+        out = self.run_hook(vault, r"Fixed C:\Users\dev and the regex \d+")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn(r"C:\Users\dev and the regex \d+", self.read(vault))
+
+    def test_each_compaction_replaces_the_last_block(self):
+        vault = self.hot("# HOT\n# Updated: x\n\n## WHO\nme\n")
+        self.run_hook(vault, "first summary\n\n---\n\nwith a rule inside")
+        self.run_hook(vault, "second summary")
+        text = self.read(vault)
+        self.assertEqual(text.count("## LAST SESSION"), 1)
+        self.assertIn("second summary", text)
+        self.assertNotIn("with a rule inside", text)
+        self.assertTrue(text.rstrip().endswith("me"))
+
+    def test_hot_md_without_a_who_section_still_gets_the_block(self):
+        vault = self.hot("# my notes\n")
+        self.run_hook(vault, "a summary")
+        self.assertIn("a summary", self.read(vault))
+
+
 if __name__ == "__main__":
     unittest.main()
 
