@@ -1,0 +1,7 @@
+# Store text files with LF in the repo.
+* text=auto
+
+# Shell scripts must be LF on every checkout. bash fails on CRLF ($'\r': command not found),
+# which is what a default Git for Windows checkout (core.autocrlf=true) would give them.
+*.sh text eol=lf
+bin/ecx text eol=lf
