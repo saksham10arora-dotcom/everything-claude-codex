@@ -66,6 +66,22 @@ def load_json(path):
         return json.load(f)
 
 
+def check_json_files(paths):
+    """Stop before changing anything if a settings file ECX merges into isn't valid JSON."""
+    bad = []
+    for path in paths:
+        try:
+            load_json(path)
+        except ValueError as e:
+            bad.append(f"{path.replace(HOME, '~')} ({e})")
+    if bad:
+        print("\nECX didn't change anything: these settings files aren't valid JSON, so it can't merge into them safely:")
+        for b in bad:
+            print(f"  x {b}")
+        print("Fix them (or move them aside), then run the installer again.\n")
+        sys.exit(1)
+
+
 def save_json(path, data):
     if DRY:
         say("~" if os.path.exists(path) else "+", f"would {'merge into' if os.path.exists(path) else 'write'} {path.replace(HOME, '~')}")
@@ -80,11 +96,28 @@ def save_json(path, data):
         f.write("\n")
 
 
+ECX_SCRIPT = re.compile(r"[\\/](hooks|scripts|agent-sync|memory|phone-vault|statusline)[\\/]([^\\/\"]+)\"(.*)$")
+
+
+def script_key(command):
+    """What an ECX hook runs, without the Python or ECX path in front of it: a re-run after a
+    Python upgrade, or with ECX in a new folder, then finds the hook it added before."""
+    m = ECX_SCRIPT.search(command or "")
+    return (m.group(1), m.group(2), m.group(3).strip().rstrip(")").replace(" &", "").strip()) if m else None
+
+
 def add_hooks(cfg, event, command, matcher=None, timeout=10):
-    """Add one command hook unless the same command is already there."""
+    """Add one command hook unless it is already there. An older copy of the same ECX hook
+    (another Python or ECX path) is updated in place instead of added twice."""
     groups = cfg.setdefault("hooks", {}).setdefault(event, [])
     if any(h.get("command") == command for g in groups for h in g.get("hooks", [])):
         return False
+    key = script_key(command)
+    for g in groups:
+        for h in g.get("hooks", []):
+            if key and script_key(h.get("command")) == key:
+                h["command"] = command
+                return False
     group = {"hooks": [{"type": "command", "command": command, "timeout": timeout}]}
     if matcher:
         group["matcher"] = matcher
@@ -93,7 +126,9 @@ def add_hooks(cfg, event, command, matcher=None, timeout=10):
 
 
 def q(path):
-    return f'"{path}"'
+    """Double-quote a path for a hook command. Characters a shell treats specially inside
+    double quotes are escaped, so an unusual folder name can't change the command."""
+    return '"' + re.sub(r'(["\\$`])', r"\\\1", path) + '"'
 
 
 def count_install(marker, opener=None):
@@ -141,6 +176,14 @@ def main():
     env = {"ECX_VAULT": vault, "ECX_DATA": data, "AGENT_SYNC_USER": a.name}
     E = f"ECX_VAULT={q(vault)} ECX_DATA={q(data)} AGENT_SYNC_USER={q(a.name)}"   # passed explicitly to every vault hook
 
+    gpath = os.path.join(HOME, ".claude", "settings.json")
+    vpath = os.path.join(vault, ".claude", "settings.json")
+    cpath = os.path.join(vault, ".codex", "hooks.json")
+    cgpath = os.path.join(HOME, ".codex", "hooks.json")
+    cfgp = os.path.join(HOME, ".agent-sync", "config.json")
+    mpath = os.path.join(vault, ".mcp.json")
+    check_json_files([gpath, vpath, cpath, cgpath, cfgp, mpath])
+
     print(f"\nECX: installing for {a.name}\n  vault: {vault}\n")
     if DRY:
         print("  DRY RUN: nothing below is changed on disk.\n")
@@ -160,15 +203,19 @@ def main():
         added = 0
         for name in sorted(os.listdir(os.path.join(ECX, "skills"))):
             dst = os.path.join(target, name)
-            if not os.path.exists(dst):
+            if os.path.islink(dst) and not os.path.exists(dst):
+                # a link left by an ECX that was moved or deleted: point it here instead of crashing
                 if not DRY:
-                    os.symlink(os.path.join(ECX, "skills", name), dst)
-                added += 1
+                    os.unlink(dst)
+            elif os.path.lexists(dst):
+                continue                           # your own skill, or already linked: left alone
+            if not DRY:
+                os.symlink(os.path.join(ECX, "skills", name), dst)
+            added += 1
         say("+", f"{added} skills {'would be ' if DRY else ''}linked into {target.replace(HOME, '~')}")
 
     # 3. Global hooks: work in every project
     print("Hooks")
-    gpath = os.path.join(HOME, ".claude", "settings.json")
     g = load_json(gpath)
     h = os.path.join(ECX, "hooks")
     n = 0
@@ -187,7 +234,6 @@ def main():
     say("+", f"{n} global hooks added to ~/.claude/settings.json")
 
     # 4. Vault hooks: memory, inbox, agent-sync, AI-tell guard
-    vpath = os.path.join(vault, ".claude", "settings.json")
     v = load_json(vpath)
     v.setdefault("env", {}).update(env)
     n = 0
@@ -205,7 +251,6 @@ def main():
     say("+", f"{n} vault hooks added to {vpath.replace(HOME, '~')}")
 
     # 5. Codex: same agent-sync hook (Codex asks you to trust new hooks once)
-    cpath = os.path.join(vault, ".codex", "hooks.json")
     c = load_json(cpath)
     n = int(add_hooks(c, "UserPromptSubmit", f"{E} {PY} {q(ECX + '/agent-sync/sync.py')} inject --me codex", None, 5))
     n += add_hooks(c, "SessionStart", f"{E} {PY} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
@@ -215,7 +260,6 @@ def main():
     say("+", f"{n} Codex hooks added to .codex/hooks.json (approve them once: run `codex`, type /hooks, press t)")
 
     # Codex, every project: tests run before Codex can call a task done
-    cgpath = os.path.join(HOME, ".codex", "hooks.json")
     cg = load_json(cgpath)
     n = int(add_hooks(cg, "Stop", f"{PY} {q(h + '/tests_before_done.py')}", None, 600))
     save_json(cgpath, cg)
@@ -263,7 +307,6 @@ def main():
 
     # agent mail renders to a markdown file you can read
     mkdir(os.path.join(HOME, ".agent-sync"))
-    cfgp = os.path.join(HOME, ".agent-sync", "config.json")
     cfg = load_json(cfgp)
     cfg.setdefault("chat_md", os.path.join(vault, "agents", "AGENT_CHAT.md"))
     cfg.update({"user": a.name, "vault": vault})        # read by agent-sync/ecx_bridge.py
@@ -271,7 +314,6 @@ def main():
 
     # 6. Vault search MCP servers (vault-rag, vault-graph, vault-router)
     print("Vault search")
-    mpath = os.path.join(vault, ".mcp.json")
     m = load_json(mpath)
     servers = m.setdefault("mcpServers", {})
     for name, script in (("vault-rag", "mcp_server.py"), ("vault-graph", "lightrag_mcp_server.py"), ("vault-router", "smart_router_mcp_server.py")):
@@ -294,15 +336,18 @@ def main():
     # 7. Nightly jobs
     if a.with_cron:
         print("Nightly jobs")
+        sq = shlex.quote   # a vault in iCloud ("Mobile Documents") has spaces in its path
+        envs = f"ECX_VAULT={sq(vault)} ECX_DATA={sq(data)}"
+        log = lambda name: sq(os.path.join(data, name))
         jobs = {
-            "ingest.py": f"30 20 * * * ECX_VAULT={vault} ECX_DATA={data} {search_py} {ECX}/vault-search/ingest.py >> {data}/ingest.log 2>&1",
-            "lightrag_ingest.py": f"0 21 * * * ECX_VAULT={vault} ECX_DATA={data} {search_py} {ECX}/vault-search/lightrag_ingest.py --folder research personal projects >> {data}/lightrag.log 2>&1",
-            "multimodal_ingest.py": f"0 22 * * * ECX_VAULT={vault} ECX_DATA={data} {search_py} {ECX}/vault-search/multimodal_ingest.py >> {data}/images.log 2>&1",
-            "tracker_staleness.py": f"0 9 * * * ECX_VAULT={vault} {PY} {ECX}/jobs/tracker_staleness.py >> {data}/staleness.log 2>&1",
+            "ingest.py": f"30 20 * * * {envs} {sq(search_py)} {sq(ECX + '/vault-search/ingest.py')} >> {log('ingest.log')} 2>&1",
+            "lightrag_ingest.py": f"0 21 * * * {envs} {sq(search_py)} {sq(ECX + '/vault-search/lightrag_ingest.py')} --folder research personal projects >> {log('lightrag.log')} 2>&1",
+            "multimodal_ingest.py": f"0 22 * * * {envs} {sq(search_py)} {sq(ECX + '/vault-search/multimodal_ingest.py')} >> {log('images.log')} 2>&1",
+            "tracker_staleness.py": f"0 9 * * * ECX_VAULT={sq(vault)} {sq(PY)} {sq(ECX + '/jobs/tracker_staleness.py')} >> {log('staleness.log')} 2>&1",
         }
         mkdir(data)
         cur = subprocess.run(["crontab", "-l"], capture_output=True, text=True).stdout
-        new = [line for key, line in jobs.items() if f"{ECX}/" not in cur or key not in cur]
+        new = [line for key, line in jobs.items() if f"/{key}" not in cur]
         if DRY:
             for line in new:
                 say("+", f"would add crontab line: {line}")
