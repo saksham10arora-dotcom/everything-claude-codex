@@ -25,24 +25,23 @@ fi
 trap 'rm -rf "$LOCK"' EXIT
 cd "$VAULT" || { log "vault missing"; exit 0; }
 
-# Refuse to push if the GitHub repo is public (memory and notes would be published).
-# An unauthenticated API call sees a private repo as 404. Checked at most once a day.
-# ECX_ALLOW_PUBLIC_VAULT=1 skips the check if you really want a public vault.
-remote_is_public() {
-  [ "${ECX_ALLOW_PUBLIC_VAULT:-0}" = "1" ] && return 1
-  local url slug code cache="$STATE/visibility"
-  url=$(git remote get-url origin 2>/dev/null) || return 1
-  slug=$(printf '%s' "$url" | sed -nE 's#^(https://github\.com/|git@github\.com:)([^/]+/[^/]+)$#\2#p' | sed 's/\.git$//')
-  [ -n "$slug" ] || return 1                                   # not GitHub: can't check
-  if [ -n "$(find "$cache" -mmin -1440 2>/dev/null)" ]; then
-    [ "$(cat "$cache")" = "public:$slug" ]; return
-  fi
-  code=$("${ECX_CURL:-curl}" -s -o /dev/null -w '%{http_code}' --max-time 10 "https://api.github.com/repos/$slug") || return 1
-  case "$code" in
-    200) echo "public:$slug" > "$cache"; return 0 ;;
-    404) echo "private:$slug" > "$cache"; return 1 ;;
-    *)   return 1 ;;                                           # offline or rate-limited: try again next run
+# Confirm the actual push destination is private before sending notes or memory.
+# ECX_ALLOW_PUBLIC_VAULT=1 explicitly opts out, including for non-GitHub remotes.
+remote_allows_push() {
+  [ "${ECX_ALLOW_PUBLIC_VAULT:-0}" = "1" ] && return 0
+  local url slug visibility
+  url=$(git remote get-url --push --all origin 2>/dev/null) || return 1
+  case "$url" in
+    *$'\n'*) return 1 ;;
+    https://github.com/*) slug=${url#https://github.com/} ;;
+    git@github.com:*) slug=${url#git@github.com:} ;;
+    ssh://git@github.com/*) slug=${url#ssh://git@github.com/} ;;
+    *) return 1 ;;
   esac
+  slug=${slug%.git}
+  [[ "$slug" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ ]] || return 1
+  visibility=$(GH_PROMPT_DISABLED=1 gh api --hostname github.com "repos/$slug" --jq .visibility 2>/dev/null) || return 1
+  [ "$visibility" = "private" ]
 }
 
 run_once() {
@@ -81,9 +80,11 @@ run_once() {
     return
   fi
   if [ "$(git rev-list --count origin/master..master 2>/dev/null)" != "0" ]; then
-    if remote_is_public; then
-      log "REFUSED: the vault's GitHub repo is public, so nothing was pushed. Make it private (or set ECX_ALLOW_PUBLIC_VAULT=1)."
-      osascript -e 'display notification "Your vault repo is PUBLIC, so sync stopped. Make it private." with title "vault-sync"' >/dev/null 2>&1
+    if ! remote_allows_push; then
+      local reason="Vault push skipped: could not verify a private destination. Sign in with gh auth login and check the vault remote. Set ECX_ALLOW_PUBLIC_VAULT=1 only if you intend to allow an unverified destination."
+      log "$reason"
+      printf '%s\n' "$reason" >&2
+      osascript -e 'display notification "Vault sync could not verify a private push destination." with title "vault-sync"' >/dev/null 2>&1
       return
     fi
     if git push -q origin master >>"$LOG" 2>&1; then log "pushed"; else log "push failed (offline?)"; fi
