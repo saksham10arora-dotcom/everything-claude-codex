@@ -81,7 +81,9 @@ run_once() {
   fi
   if [ "$(git rev-list --count origin/master..master 2>/dev/null)" != "0" ]; then
     if ! remote_allows_push; then
-      log "REFUSED: could not verify a private push destination. Sign in with gh and check the vault remote."
+      local reason="Vault push skipped: could not verify a private destination. Sign in with gh auth login and check the vault remote. Set ECX_ALLOW_PUBLIC_VAULT=1 only if you intend to allow an unverified destination."
+      log "$reason"
+      printf '%s\n' "$reason" >&2
       osascript -e 'display notification "Vault sync could not verify a private push destination." with title "vault-sync"' >/dev/null 2>&1
       return
     fi
