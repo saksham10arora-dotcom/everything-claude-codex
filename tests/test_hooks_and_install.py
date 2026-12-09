@@ -587,39 +587,40 @@ if __name__ == "__main__":
 
 
 class PhoneSyncRefusesPublicRepo(unittest.TestCase):
-    """sync.sh never pushes notes and memory to a GitHub repo anyone can read."""
+    def check(self, visibility, *, push_urls=(), allow="0", status="0"):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
+            subprocess.run(["git", "remote", "add", "origin", "https://github.com/ada/vault.git"], cwd=tmp, check=True)
+            for url in push_urls:
+                subprocess.run(["git", "remote", "set-url", "--add", "--push", "origin", url], cwd=tmp, check=True)
+            fake = os.path.join(tmp, "gh")
+            with open(fake, "w") as f:
+                f.write('#!/bin/sh\nprintf "%s\\n" "$4" >> gh.log\nprintf "%s\\n" "$VISIBILITY"\nexit "$API_STATUS"\n')
+            os.chmod(fake, 0o755)
+            script = os.path.join(ROOT, "phone-vault", "sync.sh")
+            body = subprocess.run(["sed", "-n", "/^remote_allows_push()/,/^}/p", script],
+                                  capture_output=True, check=True, text=True).stdout
+            result = subprocess.run(["bash", "-c", body + "\nremote_allows_push"], cwd=tmp,
+                                    env={**os.environ, "PATH": tmp + os.pathsep + os.environ["PATH"],
+                                         "VISIBILITY": visibility, "API_STATUS": status,
+                                         "ECX_ALLOW_PUBLIC_VAULT": allow})
+            log = os.path.join(tmp, "gh.log")
+            if os.path.exists(log):
+                with open(log) as f:
+                    return result.returncode, f.read().strip()
+            return result.returncode, ""
 
-    def check(self, http_code, url="https://github.com/ada/vault.git", allow="0"):
-        tmp = tempfile.mkdtemp()
-        subprocess.run(["git", "-C", tmp, "init", "-q"], check=True)
-        subprocess.run(["git", "-C", tmp, "remote", "add", "origin", url], check=True)
-        fake = os.path.join(tmp, "fake-curl")
-        with open(fake, "w") as f:
-            f.write(f"#!/bin/sh\necho \"$@\" >> {tmp}/curl.log\nprintf {http_code}\n")
-        os.chmod(fake, 0o755)
-        script = os.path.join(ROOT, "phone-vault", "sync.sh")
-        body = subprocess.run(["sed", "-n", "/^remote_is_public()/,/^}/p", script], capture_output=True, text=True).stdout
-        out = subprocess.run(["bash", "-c", body + "\nremote_is_public && echo PUBLIC || echo OK"], cwd=tmp,
-                             env={**os.environ, "STATE": tmp, "ECX_CURL": fake, "ECX_ALLOW_PUBLIC_VAULT": allow},
-                             capture_output=True, text=True)
-        return out.stdout.strip(), tmp
+    def test_requires_verified_private_repo(self):
+        self.assertEqual(self.check("private"), (0, "repos/ada/vault"))
+        for visibility in ("public", "internal", ""):
+            self.assertNotEqual(self.check(visibility)[0], 0)
+        self.assertNotEqual(self.check("private", status="1")[0], 0)
 
-    def test_public_private_and_unknown(self):
-        self.assertEqual(self.check(200)[0], "PUBLIC")
-        self.assertEqual(self.check(404)[0], "OK")
-        self.assertEqual(self.check(000)[0], "OK")                       # offline: try again later, don't block
-        self.assertEqual(self.check(200, url="git@github.com:ada/vault.git")[0], "PUBLIC")
-        self.assertEqual(self.check(200, allow="1")[0], "OK")
-        self.assertEqual(self.check(200, url="https://gitlab.com/ada/vault.git")[0], "OK")
-
-    def test_result_is_cached_for_a_day(self):
-        out, tmp = self.check(404)
-        body = subprocess.run(["sed", "-n", "/^remote_is_public()/,/^}/p", os.path.join(ROOT, "phone-vault", "sync.sh")],
-                              capture_output=True, text=True).stdout
-        subprocess.run(["bash", "-c", body + "\nremote_is_public"], cwd=tmp,
-                       env={**os.environ, "STATE": tmp, "ECX_CURL": os.path.join(tmp, "fake-curl")})
-        with open(os.path.join(tmp, "curl.log")) as f:
-            self.assertEqual(len(f.read().splitlines()), 1)
+    def test_checks_the_configured_push_destination(self):
+        self.assertEqual(self.check("private", push_urls=("git@github.com:ada/notes.git",)), (0, "repos/ada/notes"))
+        self.assertNotEqual(self.check("private", push_urls=("https://example.com/ada/notes",))[0], 0)
+        self.assertNotEqual(self.check("private", push_urls=("git@github.com:ada/notes", "git@github.com:ada/other"))[0], 0)
+        self.assertEqual(self.check("public", allow="1"), (0, ""))
 
 
 class GuardAuditGaps(unittest.TestCase):
