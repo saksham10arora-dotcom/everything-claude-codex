@@ -93,7 +93,7 @@ class Control(unittest.TestCase):
             await tick()
             flags = [e for e in status(log) if e.get("flag") == "circles"]
             self.assertEqual(len(flags), 1)
-            a["claude"].did("pytest"); 
+            a["claude"].did("pytest")
             for i in range(3):
                 a["codex"].say(f"still wrong {i}")
             await tick()

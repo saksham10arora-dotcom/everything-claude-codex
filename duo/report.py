@@ -92,7 +92,7 @@ def write(run_dir, events, workdir, status):
     commits = _git(workdir, "log", "--oneline", f"{meta['base']}..HEAD") if meta.get("base") else ""
     summary_path = os.path.join(run_dir, "summary.md")
     summary = open(summary_path).read().strip() if os.path.exists(summary_path) else "No summary was written."
-    parts = [f"# duo report", "",
+    parts = ["# duo report", "",
              f"- Goal: {first.get('goal', '(unknown)')}",
              f"- Status: {status}",
              f"- Duration: {mins} min",
