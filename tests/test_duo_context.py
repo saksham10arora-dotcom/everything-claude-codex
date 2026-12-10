@@ -30,6 +30,16 @@ class Context(unittest.TestCase):
         f.write("SECRET-CONTEXT-LINE"); f.close()
         self.assertIn("SECRET-CONTEXT-LINE", self.brief(ECX_DUO_CONTEXT=f.name))
 
+    def test_brief_reads_every_file_in_the_list(self):
+        files = []
+        for line in ("FIRST-CONTEXT-LINE", "SECOND-CONTEXT-LINE"):
+            with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:
+                f.write(line)
+            files.append(f.name)   # C:\... on Windows
+        b = self.brief(ECX_DUO_CONTEXT=os.pathsep.join(files))
+        self.assertIn("FIRST-CONTEXT-LINE", b)
+        self.assertIn("SECOND-CONTEXT-LINE", b)
+
     def _fake_home(self):
         home = tempfile.mkdtemp()
         d = os.path.join(home, ".claude", "projects", "x")
