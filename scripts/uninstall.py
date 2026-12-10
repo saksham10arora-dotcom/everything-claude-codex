@@ -20,6 +20,7 @@ import argparse
 import json
 import os
 import re
+import stat
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
@@ -193,8 +194,18 @@ def clean_file(path, strip=strip_claude):
     say("~", f"took out of {short(path)}: {what}")
 
 
+def is_link(path):
+    """A symlink, or a directory junction (what install.py makes on Windows when symlinks aren't allowed)."""
+    if os.path.islink(path):
+        return True
+    try:
+        return os.lstat(path).st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
+    except (OSError, AttributeError):   # missing, or not Windows
+        return False
+
+
 def points_into_ecx(link):
-    if not os.path.islink(link):
+    if not is_link(link):
         return False
     raw = os.readlink(link)
     if raw.startswith("\\\\?\\"):   # Windows reports links with a \\?\\ prefix
@@ -206,7 +217,7 @@ def points_into_ecx(link):
 
 def remove_link(link):
     if os.name == "nt" and os.path.isdir(link):
-        os.rmdir(link)   # directory symlinks on Windows are removed with rmdir
+        os.rmdir(link)   # directory symlinks and junctions on Windows are removed with rmdir
     else:
         os.unlink(link)
 

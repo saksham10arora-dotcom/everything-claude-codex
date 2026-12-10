@@ -95,8 +95,8 @@ PROTECTED_FILE = "~/.config/ecx/protected"
 
 
 def protected_paths():
-    """ECX_PROTECTED (colon-separated) plus one path per line in ~/.config/ecx/protected."""
-    paths = [p for p in os.environ.get("ECX_PROTECTED", "").split(":") if p]
+    """ECX_PROTECTED (separated like PATH: ":", or ";" on Windows) plus one path per line in ~/.config/ecx/protected."""
+    paths = [p for p in os.environ.get("ECX_PROTECTED", "").split(os.pathsep) if p]
     f = os.path.expanduser(PROTECTED_FILE)
     if os.path.isfile(f):
         paths += [ln.strip() for ln in open(f) if ln.strip() and not ln.strip().startswith("#")]
