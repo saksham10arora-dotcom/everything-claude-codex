@@ -809,6 +809,7 @@ class ReviewGaps(unittest.TestCase):
                   {"HOME": home, "USERPROFILE": home, "ECX_TEST_CMD": cmd})
         self.assertEqual(json.loads(out)["decision"], "block")
 
+    @unittest.skipIf(os.name == "nt", "Windows doesn't allow \" or \\ in file names")
     def test_ai_tell_message_stays_valid_json_with_odd_file_names(self):
         vault = tempfile.mkdtemp()
         path = os.path.join(vault, "content", 'my "draft" \\ post.md')
