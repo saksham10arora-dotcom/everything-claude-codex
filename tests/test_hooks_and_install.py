@@ -8,6 +8,7 @@ import tempfile
 import time
 import unittest
 
+from tests.git_bash import BASH
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 HOOKS = os.path.join(ROOT, "hooks")
@@ -15,7 +16,7 @@ HOOKS = os.path.join(ROOT, "hooks")
 
 def run(script, payload, env=None, shell="python"):
     args = script if isinstance(script, list) else [script]
-    cmd = [sys.executable, *args] if shell == "python" else ["bash", *args]
+    cmd = [sys.executable, *args] if shell == "python" else [BASH, *args]
     out = subprocess.run(cmd, input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8",
                          env={**os.environ, **(env or {})})
     return out.stdout.strip()
@@ -351,6 +352,18 @@ class DetectBunAndDeno(unittest.TestCase):
         py = self.load().PYTHON
         self.assertEqual(self.detect({"conftest.py": ""}), f"{py} -m pytest -q")
 
+    def test_lockfile_picks_uv_or_poetry_and_falls_back_to_python_pytest(self):
+        py = self.load().PYTHON
+        pyproject = "[tool.pytest.ini_options]\n"
+        self.assertEqual(self.detect({"pyproject.toml": pyproject, "uv.lock": ""}), "uv run pytest -q")
+        self.assertEqual(self.detect({"pyproject.toml": pyproject, "poetry.lock": ""}), "poetry run pytest -q")
+        self.assertEqual(self.detect({"pyproject.toml": pyproject}), f"{py} -m pytest -q")
+        self.assertEqual(self.detect({"pytest.ini": "", "uv.lock": ""}), "uv run pytest -q")
+        self.assertEqual(self.detect({"conftest.py": "", "poetry.lock": ""}), "poetry run pytest -q")
+        # A lockfile alone, with no pytest config, does not trigger pytest.
+        self.assertIsNone(self.detect({"uv.lock": ""}))
+        self.assertIsNone(self.detect({"poetry.lock": ""}))
+
     def test_python_command_avoids_the_windows_store_placeholder(self):
         from unittest import mock
         with mock.patch("os.name", "nt"):
@@ -388,11 +401,21 @@ class SessionStartDoctor(unittest.TestCase):
         self.assertEqual(ctx["hookEventName"], "SessionStart")
         self.assertIn("hot.md", ctx["additionalContext"])
 
+    def test_report_survives_a_cp1252_pipe(self):
+        # Windows gives a pipe the cp1252 encoding, which has no ✓ or ✗.
+        home = tempfile.mkdtemp()
+        env = {**os.environ, "HOME": home, "USERPROFILE": home, "PYTHONIOENCODING": "cp1252"}
+        out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "doctor.py"), "--vault", os.path.join(home, "vault")],
+                             env=env, capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertIn("\u2717", out.stdout)   # ✗: the vault doesn't exist
+
     def test_stale_index_says_when_it_last_updated(self):
         home = tempfile.mkdtemp()
         data = os.path.join(home, "index")
-        os.makedirs(os.path.join(home, ".ecx", "venv", "bin"))
-        open(os.path.join(home, ".ecx", "venv", "bin", "python"), "w").close()
+        venv_py = os.path.join(home, ".ecx", "venv", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
+        os.makedirs(os.path.dirname(venv_py))
+        open(venv_py, "w").close()
         for sub in ("chroma_db", "lightrag_db"):
             os.makedirs(os.path.join(data, sub))
             f = os.path.join(data, sub, "store.bin")
@@ -478,13 +501,14 @@ class Uninstall(unittest.TestCase):
         subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "install.py"), "--vault", vault, "--name", "Ada"],
                        env=env, check=True, capture_output=True)
         skills = os.path.join(home, ".claude", "skills")
-        self.assertTrue([n for n in os.listdir(skills) if os.path.islink(os.path.join(skills, n))])
+        from scripts.install import is_link   # a symlink, or a junction on Windows
+        self.assertTrue([n for n in os.listdir(skills) if is_link(os.path.join(skills, n))])
         subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "uninstall.py"), "--vault", vault],
                        env=env, check=True, capture_output=True)
         with open(settings) as f:
             self.assertEqual(json.load(f), json.loads(original))
         self.assertTrue(os.path.isfile(os.path.join(own, "SKILL.md")))
-        self.assertEqual([n for n in os.listdir(skills) if os.path.islink(os.path.join(skills, n))], [])
+        self.assertEqual([n for n in os.listdir(skills) if is_link(os.path.join(skills, n))], [])
 
     def test_uninstall_removes_settings_that_install_created(self):
         home = tempfile.mkdtemp()
@@ -715,7 +739,7 @@ class PhoneSyncRefusesPublicRepo(unittest.TestCase):
             script = os.path.join(ROOT, "phone-vault", "sync.sh")
             body = subprocess.run(["sed", "-n", "/^remote_allows_push()/,/^}/p", script],
                                   capture_output=True, check=True, text=True).stdout
-            result = subprocess.run(["bash", "-c", body + "\nremote_allows_push"], cwd=tmp,
+            result = subprocess.run([BASH, "-c", body + "\nremote_allows_push"], cwd=tmp,
                                     env={**os.environ, "PATH": tmp + os.pathsep + os.environ["PATH"],
                                          "VISIBILITY": visibility, "API_STATUS": status,
                                          "ECX_ALLOW_PUBLIC_VAULT": allow})
@@ -806,6 +830,7 @@ class ReviewGaps(unittest.TestCase):
                   {"HOME": home, "USERPROFILE": home, "ECX_TEST_CMD": cmd})
         self.assertEqual(json.loads(out)["decision"], "block")
 
+    @unittest.skipIf(os.name == "nt", "Windows doesn't allow \" or \\ in file names")
     def test_ai_tell_message_stays_valid_json_with_odd_file_names(self):
         vault = tempfile.mkdtemp()
         path = os.path.join(vault, "content", 'my "draft" \\ post.md')
@@ -867,7 +892,14 @@ class InstallReruns(unittest.TestCase):
     def test_moved_ecx_leaves_no_broken_skill_links(self):
         skills = os.path.join(self.home, ".claude", "skills")
         os.makedirs(skills)
-        os.symlink(os.path.join(self.home, "old-ecx", "skills", "boot"), os.path.join(skills, "boot"))  # dangling
+        old = os.path.join(self.home, "old-ecx", "skills", "boot")
+        try:
+            os.symlink(old, os.path.join(skills, "boot"))  # dangling
+        except OSError:   # Windows without symlink rights: a junction, the link install.py makes there
+            import _winapi
+            os.makedirs(old)
+            _winapi.CreateJunction(old, os.path.join(skills, "boot"))
+            os.rmdir(old)
         mine = os.path.join(skills, "my-skill")
         os.makedirs(mine)
         self.install()
@@ -887,6 +919,15 @@ class InstallReruns(unittest.TestCase):
         with open(settings) as f:
             self.assertEqual(f.read(), '{"model": "opus",}')
 
+    def test_no_crontab_skips_the_nightly_jobs_instead_of_failing(self):
+        empty = os.path.join(self.home, "empty-bin")
+        os.makedirs(empty)
+        self.env["PATH"] = empty   # no crontab anywhere, as on Windows
+        out = self.install("--with-cron")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("no crontab on this system", out.stdout)
+
+    @unittest.skipIf(os.name == "nt", "Windows has no cron")
     def test_cron_lines_quote_paths_with_spaces_and_are_added_once(self):
         bin_dir = os.path.join(self.home, "bin")
         os.makedirs(bin_dir)
@@ -902,3 +943,9 @@ class InstallReruns(unittest.TestCase):
             lines = [line for line in f.read().splitlines() if line.strip()]
         self.assertEqual(len(lines), 4)
         self.assertIn(f"ECX_VAULT='{os.path.realpath(self.vault)}'", lines[0])   # the space-y path is quoted
+
+    def test_doctor_with_search_hint_uses_os_python(self):
+        doctor = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "doctor.py")
+        out = subprocess.run([sys.executable, doctor, "--vault", self.vault], env=self.env, capture_output=True, text=True)
+        expected_python = "python" if os.name == "nt" else "python3"
+        self.assertIn(f"optional: {expected_python} scripts/install.py --with-search", out.stdout)

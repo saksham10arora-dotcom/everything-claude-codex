@@ -6,19 +6,27 @@ import subprocess
 import tempfile
 import unittest
 
+from tests.git_bash import BASH
+
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "statusline", "statusline.sh")
 ESC = "\x1b["
 
 
-def run(no_color=None, custom_mail=False, percent=42, pipe_encoding=None):
-    """Run the script on a 42% context sample, with one unread mail from Codex."""
+def run(no_color=None, custom_mail=False, percent=42, pipe_encoding=None, mail=None, read_last=None):
+    """Run the script on a context sample with configurable mail state."""
     with tempfile.TemporaryDirectory() as home:
         sync = os.path.join(home, "custom-mail" if custom_mail else ".agent-sync")
         os.makedirs(sync)
-        with open(os.path.join(sync, "mail.jsonl"), "w") as fh:
-            if custom_mail:
-                fh.write("invalid row\n")
-            fh.write(json.dumps({"id": 1, "to": "claude"}) + "\n")
+        if mail is not False:
+            rows = [{"id": 1, "to": "claude"}] if mail is None else mail
+            with open(os.path.join(sync, "mail.jsonl"), "w") as fh:
+                if custom_mail:
+                    fh.write("invalid row\n")
+                for row in rows:
+                    fh.write(json.dumps(row) + "\n")
+        if read_last is not None:
+            with open(os.path.join(sync, "mail-read-claude.json"), "w") as fh:
+                json.dump({"last": read_last}, fh)
         env = {k: v for k, v in os.environ.items() if k not in {"NO_COLOR", "AGENT_SYNC_DIR"}}
         env["HOME"] = env["USERPROFILE"] = home
         if custom_mail:
@@ -28,7 +36,7 @@ def run(no_color=None, custom_mail=False, percent=42, pipe_encoding=None):
         if pipe_encoding:
             env["PYTHONIOENCODING"] = pipe_encoding
         result = subprocess.run(
-            ["bash", SCRIPT],
+            [BASH, SCRIPT],
             input=json.dumps({"context_window": {"used_percentage": percent}}) + "\n",
             capture_output=True,
             text=True,
@@ -64,6 +72,27 @@ class StatusLineColour(unittest.TestCase):
     def test_clamps_the_percent_and_bar_width(self):
         self.assertIn("ctx [██████████] 100%", run(percent=105))
         self.assertIn("ctx [░░░░░░░░░░] 0%", run(percent=-10))
+
+    def test_80_percent_sample(self):
+        self.assertIn("ctx [████████░░] 80%", run(percent=80))
+
+    def test_hides_mail_when_no_file_or_no_unread(self):
+        for mail in (False, []):
+            out = run(no_color="1", mail=mail)
+            self.assertEqual(out, "ctx [████░░░░░░] 42%")
+            self.assertNotIn("✉", out)
+
+    def test_ignores_mail_for_other_recipients(self):
+        out = run(no_color="1", mail=[{"id": 1, "to": "codex"}, {"id": 2, "to": "claude"}])
+        self.assertEqual(out, "ctx [████░░░░░░] 42%  ·  ✉ 1 from Codex")
+
+    def test_ignores_already_read_mail(self):
+        out = run(
+            no_color="1",
+            mail=[{"id": 1, "to": "claude"}, {"id": 2, "to": "claude"}, {"id": 3, "to": "claude"}],
+            read_last=2,
+        )
+        self.assertEqual(out, "ctx [████░░░░░░] 42%  ·  ✉ 1 from Codex")
 
 
 if __name__ == "__main__":

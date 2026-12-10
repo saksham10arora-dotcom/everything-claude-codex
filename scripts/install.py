@@ -14,6 +14,7 @@ import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import urllib.request
@@ -24,6 +25,7 @@ ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COUNT_URL = "https://github.com/saksham10arora-dotcom/everything-claude-codex/releases/download/install-count/ping.txt"
 HOME = os.path.expanduser("~")
 PY = sys.executable
+PYTHON = "python" if os.name == "nt" else "python3"
 DRY = False   # set by --dry-run: report every change, make none
 VAULT_DIRS = ["inbox", "daily", "projects", "personal", "research", "wiki", "content", "archive", ".remember", "agents"]
 
@@ -37,6 +39,28 @@ def mkdir(path):
         os.makedirs(path, exist_ok=True)
     elif not os.path.isdir(path):
         say("+", f"would create folder {path.replace(HOME, '~')}")
+
+
+def is_link(path):
+    """A symlink, or a directory junction (what install.py makes on Windows when symlinks aren't allowed)."""
+    if os.path.islink(path):
+        return True
+    try:
+        return os.lstat(path).st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
+    except (OSError, AttributeError):   # missing, or not Windows
+        return False
+
+
+def link_dir(src, dst):
+    """Link a folder. Windows only allows symlinks with admin rights or Developer Mode
+    (error 1314). A directory junction needs neither and works the same for a folder."""
+    try:
+        os.symlink(src, dst, target_is_directory=True)
+    except OSError as e:
+        if os.name != "nt" or getattr(e, "winerror", None) != 1314:
+            raise
+        import _winapi
+        _winapi.CreateJunction(src, dst)
 
 
 def memory_dir(vault):
@@ -169,7 +193,8 @@ def main():
 
     vault = os.path.realpath(os.path.expanduser(a.vault))
     data = os.path.join(HOME, ".ecx", "index")
-    venv_py = os.path.join(HOME, ".ecx", "venv", "bin", "python")
+    # A venv keeps its Python in bin/ on macOS and Linux, Scripts\ on Windows.
+    venv_py = os.path.join(HOME, ".ecx", "venv", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
     search_py = venv_py if os.path.exists(venv_py) or a.with_search else PY
     values = {"{{VAULT}}": vault, "{{NAME}}": a.name, "{{ECX}}": ECX,
               "{{MEMORY_DIR}}": memory_dir(vault), "{{DATE}}": datetime.date.today().isoformat()}
@@ -203,14 +228,14 @@ def main():
         added = 0
         for name in sorted(os.listdir(os.path.join(ECX, "skills"))):
             dst = os.path.join(target, name)
-            if os.path.islink(dst) and not os.path.exists(dst):
+            if is_link(dst) and not os.path.exists(dst):
                 # a link left by an ECX that was moved or deleted: point it here instead of crashing
                 if not DRY:
                     os.unlink(dst)
             elif os.path.lexists(dst):
                 continue                           # your own skill, or already linked: left alone
             if not DRY:
-                os.symlink(os.path.join(ECX, "skills", name), dst)
+                link_dir(os.path.join(ECX, "skills", name), dst)
             added += 1
         say("+", f"{added} skills {'would be ' if DRY else ''}linked into {target.replace(HOME, '~')}")
 
@@ -334,7 +359,10 @@ def main():
         say("i", "search stack not installed (heavy). Re-run with --with-search when you want it.")
 
     # 7. Nightly jobs
-    if a.with_cron:
+    if a.with_cron and not shutil.which("crontab"):
+        print("Nightly jobs")
+        say("i", "no crontab on this system (Windows has none), so the nightly jobs were not added")
+    elif a.with_cron:
         print("Nightly jobs")
         sq = shlex.quote   # a vault in iCloud ("Mobile Documents") has spaces in its path
         envs = f"ECX_VAULT={sq(vault)} ECX_DATA={sq(data)}"
@@ -375,7 +403,7 @@ def main():
         print("\nDry run finished. Nothing was changed. Re-run without --dry-run to apply.\n")
         return
     print(f"\nDone. Open Claude Code in {vault} and say: /boot\n"
-          f"Check everything any time: python3 {ECX}/scripts/doctor.py --vault {vault}\n")
+          f"Check everything any time: {PYTHON} {ECX}/scripts/doctor.py --vault {vault}\n")
 
 
 if __name__ == "__main__":

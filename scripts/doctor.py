@@ -24,6 +24,7 @@ import time
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
 DATA = os.path.expanduser(os.environ.get("ECX_DATA", "~/.ecx/index"))
+PYTHON = "python" if os.name == "nt" else "python3"
 results = []
 failures = []
 _checks_log: list = []   # populated when --json is active
@@ -95,6 +96,10 @@ def session_start(vault):
 
 
 def main():
+    # Print UTF-8 (✓, ·, →). Windows defaults pipes to cp1252, which has none of them.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):  # None under pythonw
+            stream.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--vault", default=os.environ.get("ECX_VAULT", os.path.join(HOME, "vault")))
     ap.add_argument("--hook", action="store_true", help="SessionStart mode: silent when healthy, a short warning when not")
@@ -152,9 +157,9 @@ def run(vault, quick=False):
     print("Vault search")
     servers = load(os.path.join(vault, ".mcp.json")).get("mcpServers", {})
     check(all(s in servers for s in ("vault-rag", "vault-graph", "vault-router")), "MCP servers registered", "run scripts/install.py")
-    venv = os.path.join(HOME, ".ecx", "venv", "bin", "python")
+    venv = os.path.join(HOME, ".ecx", "venv", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))   # Scripts\ on Windows
     if not os.path.exists(venv):
-        warn("search stack not installed", "optional: python3 scripts/install.py --with-search")
+        warn("search stack not installed", f"optional: {PYTHON} scripts/install.py --with-search")
     else:
         for name, sub in (("meaning index (ChromaDB)", "chroma_db"), ("relationship graph (LightRAG)", "lightrag_db")):
             age, when = last_update(os.path.join(DATA, sub))
@@ -177,7 +182,7 @@ def run(vault, quick=False):
     elif "vault-search/ingest.py" in cron:
         check(True, "nightly re-index scheduled")
     else:
-        warn("nightly re-index not scheduled", "optional: python3 scripts/install.py --with-cron")
+        warn("nightly re-index not scheduled", f"optional: {PYTHON} scripts/install.py --with-cron")
     for log in ("ingest.log", "lightrag.log"):
         p = os.path.join(DATA, log)
         if os.path.exists(p):
