@@ -33,7 +33,7 @@ class SyncTest(unittest.TestCase):
         out = subprocess.run(
             [sys.executable, SYNC, "inject", "--me", me],
             input=json.dumps({"session_id": session}),
-            capture_output=True, text=True, env={**os.environ, "HOME": self.home})
+            capture_output=True, text=True, env={**os.environ, "HOME": self.home, "USERPROFILE": self.home})
         self.assertEqual(out.returncode, 0)
         if not out.stdout.strip():
             return ""
@@ -87,7 +87,7 @@ class SyncTest(unittest.TestCase):
         ])
         self.assertEqual(self.run_sync("claude"), "")
         out = subprocess.run([sys.executable, SYNC, "inject", "--me", "claude"], input="not json",
-                             capture_output=True, text=True, env={**os.environ, "HOME": self.home})
+                             capture_output=True, text=True, env={**os.environ, "HOME": self.home, "USERPROFILE": self.home})
         self.assertEqual(out.returncode, 0)
 
 
@@ -96,7 +96,7 @@ class OwedMailTest(unittest.TestCase):
 
     def setUp(self):
         self.home = tempfile.mkdtemp()
-        self.env = {**os.environ, "HOME": self.home, "AGENT_SYNC_DIR": os.path.join(self.home, ".agent-sync")}
+        self.env = {**os.environ, "HOME": self.home, "USERPROFILE": self.home, "AGENT_SYNC_DIR": os.path.join(self.home, ".agent-sync")}
 
     def sync(self, *args, stdin=None):
         out = subprocess.run([sys.executable, SYNC, *args], input=stdin,
@@ -227,7 +227,7 @@ class MailRobustnessTest(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
         self.dir = os.path.join(self.home, ".agent-sync")
-        self.env = {**os.environ, "HOME": self.home, "AGENT_SYNC_DIR": self.dir}
+        self.env = {**os.environ, "HOME": self.home, "USERPROFILE": self.home, "AGENT_SYNC_DIR": self.dir}
 
     def run_sync(self, *args, stdin=None):
         return subprocess.run([sys.executable, SYNC, *args], input=stdin,

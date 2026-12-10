@@ -20,7 +20,7 @@ def run(no_color=None, custom_mail=False, percent=42):
                 fh.write("invalid row\n")
             fh.write(json.dumps({"id": 1, "to": "claude"}) + "\n")
         env = {k: v for k, v in os.environ.items() if k not in {"NO_COLOR", "AGENT_SYNC_DIR"}}
-        env["HOME"] = home
+        env["HOME"] = env["USERPROFILE"] = home
         if custom_mail:
             env["AGENT_SYNC_DIR"] = sync
         if no_color is not None:
