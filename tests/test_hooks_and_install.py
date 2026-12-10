@@ -8,6 +8,7 @@ import tempfile
 import time
 import unittest
 
+from tests.git_bash import BASH
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 HOOKS = os.path.join(ROOT, "hooks")
@@ -15,7 +16,7 @@ HOOKS = os.path.join(ROOT, "hooks")
 
 def run(script, payload, env=None, shell="python"):
     args = script if isinstance(script, list) else [script]
-    cmd = [sys.executable, *args] if shell == "python" else ["bash", *args]
+    cmd = [sys.executable, *args] if shell == "python" else [BASH, *args]
     out = subprocess.run(cmd, input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8",
                          env={**os.environ, **(env or {})})
     return out.stdout.strip()
@@ -708,7 +709,7 @@ class PhoneSyncRefusesPublicRepo(unittest.TestCase):
             script = os.path.join(ROOT, "phone-vault", "sync.sh")
             body = subprocess.run(["sed", "-n", "/^remote_allows_push()/,/^}/p", script],
                                   capture_output=True, check=True, text=True).stdout
-            result = subprocess.run(["bash", "-c", body + "\nremote_allows_push"], cwd=tmp,
+            result = subprocess.run([BASH, "-c", body + "\nremote_allows_push"], cwd=tmp,
                                     env={**os.environ, "PATH": tmp + os.pathsep + os.environ["PATH"],
                                          "VISIBILITY": visibility, "API_STATUS": status,
                                          "ECX_ALLOW_PUBLIC_VAULT": allow})
