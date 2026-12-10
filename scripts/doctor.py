@@ -95,6 +95,10 @@ def session_start(vault):
 
 
 def main():
+    # Print UTF-8 (✓, ·, →). Windows defaults pipes to cp1252, which has none of them.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):  # None under pythonw
+            stream.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--vault", default=os.environ.get("ECX_VAULT", os.path.join(HOME, "vault")))
     ap.add_argument("--hook", action="store_true", help="SessionStart mode: silent when healthy, a short warning when not")

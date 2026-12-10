@@ -78,6 +78,10 @@ def build(me, split=False):
 
 
 def main():
+    # Print UTF-8 (✓, ·, →). Windows defaults pipes to cp1252, which has none of them.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):  # None under pythonw
+            stream.reconfigure(encoding="utf-8")
     try:
         args = sys.argv[1:]
         me = re.sub(r"[^A-Za-z0-9._-]", "-", args[args.index("--me") + 1])[:32] if "--me" in args else "agy"
