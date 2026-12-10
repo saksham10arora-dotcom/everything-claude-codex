@@ -90,11 +90,16 @@ class Cli(unittest.TestCase):
 
     def test_protected_from_env(self):
         home = tempfile.mkdtemp()
-        with mock.patch.dict(os.environ, {"ECX_PROTECTED": "~/a:/b", "HOME": home, "USERPROFILE": home}):
+        with mock.patch.dict(os.environ, {"ECX_PROTECTED": "~/a" + os.pathsep + "/b", "HOME": home, "USERPROFILE": home}):
             self.assertEqual(cli.protected_paths(), [os.path.expanduser("~/a"), "/b"])
         home = tempfile.mkdtemp()
         with mock.patch.dict(os.environ, {"ECX_PROTECTED": "", "HOME": home, "USERPROFILE": home}):
             self.assertEqual(cli.protected_paths(), [])
+
+    def test_protected_paths_with_a_drive_letter(self):
+        a, b = os.path.join(tempfile.mkdtemp(), "a"), os.path.join(tempfile.mkdtemp(), "b")   # C:\... on Windows
+        with mock.patch.dict(os.environ, {"ECX_PROTECTED": a + os.pathsep + b, "HOME": tempfile.mkdtemp()}):
+            self.assertEqual(cli.protected_paths(), [a, b])
 
 
 if __name__ == "__main__":
