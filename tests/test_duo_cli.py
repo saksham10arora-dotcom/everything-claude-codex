@@ -98,7 +98,8 @@ class Cli(unittest.TestCase):
 
     def test_protected_paths_with_a_drive_letter(self):
         a, b = os.path.join(tempfile.mkdtemp(), "a"), os.path.join(tempfile.mkdtemp(), "b")   # C:\... on Windows
-        with mock.patch.dict(os.environ, {"ECX_PROTECTED": a + os.pathsep + b, "HOME": tempfile.mkdtemp()}):
+        home = tempfile.mkdtemp()
+        with mock.patch.dict(os.environ, {"ECX_PROTECTED": a + os.pathsep + b, "HOME": home, "USERPROFILE": home}):
             self.assertEqual(cli.protected_paths(), [a, b])
 
 
