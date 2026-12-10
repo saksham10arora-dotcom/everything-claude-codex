@@ -4,7 +4,21 @@
 #                        ./install.sh --uninstall --vault ~/notes   (takes out what ECX added, removes skill links)
 set -e
 cd "$(dirname "$0")"
-PY=$(command -v python3) || { echo "ECX needs python3 (3.9+)"; exit 1; }
+# On Windows (Git Bash) python3 is usually the Microsoft Store placeholder: it is on PATH,
+# so `command -v` passes, and it only opens the Store. Same pick as hooks/session_context.sh.
+WANT=python3
+case $OSTYPE in
+  msys*) WANT=python ;;
+  cygwin*) [[ -e /usr/bin/msys-2.0.dll ]] && WANT=python ;;
+esac
+PY=""
+for cand in "$WANT" python3 python; do
+  command -v "$cand" >/dev/null 2>&1 || continue
+  "$cand" -c "import sys" >/dev/null 2>&1 </dev/null || continue
+  PY=$(command -v "$cand")
+  break
+done
+[[ $PY ]] || { echo "ECX needs $WANT (3.9+)"; exit 1; }
 if [[ "$1" == "--uninstall" ]]; then shift; exec "$PY" scripts/uninstall.py "$@"; fi
 if [[ "$*" != *--vault* ]]; then
   read -r -p "Where should your vault (notes folder) live? [~/vault] " V; V=${V:-~/vault}
