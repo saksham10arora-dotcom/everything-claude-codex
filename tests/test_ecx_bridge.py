@@ -56,6 +56,11 @@ class Bridge(unittest.TestCase):
         self.assertEqual(sorted(out), ["header", "mail", "turns"])
         self.assertIn("papaya", out["turns"])
 
+    def test_text_survives_a_cp1252_pipe(self):
+        # Windows gives a pipe the cp1252 encoding; the context has "→" and "·" in it.
+        self.env["PYTHONIOENCODING"] = "cp1252"
+        self.assertIn("papaya", self.bridge("--me", "agy", "--format", "text"))
+
     def test_bad_input_never_breaks_the_session(self):
         self.assertIn("papaya", self.bridge("--me", "agy", "--format", "nonsense", stdin="not json"))
         os.remove(os.path.join(self.env["AGENT_SYNC_DIR"], "config.json"))

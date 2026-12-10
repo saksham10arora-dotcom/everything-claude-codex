@@ -381,6 +381,15 @@ class SessionStartDoctor(unittest.TestCase):
         self.assertEqual(ctx["hookEventName"], "SessionStart")
         self.assertIn("hot.md", ctx["additionalContext"])
 
+    def test_report_survives_a_cp1252_pipe(self):
+        # Windows gives a pipe the cp1252 encoding, which has no ✓ or ✗.
+        home = tempfile.mkdtemp()
+        env = {**os.environ, "HOME": home, "USERPROFILE": home, "PYTHONIOENCODING": "cp1252"}
+        out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "doctor.py"), "--vault", os.path.join(home, "vault")],
+                             env=env, capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertIn("\u2717", out.stdout)   # ✗: the vault doesn't exist
+
     def test_stale_index_says_when_it_last_updated(self):
         home = tempfile.mkdtemp()
         data = os.path.join(home, "index")
