@@ -394,8 +394,9 @@ class SessionStartDoctor(unittest.TestCase):
     def test_stale_index_says_when_it_last_updated(self):
         home = tempfile.mkdtemp()
         data = os.path.join(home, "index")
-        os.makedirs(os.path.join(home, ".ecx", "venv", "bin"))
-        open(os.path.join(home, ".ecx", "venv", "bin", "python"), "w").close()
+        venv_py = os.path.join(home, ".ecx", "venv", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
+        os.makedirs(os.path.dirname(venv_py))
+        open(venv_py, "w").close()
         for sub in ("chroma_db", "lightrag_db"):
             os.makedirs(os.path.join(data, sub))
             f = os.path.join(data, sub, "store.bin")
