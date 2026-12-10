@@ -87,7 +87,7 @@ cd ~/ecx && python scripts/install.py --vault ~/vault --name Ada
 - `--with-cron` adds nothing: Windows has no cron. Schedule the nightly scripts with Task Scheduler if you want them.
 - The watchdog's `launchd` service is macOS-only, and the completion notification is macOS and Linux only.
 - duo links Codex's `auth.json` into its own Codex home with a symlink, which needs Developer Mode or admin rights on Windows.
-- `--with-search` looks for the search venv's Python in `bin/`, where Windows has `Scripts\\`. Fix in progress on #69.
+- `--with-search` looks for the search venv's Python in `bin/`, where Windows has `Scripts\`. Fix in progress on #69.
 - `ECX_PROTECTED` is split on `:`, so it can't list paths with a drive letter yet.
 - Hooks start Git Bash and Python on every call, which takes about 0.2 to 0.3 s on Windows.
 
