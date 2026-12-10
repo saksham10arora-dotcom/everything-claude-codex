@@ -12,7 +12,7 @@ f=$("$PY" -c 'import json,sys; d=json.load(sys.stdin); print(d.get("tool_input",
 here=$(cd "$(dirname "$0")" && pwd)
 tells=${ECX_AI_TELLS:-$here/ai_tells.txt}
 for d in ${ECX_PUBLISH_DIRS:-content personal}; do
-  case "${f//\\//}" in   # Windows paths use \; match folders with /
+  case "$f" in
     */"$d"/*)
       name=$(basename "$f"); msg=""
       grep -q "—" "$f" && msg="AI tell: em dash found in $name. Rewrite those sentences before publishing."
