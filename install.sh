@@ -14,7 +14,9 @@ esac
 PY=""
 for cand in "$WANT" python3 python; do
   command -v "$cand" >/dev/null 2>&1 || continue
-  "$cand" -c "import sys" >/dev/null 2>&1 </dev/null || continue
+  # The probe has to check the version, not just that the interpreter starts: on Git Bash
+  # `python` is often Python 2, and `import sys` succeeds there. Written so 2.7 can parse it.
+  "$cand" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1 </dev/null || continue
   PY=$(command -v "$cand")
   break
 done
