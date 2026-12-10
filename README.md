@@ -85,9 +85,9 @@ cd ~/ecx && ./install.sh
 - `--with-cron` adds nothing: Windows has no cron. Schedule the nightly scripts with Task Scheduler if you want them ([#106](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/106) would do it for you).
 - The watchdog's `launchd` service is macOS-only ([#107](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/107)), and the completion notification is macOS and Linux only ([#105](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/105)).
 - duo links Codex's `auth.json` into its own Codex home with a symlink, which needs Developer Mode or admin rights on Windows ([#108](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/108)).
-- Hooks start Git Bash and Python on every call, which takes about 0.2 to 0.3 s on Windows.
+- Hooks start Git Bash and Python on every call, which takes about 0.1 s on Windows.
 
-Progress and open issues are tracked in [#69](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/69).
+Anything else not working on Windows? [Open an issue](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/new/choose).
 
 ## Things your setup can't do yet
 
