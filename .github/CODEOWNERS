@@ -1,1 +1,6 @@
 * @saksham10arora-dotcom
+
+# The last matching line wins, so each line below names both maintainers.
+# CI, and the tests (including the Windows support tests from #69):
+/.github/workflows/ @saksham10arora-dotcom @aksbhaskar
+/tests/ @saksham10arora-dotcom @aksbhaskar

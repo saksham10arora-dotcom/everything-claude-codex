@@ -222,6 +222,10 @@ codex plugin marketplace add obsidianmd/obsidian-skills   # then install Obsidia
 
 Want ECX running for a whole team: one shared vault, Claude and Codex handing work to each other, your own skills and hooks? Paid setup for small teams is available. [Message @nerfsaksham on X](https://x.com/nerfsaksham) or [open an issue](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/new?title=Team%20setup) with your team size and the tools you use.
 
+## Maintainers
+
+Maintainers: Saksham Arora ([@saksham10arora-dotcom](https://github.com/saksham10arora-dotcom)), Akshat Bhaskar ([@aksbhaskar](https://github.com/aksbhaskar))
+
 ## Contributing
 
 Full guide: [CONTRIBUTING.md](CONTRIBUTING.md). New here? Start with an issue labelled [`good first issue`](https://github.com/saksham10arora-dotcom/everything-claude-codex/labels/good%20first%20issue). Each one names the exact files to touch.
