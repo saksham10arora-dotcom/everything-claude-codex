@@ -436,9 +436,11 @@ class InstallDryRun(unittest.TestCase):
                               "--name", "Ada", "--with-search", "--with-phone", "--dry-run"],
                              env=env, check=True, capture_output=True, text=True).stdout
         self.assertEqual(self.snapshot(home), before)
-        for planned in ("would create CLAUDE.md", "would write ~/.claude/settings.json",
-                        "would write ~/.codex/hooks.json", "would write", "would create ~/.ecx/venv",
-                        "would copy inbox-automerge.yml", "linked into ~/.claude/skills"):
+        home_path = lambda *parts: os.path.join("~", *parts)   # printed with the system's separator
+        for planned in ("would create CLAUDE.md", "would write " + home_path(".claude", "settings.json"),
+                        "would write " + home_path(".codex", "hooks.json"), "would write",
+                        "would create ~/.ecx/venv",
+                        "would copy inbox-automerge.yml", "linked into " + home_path(".claude", "skills")):
             self.assertIn(planned, out)
         self.assertIn("Nothing was changed", out)
 
@@ -557,7 +559,7 @@ class UninstallDryRun(unittest.TestCase):
                        env=env, check=True, capture_output=True)
         out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "uninstall.py"), "--vault", vault, "--dry-run"],
                              env=env, check=True, capture_output=True, text=True).stdout
-        self.assertIn("would take out of ~/.claude/settings.json", out)
+        self.assertIn("would take out of " + os.path.join("~", ".claude", "settings.json"), out)
         self.assertIn("would remove link", out)
 
 

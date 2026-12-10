@@ -22,7 +22,8 @@ class Context(unittest.TestCase):
     def test_brief_mentions_both_signals_and_rules(self):
         b = self.brief(ECX_DUO_CONTEXT="")
         for s in ("[[READY: plan]]", "[[READY: done]]", "[Codex]", "[Saksham to you]", "[Saksham to both]",
-                  "/w/.duo/r1/plan.md", "/w/.duo/r1/summary.md", "git add -A", "fix the bug"):
+                  os.path.join("/w/.duo/r1", "plan.md"), os.path.join("/w/.duo/r1", "summary.md"),
+                  "git add -A", "fix the bug"):
             self.assertIn(s, b)
 
     def test_brief_includes_context_file(self):

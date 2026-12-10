@@ -98,6 +98,11 @@ SECRET_FILE = re.compile(r"(^|/)(\.env[^/]*|keys\.env|\.netrc|\.pgpass|id_[a-z0-
                          r"|(^|/)\.(ssh|aws|gnupg|kube|docker)(/|$)", re.I)
 
 
+def _slashes(s):
+    """Windows paths use \\. The patterns here and shell commands use /, so compare with / there."""
+    return s.replace("\\", "/") if os.sep == "\\" else s
+
+
 def _abs(path, ctx):
     p = os.path.expanduser(path or "")
     return os.path.realpath(p if os.path.isabs(p) else os.path.join(ctx.workdir, p))
@@ -109,17 +114,17 @@ def _inside(path, root):
 
 
 def _touches_protected(text, ctx):
-    low = text.lower()
+    low = _slashes(text.lower())
     home = os.path.expanduser("~")
     for p in ctx.protected:
         p = os.path.normpath(os.path.expanduser(p))
         parent = os.path.dirname(p)
         for base in {p, p.replace(home, "~", 1), p.replace(home, "$HOME", 1)}:
-            if base.lower() in low:
+            if _slashes(base.lower()) in low:
                 return True
         for par in {parent, parent.replace(home, "~", 1), parent.replace(home, "$HOME", 1)}:
             # a glob in the protected folder's parent can reach it (ls ~/Downloads/y*)
-            if re.search(re.escape(par.lower()) + r"/[^\s/]*[*?\[]", low):
+            if re.search(re.escape(_slashes(par.lower())) + r"/[^\s/]*[*?\[]", low):
                 return True
     return False
 
@@ -290,7 +295,7 @@ def _file(req, ctx):
     p = _abs(req.input.get("path", ""), ctx)
     t = req.tool
     if t == "read":
-        if SECRET_FILE.search(p):
+        if SECRET_FILE.search(_slashes(p)):
             return "card", f"This reads {p}, which looks like a secrets file."
         if _inside(p, ctx.workdir) or any(_inside(p, r) for r in ctx.readable):
             return "allow", ""

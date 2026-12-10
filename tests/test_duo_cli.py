@@ -86,7 +86,7 @@ class Cli(unittest.TestCase):
         os.makedirs(os.path.join(home, ".config", "ecx"))
         open(os.path.join(home, ".config", "ecx", "protected"), "w").write("# mine\n~/secret\n\n/abs/x\n")
         with mock.patch.dict(os.environ, {"HOME": home, "USERPROFILE": home, "ECX_PROTECTED": ""}):
-            self.assertEqual(cli.protected_paths(), [os.path.join(home, "secret"), "/abs/x"])
+            self.assertEqual(cli.protected_paths(), [os.path.expanduser("~/secret"), "/abs/x"])
 
     def test_protected_from_env(self):
         home = tempfile.mkdtemp()
