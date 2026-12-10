@@ -1,0 +1,43 @@
+name: Bug report
+description: Something in ECX doesn't work the way the docs say.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. For a security problem, don't open an issue: see [SECURITY.md](https://github.com/saksham10arora-dotcom/everything-claude-codex/blob/main/SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran or did, what you expected, and what happened instead. Paste the exact output or error.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. python3 scripts/install.py --vault ~/vault --name Ada
+        2. Open Claude Code in ~/vault and ...
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Doctor output
+      description: Output of `python3 scripts/doctor.py --vault <your vault>` (`python` on Windows). Remove anything private first.
+      render: text
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [macOS, Linux, WSL, Windows (Git Bash), Other]
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Python, and Claude Code or Codex if the problem involves one of them.
+      placeholder: "python3 --version, claude --version, codex --version"

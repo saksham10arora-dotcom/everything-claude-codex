@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/saksham10arora-dotcom/everything-claude-codex/discussions
+    about: Ask how to do something, or share a skill or hook from your own setup.
+  - name: Security problem
+    url: https://github.com/saksham10arora-dotcom/everything-claude-codex/blob/main/SECURITY.md
+    about: Please report security problems privately, as SECURITY.md describes.
