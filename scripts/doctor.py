@@ -156,7 +156,7 @@ def run(vault, quick=False):
     print("Vault search")
     servers = load(os.path.join(vault, ".mcp.json")).get("mcpServers", {})
     check(all(s in servers for s in ("vault-rag", "vault-graph", "vault-router")), "MCP servers registered", "run scripts/install.py")
-    venv = os.path.join(HOME, ".ecx", "venv", "bin", "python")
+    venv = os.path.join(HOME, ".ecx", "venv", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))   # Scripts\ on Windows
     if not os.path.exists(venv):
         warn("search stack not installed", "optional: python3 scripts/install.py --with-search")
     else:

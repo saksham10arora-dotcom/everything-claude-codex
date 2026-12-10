@@ -192,7 +192,8 @@ def main():
 
     vault = os.path.realpath(os.path.expanduser(a.vault))
     data = os.path.join(HOME, ".ecx", "index")
-    venv_py = os.path.join(HOME, ".ecx", "venv", "bin", "python")
+    # A venv keeps its Python in bin/ on macOS and Linux, Scripts\ on Windows.
+    venv_py = os.path.join(HOME, ".ecx", "venv", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
     search_py = venv_py if os.path.exists(venv_py) or a.with_search else PY
     values = {"{{VAULT}}": vault, "{{NAME}}": a.name, "{{ECX}}": ECX,
               "{{MEMORY_DIR}}": memory_dir(vault), "{{DATE}}": datetime.date.today().isoformat()}
