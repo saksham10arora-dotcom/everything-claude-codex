@@ -6,6 +6,8 @@ import subprocess
 import tempfile
 import unittest
 
+from tests.git_bash import BASH
+
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "statusline", "statusline.sh")
 ESC = "\x1b["
 
@@ -28,7 +30,7 @@ def run(no_color=None, custom_mail=False, percent=42, pipe_encoding=None):
         if pipe_encoding:
             env["PYTHONIOENCODING"] = pipe_encoding
         result = subprocess.run(
-            ["bash", SCRIPT],
+            [BASH, SCRIPT],
             input=json.dumps({"context_window": {"used_percentage": percent}}) + "\n",
             capture_output=True,
             text=True,
