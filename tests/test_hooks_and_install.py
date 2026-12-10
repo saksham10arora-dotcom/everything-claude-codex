@@ -345,6 +345,18 @@ class DetectBunAndDeno(unittest.TestCase):
         # A lockfile alone, with no test script, still means there's nothing to run.
         self.assertIsNone(self.detect({"package.json": "{}\n", "pnpm-lock.yaml": ""}))
 
+    def test_lockfile_picks_uv_or_poetry_and_falls_back_to_python_pytest(self):
+        py = self.load().PYTHON
+        pyproject = "[tool.pytest.ini_options]\n"
+        self.assertEqual(self.detect({"pyproject.toml": pyproject, "uv.lock": ""}), "uv run pytest -q")
+        self.assertEqual(self.detect({"pyproject.toml": pyproject, "poetry.lock": ""}), "poetry run pytest -q")
+        self.assertEqual(self.detect({"pyproject.toml": pyproject}), f"{py} -m pytest -q")
+        self.assertEqual(self.detect({"pytest.ini": "", "uv.lock": ""}), "uv run pytest -q")
+        self.assertEqual(self.detect({"conftest.py": "", "poetry.lock": ""}), "poetry run pytest -q")
+        # A lockfile alone, with no pytest config, does not trigger pytest.
+        self.assertIsNone(self.detect({"uv.lock": ""}))
+        self.assertIsNone(self.detect({"poetry.lock": ""}))
+
     def test_python_command_avoids_the_windows_store_placeholder(self):
         from unittest import mock
         with mock.patch("os.name", "nt"):
