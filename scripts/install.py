@@ -14,6 +14,7 @@ import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import urllib.request
@@ -37,6 +38,28 @@ def mkdir(path):
         os.makedirs(path, exist_ok=True)
     elif not os.path.isdir(path):
         say("+", f"would create folder {path.replace(HOME, '~')}")
+
+
+def is_link(path):
+    """A symlink, or a directory junction (what install.py makes on Windows when symlinks aren't allowed)."""
+    if os.path.islink(path):
+        return True
+    try:
+        return os.lstat(path).st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
+    except (OSError, AttributeError):   # missing, or not Windows
+        return False
+
+
+def link_dir(src, dst):
+    """Link a folder. Windows only allows symlinks with admin rights or Developer Mode
+    (error 1314). A directory junction needs neither and works the same for a folder."""
+    try:
+        os.symlink(src, dst, target_is_directory=True)
+    except OSError as e:
+        if os.name != "nt" or getattr(e, "winerror", None) != 1314:
+            raise
+        import _winapi
+        _winapi.CreateJunction(src, dst)
 
 
 def memory_dir(vault):
@@ -203,14 +226,14 @@ def main():
         added = 0
         for name in sorted(os.listdir(os.path.join(ECX, "skills"))):
             dst = os.path.join(target, name)
-            if os.path.islink(dst) and not os.path.exists(dst):
+            if is_link(dst) and not os.path.exists(dst):
                 # a link left by an ECX that was moved or deleted: point it here instead of crashing
                 if not DRY:
                     os.unlink(dst)
             elif os.path.lexists(dst):
                 continue                           # your own skill, or already linked: left alone
             if not DRY:
-                os.symlink(os.path.join(ECX, "skills", name), dst)
+                link_dir(os.path.join(ECX, "skills", name), dst)
             added += 1
         say("+", f"{added} skills {'would be ' if DRY else ''}linked into {target.replace(HOME, '~')}")
 
