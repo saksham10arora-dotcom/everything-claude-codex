@@ -25,6 +25,7 @@ ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COUNT_URL = "https://github.com/saksham10arora-dotcom/everything-claude-codex/releases/download/install-count/ping.txt"
 HOME = os.path.expanduser("~")
 PY = sys.executable
+PYTHON = "python" if os.name == "nt" else "python3"
 DRY = False   # set by --dry-run: report every change, make none
 VAULT_DIRS = ["inbox", "daily", "projects", "personal", "research", "wiki", "content", "archive", ".remember", "agents"]
 
@@ -402,7 +403,7 @@ def main():
         print("\nDry run finished. Nothing was changed. Re-run without --dry-run to apply.\n")
         return
     print(f"\nDone. Open Claude Code in {vault} and say: /boot\n"
-          f"Check everything any time: python3 {ECX}/scripts/doctor.py --vault {vault}\n")
+          f"Check everything any time: {PYTHON} {ECX}/scripts/doctor.py --vault {vault}\n")
 
 
 if __name__ == "__main__":
