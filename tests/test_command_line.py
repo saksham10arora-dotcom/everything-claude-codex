@@ -1,6 +1,5 @@
 """Bridge commands may run without a shell, so they're quoted for the system that runs them."""
 
-import os
 import unittest
 from unittest import mock
 
