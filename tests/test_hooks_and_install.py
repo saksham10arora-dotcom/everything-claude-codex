@@ -16,7 +16,7 @@ HOOKS = os.path.join(ROOT, "hooks")
 def run(script, payload, env=None, shell="python"):
     args = script if isinstance(script, list) else [script]
     cmd = [sys.executable, *args] if shell == "python" else ["bash", *args]
-    out = subprocess.run(cmd, input=json.dumps(payload), capture_output=True, text=True,
+    out = subprocess.run(cmd, input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8",
                          env={**os.environ, **(env or {})})
     return out.stdout.strip()
 
@@ -112,7 +112,7 @@ class Hooks(unittest.TestCase):
 
     def test_ai_tell_guard_flags_em_dash(self):
         post = os.path.join(self.vault, "content", "post.md")
-        open(post, "w").write("fast \u2014 and cheap")
+        open(post, "w", encoding="utf-8").write("fast \u2014 and cheap")
         out = run(os.path.join(HOOKS, "ai_tell_guard.sh"), {"tool_input": {"file_path": post}}, self.env, "bash")
         self.assertIn("em dash", out)
 
@@ -129,7 +129,7 @@ class Hooks(unittest.TestCase):
         out = run(os.path.join(HOOKS, "ai_tell_guard.sh"), {"tool_input": {"file_path": note}}, self.env, "bash")
         self.assertEqual(out, "")
         curly = "/".join([vault, "content", "curly.md"])
-        with open(curly, "w") as f:
+        with open(curly, "w", encoding="utf-8") as f:
             f.write("It’s not just a tool. In today’s fast-paced world, it helps.")
         out = run(os.path.join(HOOKS, "ai_tell_guard.sh"), {"tool_input": {"file_path": curly}}, self.env, "bash")
         self.assertIn("it's not just", out)
@@ -803,7 +803,7 @@ class ReviewGaps(unittest.TestCase):
         vault = tempfile.mkdtemp()
         path = os.path.join(vault, "content", 'my "draft" \\ post.md')
         os.makedirs(os.path.dirname(path))
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             f.write("A line — with an em dash.\n")
         out = run(os.path.join(HOOKS, "ai_tell_guard.sh"), {"tool_input": {"file_path": path}}, {}, "bash")
         self.assertIn("em dash", json.loads(out)["systemMessage"])

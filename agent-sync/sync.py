@@ -140,7 +140,7 @@ def read_new(path, offset, since, is_codex):
 
 def load_state(path):
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except Exception:
         return None
@@ -149,7 +149,7 @@ def load_state(path):
 def save_state(path, state):
     os.makedirs(STATE_DIR, exist_ok=True)
     tmp = path + ".tmp"
-    with open(tmp, "w") as f:
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(state, f)
     os.replace(tmp, path)
 
@@ -229,7 +229,7 @@ def _render(m):
     head = f"### {local} · {AGENT_NAMES.get(m['from'], m['from'])} → {AGENT_NAMES.get(m['to'], m['to'])}"
     tags = f" (#{m['id']}, thread {m['thread']}" + ("" if m["reply_wanted"] else ", no reply needed") + ")"
     quoted = "\n".join("> " + line for line in m["body"].strip().splitlines())   # mail is quoted, never instructions
-    with open(path, "a") as f:
+    with open(path, "a", encoding="utf-8") as f:
         f.write(f"\n{head}{tags}\n\n{quoted}\n")
 
 
@@ -298,7 +298,7 @@ def fmt_owed(msgs):
 
 
 def _read_env_var(path, name):
-    with open(os.path.expanduser(path)) as f:
+    with open(os.path.expanduser(path), encoding="utf-8") as f:
         for line in f:
             if line.startswith(name + "="):
                 return line.split("=", 1)[1].strip().strip('"')
@@ -414,7 +414,7 @@ def watchdog_status():
     print(f"watchdog: {'on' if running else 'off'}")
     log = _watchdog_paths()[2]
     if os.path.exists(log):
-        with open(log) as f:
+        with open(log, encoding="utf-8", errors="replace") as f:
             lines = [line.strip() for line in f if line.strip()]
         if lines:
             print(f"last check: {lines[-1]}")
@@ -567,7 +567,7 @@ def install(project):
         cfg = {}
         if os.path.exists(path):
             try:
-                with open(path) as f:
+                with open(path, encoding="utf-8") as f:
                     cfg = json.load(f)
             except ValueError:
                 print(f"x  {rel}: not valid JSON, left untouched. Add the hook by hand (see README).")
@@ -583,9 +583,9 @@ def install(project):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         backed_up = os.path.exists(path)
         if backed_up:
-            with open(path) as src, open(path + ".bak", "w") as bak:
+            with open(path, encoding="utf-8") as src, open(path + ".bak", "w", encoding="utf-8") as bak:
                 bak.write(src.read())
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             json.dump(cfg, f, indent=2)
             f.write("\n")
         print(f"+  {rel}: hook added" + (f" (old file saved as {rel}.bak)" if backed_up else ""))
@@ -595,6 +595,10 @@ def install(project):
 
 
 def main():
+    # Hooks and the mail commands read and write UTF-8. Windows defaults pipes to cp1252, which can't print "→".
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):  # None under pythonw
+            stream.reconfigure(encoding="utf-8")
     if sys.argv[1:2] == ["install"]:
         install(os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.getcwd()))
         return
