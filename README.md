@@ -35,7 +35,7 @@ you talk to either agent  ->  both remember  ->  your notes answer  ->  your pho
 | Agents, one memory | **2** | Claude Code and Codex read the same memory and see each other's latest messages |
 | Phone access | **1 repo** | Your private GitHub repo is the bridge. No server, no new app |
 | Health checks | **16+** | `doctor` checks every part at the start of every session and tells you the exact fix |
-| Tests | **317** | Hooks, installer and doctor tested against the real Claude Code payload, on macOS and Linux |
+| Tests | **317** | Hooks, installer and doctor tested against the real Claude Code payload, on macOS, Linux and Windows |
 
 ## Install in 30 seconds
 
@@ -72,21 +72,19 @@ ECX runs natively on Windows 10 and 11, without WSL. CI runs the full test suite
 - [Git for Windows](https://git-scm.com/download/win). Claude Code needs it too: hooks run with its Git Bash.
 - Python 3.9 or newer from [python.org](https://www.python.org/downloads/windows/), with "Add python.exe to PATH" ticked. The `python3` that comes with Windows only opens the Microsoft Store, so ECX uses `python` on Windows.
 
-**Install** from Git Bash:
+**Install** from Git Bash, the same way as on macOS and Linux:
 
 ```bash
 git clone https://github.com/saksham10arora-dotcom/everything-claude-codex ~/ecx
-cd ~/ecx && python scripts/install.py --vault ~/vault --name Ada
+cd ~/ecx && ./install.sh
 ```
-
-`./install.sh` looks for `python3`, so call `scripts/install.py` directly. It takes the same flags.
 
 **What works:** memory and the session hooks, agent-sync and the statusline, vault search, duo, the skills, doctor, and uninstall. Skills are linked with a directory junction when Windows refuses a symlink, so you don't need Developer Mode or admin rights.
 
 **Known limits**
-- `--with-cron` adds nothing: Windows has no cron. Schedule the nightly scripts with Task Scheduler if you want them.
-- The watchdog's `launchd` service is macOS-only, and the completion notification is macOS and Linux only.
-- duo links Codex's `auth.json` into its own Codex home with a symlink, which needs Developer Mode or admin rights on Windows.
+- `--with-cron` adds nothing: Windows has no cron. Schedule the nightly scripts with Task Scheduler if you want them ([#106](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/106) would do it for you).
+- The watchdog's `launchd` service is macOS-only ([#107](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/107)), and the completion notification is macOS and Linux only ([#105](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/105)).
+- duo links Codex's `auth.json` into its own Codex home with a symlink, which needs Developer Mode or admin rights on Windows ([#108](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/108)).
 - Hooks start Git Bash and Python on every call, which takes about 0.2 to 0.3 s on Windows.
 
 Progress and open issues are tracked in [#69](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/69).
@@ -131,7 +129,7 @@ everything-claude-codex/
 |-- statusline/      context bar + unread mail from Codex
 |-- templates/       CLAUDE.md, AGENTS.md (Codex boots knowing what Claude knows), hot.md
 |-- scripts/         install.py, uninstall.py, doctor.py
-`-- tests/           317 tests, macOS + Linux, Python 3.9 to 3.12
+`-- tests/           317 tests, macOS + Linux + Windows, Python 3.9 to 3.12
 ```
 
 ## How it fits together
@@ -270,7 +268,7 @@ Full guide: [CONTRIBUTING.md](CONTRIBUTING.md). New here? Start with an issue la
 python -m unittest discover -s tests -v
 ```
 
-CI runs the same command on macOS and Linux, Python 3.9 and 3.12. Add a test for anything you change in `hooks/` or `scripts/`. One change per PR.
+CI runs the same command on macOS and Linux (Python 3.9 and 3.12) and on Windows (Python 3.12). Add a test for anything you change in `hooks/` or `scripts/`. One change per PR.
 
 Got a skill or hook in your own setup that others would want? Share it in [Discussions](https://github.com/saksham10arora-dotcom/everything-claude-codex/discussions). The best ones get merged in, with credit.
 
