@@ -924,3 +924,9 @@ class InstallReruns(unittest.TestCase):
             lines = [line for line in f.read().splitlines() if line.strip()]
         self.assertEqual(len(lines), 4)
         self.assertIn(f"ECX_VAULT='{os.path.realpath(self.vault)}'", lines[0])   # the space-y path is quoted
+
+    def test_doctor_with_search_hint_uses_os_python(self):
+        doctor = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "doctor.py")
+        out = subprocess.run([sys.executable, doctor, "--vault", self.vault], env=self.env, capture_output=True, text=True)
+        expected_python = "python" if os.name == "nt" else "python3"
+        self.assertIn(f"optional: {expected_python} scripts/install.py --with-search", out.stdout)
