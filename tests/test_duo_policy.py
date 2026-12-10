@@ -109,7 +109,11 @@ class Policy(unittest.TestCase):
 
     def test_symlinked_workdir_matches_real_paths(self):
         link = os.path.join(tempfile.mkdtemp(), "link")
-        os.symlink(WORK, link)
+        try:
+            os.symlink(WORK, link)
+        except OSError:   # Windows without symlink rights: a directory junction resolves the same way
+            import _winapi
+            _winapi.CreateJunction(WORK, link)
         real = os.path.realpath(WORK)
         c = ctx(workdir=link, existed={os.path.join(link, "old.py")})
         self.assertEqual(classify(Request("codex", "edit", {"path": os.path.join(real, "x.py")}), c)[0], "allow")
