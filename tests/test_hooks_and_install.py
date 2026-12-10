@@ -897,6 +897,15 @@ class InstallReruns(unittest.TestCase):
         with open(settings) as f:
             self.assertEqual(f.read(), '{"model": "opus",}')
 
+    def test_no_crontab_skips_the_nightly_jobs_instead_of_failing(self):
+        empty = os.path.join(self.home, "empty-bin")
+        os.makedirs(empty)
+        self.env["PATH"] = empty   # no crontab anywhere, as on Windows
+        out = self.install("--with-cron")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("no crontab on this system", out.stdout)
+
+    @unittest.skipIf(os.name == "nt", "Windows has no cron")
     def test_cron_lines_quote_paths_with_spaces_and_are_added_once(self):
         bin_dir = os.path.join(self.home, "bin")
         os.makedirs(bin_dir)
