@@ -192,6 +192,22 @@ def run_tests(cmd, root):
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
 
 
+def command_missing(p):
+    """The test runner isn't installed. A shell exits 127 for that. cmd.exe (Windows) exits 1, like a failing
+    test, with a message in the system language that always quotes the name, so check that and PATH."""
+    if p.returncode == 127:
+        return True
+    if os.name != "nt" or p.returncode == 0:
+        return False
+    import shlex   # here, not at the top: only needed after a failed run on Windows (keeps every Stop fast)
+    import shutil
+    try:
+        first = shlex.split(p.args, posix=False)[0].strip('"')
+    except (ValueError, IndexError):
+        return False
+    return shutil.which(first) is None and f"'{first}'" in (p.stderr or "")
+
+
 def main():
     if os.environ.get("ECX_TEST_ON_STOP") == "0":
         return
@@ -232,7 +248,7 @@ def main():
         say(systemMessage=f"ECX: tests timed out after {TIMEOUT}s (`{cmd}`), so they didn't block the stop.")
         return
 
-    if p.returncode == 127:                     # the test runner isn't installed: nothing the agent broke
+    if command_missing(p):                      # the test runner isn't installed: nothing the agent broke
         save(state)
         say(systemMessage=f"ECX: couldn't run the tests (`{cmd}`: command not found). "
                           "Install the project's dependencies to turn the check on.")
