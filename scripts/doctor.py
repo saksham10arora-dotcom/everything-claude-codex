@@ -191,12 +191,13 @@ def run(vault, quick=False):
         warn("no GitHub remote", "optional: push the vault to a PRIVATE repo, then install with --with-phone")
     else:
         check(True, f"remote: {remote}")
-        if shutil.which("gh") and not quick:
-            out = subprocess.run(["gh", "repo", "view", remote, "--json", "isPrivate", "-q", ".isPrivate"], capture_output=True, text=True).stdout.strip()
+        gh = shutil.which("gh")   # run the gh found here: on Windows a bare "gh" can start a different one
+        if gh and not quick:
+            out = subprocess.run([gh, "repo", "view", remote, "--json", "isPrivate", "-q", ".isPrivate"], capture_output=True, text=True).stdout.strip()
             check(out == "true", "vault repo is private", "make the vault repo private: it holds your notes")
         if "phone-vault/sync.sh" in v + " " + c and os.environ.get("ECX_ALLOW_PUBLIC_VAULT") != "1":
             # sync.sh confirms the repo is private through gh before every push, and skips the push if it can't
-            signed_in = bool(shutil.which("gh")) and subprocess.run(["gh", "auth", "token"], capture_output=True).returncode == 0
+            signed_in = bool(gh) and subprocess.run([gh, "auth", "token"], capture_output=True).returncode == 0
             check(signed_in, "GitHub CLI signed in (sync checks the repo is private before each push)",
                   "install the GitHub CLI and run: gh auth login")
         log = os.path.join(HOME, ".vault-sync", "sync.log")

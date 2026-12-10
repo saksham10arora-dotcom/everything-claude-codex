@@ -1,8 +1,18 @@
 """The shape every duo agent adapter has. The orchestrator only ever talks to this."""
 import json
+import os
+import shlex
 from dataclasses import dataclass
 
 from duo.policy import Request, unwrap
+
+
+def command(value):
+    """ECX_DUO_CLAUDE_BIN / ECX_DUO_CODEX_BIN as an argument list. On Windows a \\ in a path
+    is not an escape, so split without POSIX rules there and drop the quotes around a word."""
+    if os.name != "nt":
+        return shlex.split(value)
+    return [w[1:-1] if len(w) > 1 and w[0] == w[-1] == '"' else w for w in shlex.split(value, posix=False)]
 
 
 @dataclass
