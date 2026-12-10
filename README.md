@@ -81,14 +81,12 @@ cd ~/ecx && python scripts/install.py --vault ~/vault --name Ada
 
 `./install.sh` looks for `python3`, so call `scripts/install.py` directly. It takes the same flags.
 
-**What works:** memory and the session hooks, agent-sync and the statusline, duo, the skills, doctor, and uninstall. Skills are linked with a directory junction when Windows refuses a symlink, so you don't need Developer Mode or admin rights.
+**What works:** memory and the session hooks, agent-sync and the statusline, vault search, duo, the skills, doctor, and uninstall. Skills are linked with a directory junction when Windows refuses a symlink, so you don't need Developer Mode or admin rights.
 
 **Known limits**
 - `--with-cron` adds nothing: Windows has no cron. Schedule the nightly scripts with Task Scheduler if you want them.
 - The watchdog's `launchd` service is macOS-only, and the completion notification is macOS and Linux only.
 - duo links Codex's `auth.json` into its own Codex home with a symlink, which needs Developer Mode or admin rights on Windows.
-- `--with-search` looks for the search venv's Python in `bin/`, where Windows has `Scripts\`. Fix in progress on #69.
-- `ECX_PROTECTED` is split on `:`, so it can't list paths with a drive letter yet.
 - Hooks start Git Bash and Python on every call, which takes about 0.2 to 0.3 s on Windows.
 
 Progress and open issues are tracked in [#69](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/69).
