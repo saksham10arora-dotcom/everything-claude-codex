@@ -471,13 +471,14 @@ class Uninstall(unittest.TestCase):
         subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "install.py"), "--vault", vault, "--name", "Ada"],
                        env=env, check=True, capture_output=True)
         skills = os.path.join(home, ".claude", "skills")
-        self.assertTrue([n for n in os.listdir(skills) if os.path.islink(os.path.join(skills, n))])
+        from scripts.install import is_link   # a symlink, or a junction on Windows
+        self.assertTrue([n for n in os.listdir(skills) if is_link(os.path.join(skills, n))])
         subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "uninstall.py"), "--vault", vault],
                        env=env, check=True, capture_output=True)
         with open(settings) as f:
             self.assertEqual(json.load(f), json.loads(original))
         self.assertTrue(os.path.isfile(os.path.join(own, "SKILL.md")))
-        self.assertEqual([n for n in os.listdir(skills) if os.path.islink(os.path.join(skills, n))], [])
+        self.assertEqual([n for n in os.listdir(skills) if is_link(os.path.join(skills, n))], [])
 
     def test_uninstall_removes_settings_that_install_created(self):
         home = tempfile.mkdtemp()
@@ -860,7 +861,14 @@ class InstallReruns(unittest.TestCase):
     def test_moved_ecx_leaves_no_broken_skill_links(self):
         skills = os.path.join(self.home, ".claude", "skills")
         os.makedirs(skills)
-        os.symlink(os.path.join(self.home, "old-ecx", "skills", "boot"), os.path.join(skills, "boot"))  # dangling
+        old = os.path.join(self.home, "old-ecx", "skills", "boot")
+        try:
+            os.symlink(old, os.path.join(skills, "boot"))  # dangling
+        except OSError:   # Windows without symlink rights: a junction, the link install.py makes there
+            import _winapi
+            os.makedirs(old)
+            _winapi.CreateJunction(old, os.path.join(skills, "boot"))
+            os.rmdir(old)
         mine = os.path.join(skills, "my-skill")
         os.makedirs(mine)
         self.install()
