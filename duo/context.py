@@ -18,7 +18,7 @@ def _sync():
 def context_files():
     env = os.environ.get("ECX_DUO_CONTEXT")
     if env is not None:
-        paths = [p for p in env.split(":") if p]
+        paths = [p for p in env.split(os.pathsep) if p]   # like PATH: ";" on Windows, where C: has a colon
     else:
         vault = os.environ.get("ECX_VAULT", "")
         paths = []
