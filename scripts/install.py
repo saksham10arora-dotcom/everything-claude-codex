@@ -357,7 +357,10 @@ def main():
         say("i", "search stack not installed (heavy). Re-run with --with-search when you want it.")
 
     # 7. Nightly jobs
-    if a.with_cron:
+    if a.with_cron and not shutil.which("crontab"):
+        print("Nightly jobs")
+        say("i", "no crontab on this system (Windows has none), so the nightly jobs were not added")
+    elif a.with_cron:
         print("Nightly jobs")
         sq = shlex.quote   # a vault in iCloud ("Mobile Documents") has spaces in its path
         envs = f"ECX_VAULT={sq(vault)} ECX_DATA={sq(data)}"
