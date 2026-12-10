@@ -8,7 +8,8 @@ case $OSTYPE in msys*) PY=python ;; cygwin*) [[ -e /usr/bin/msys-2.0.dll ]] && P
 read -r DATA
 PERCENT=$(printf '%s\n' "$DATA" | "$PY" -c 'import json,sys; print(max(0, min(100, int(float((json.load(sys.stdin).get("context_window") or {}).get("used_percentage") or 0)))))' 2>/dev/null)
 [ -n "$PERCENT" ] || exit 0
-BAR=$("$PY" -c "p=$PERCENT//10; print('█'*p + '░'*(10-p))")
+# UTF-8 even where the pipe defaults to cp1252 (Windows), which has no block characters.
+BAR=$(PYTHONIOENCODING=utf-8 "$PY" -c "p=$PERCENT//10; print('█'*p + '░'*(10-p))")
 # https://no-color.org: a non-empty NO_COLOR turns every colour off.
 if [ -n "${NO_COLOR:-}" ]; then C=""; M=""; R=""
 else

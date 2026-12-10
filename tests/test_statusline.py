@@ -10,7 +10,7 @@ SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "statusl
 ESC = "\x1b["
 
 
-def run(no_color=None, custom_mail=False, percent=42):
+def run(no_color=None, custom_mail=False, percent=42, pipe_encoding=None):
     """Run the script on a 42% context sample, with one unread mail from Codex."""
     with tempfile.TemporaryDirectory() as home:
         sync = os.path.join(home, "custom-mail" if custom_mail else ".agent-sync")
@@ -20,16 +20,19 @@ def run(no_color=None, custom_mail=False, percent=42):
                 fh.write("invalid row\n")
             fh.write(json.dumps({"id": 1, "to": "claude"}) + "\n")
         env = {k: v for k, v in os.environ.items() if k not in {"NO_COLOR", "AGENT_SYNC_DIR"}}
-        env["HOME"] = home
+        env["HOME"] = env["USERPROFILE"] = home
         if custom_mail:
             env["AGENT_SYNC_DIR"] = sync
         if no_color is not None:
             env["NO_COLOR"] = no_color
+        if pipe_encoding:
+            env["PYTHONIOENCODING"] = pipe_encoding
         result = subprocess.run(
             ["bash", SCRIPT],
             input=json.dumps({"context_window": {"used_percentage": percent}}) + "\n",
             capture_output=True,
             text=True,
+            encoding="utf-8",
             env=env,
             check=True,
         )
@@ -53,6 +56,10 @@ class StatusLineColour(unittest.TestCase):
 
     def test_reads_custom_mail_dir_and_skips_invalid_rows(self):
         self.assertIn("✉ 1 from Codex", run(custom_mail=True))
+
+    def test_bar_survives_a_cp1252_pipe(self):
+        # Windows gives a pipe the cp1252 encoding, which has no block characters.
+        self.assertIn("ctx [████░░░░░░] 42%", run(pipe_encoding="cp1252"))
 
     def test_clamps_the_percent_and_bar_width(self):
         self.assertIn("ctx [██████████] 100%", run(percent=105))

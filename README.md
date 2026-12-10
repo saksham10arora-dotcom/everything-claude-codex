@@ -58,6 +58,12 @@ Then open Claude Code in your vault and type `/boot`.
 
 If ECX saves you time, a [star](https://github.com/saksham10arora-dotcom/everything-claude-codex/stargazers) helps other people find it.
 
+## Linux and WSL
+
+ECX's Bash and Python components run on Linux and within WSL; a native Windows PowerShell install is not supported. The completion notification hook uses `osascript` on macOS and `notify-send` on Linux (install `libnotify-bin` on Ubuntu). The watchdog's automatic `launchd` service is macOS-only; on Linux and WSL, schedule `sync.py watchdog check --notify` with cron.
+
+See the [Linux and WSL setup guide](docs/linux-wsl.md) for prerequisites, installation, cron setup and WSL service notes.
+
 ## Things your setup can't do yet
 
 | | Most setups | ECX |
