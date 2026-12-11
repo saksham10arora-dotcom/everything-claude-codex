@@ -155,6 +155,14 @@ def q(path):
     return '"' + re.sub(r'(["\\$`])', r"\\\1", path) + '"'
 
 
+def command_line(*args):
+    """A command line for tools that may run it without a shell: POSIX quoting, or the
+    Windows rules on Windows (single quotes are not quotes there)."""
+    if os.name == "nt":
+        return subprocess.list2cmdline(args)
+    return " ".join(shlex.quote(arg) for arg in args)
+
+
 def count_install(marker, opener=None):
     """Only runs with --count-install. Counts once per machine (marker file) and never fails the install."""
     if os.path.exists(marker):
@@ -296,7 +304,7 @@ def main():
         print("Other agents")
         # no VAR=value prefix: these tools may run the command without a shell. The bridge
         # reads the name and vault from ~/.agent-sync/config.json instead.
-        bridge = f"{shlex.quote(PY)} {shlex.quote(ECX + '/agent-sync/ecx_bridge.py')}"
+        bridge = command_line(PY, os.path.join(ECX, "agent-sync", "ecx_bridge.py"))
     if a.with_agy:
         apath = os.path.join(HOME, ".gemini", "config", "hooks.json")
         ag = load_json(apath)

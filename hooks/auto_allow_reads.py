@@ -17,6 +17,11 @@ SECRET = re.compile(r"(^|/)(\.env[^/]*|keys\.env|\.netrc|\.pgpass|\.npmrc|\.pypi
                     r"|(^|/)\.(ssh|aws|gnupg|kube|docker|config/gcloud|config/gh)(/|$)", re.I)
 
 
+def slashes(path):
+    """SECRET matches / separators; Windows paths use \\."""
+    return path.replace("\\", "/") if os.sep == "\\" else path
+
+
 def roots(hook):
     out = [hook.get("cwd") or os.getcwd()]
     if os.environ.get("ECX_VAULT"):
@@ -39,7 +44,7 @@ def paths(hook):
     if hook.get("tool_name") == "Glob" and pattern:
         fixed = re.split(r"[*?\[{]", os.path.expanduser(pattern), maxsplit=1)[0]
         out.append(os.path.realpath(os.path.join(first, fixed)))
-        if SECRET.search(pattern):
+        if SECRET.search(slashes(pattern)):
             out.append(pattern)                    # e.g. **/.env: asks for secret files by name
     return out
 
@@ -47,9 +52,10 @@ def paths(hook):
 def allowed(hook):
     if hook.get("tool_name") not in READ_ONLY:
         return False
-    rs = roots(hook)
+    rs = [os.path.normcase(r) for r in roots(hook)]   # normcase: Windows paths are case-insensitive
     for path in paths(hook):
-        if SECRET.search(path) or not any(path == r or path.startswith(r + os.sep) for r in rs):
+        p = os.path.normcase(path)
+        if SECRET.search(slashes(path)) or not any(p == r or p.startswith(r + os.sep) for r in rs):
             return False
     return True
 
