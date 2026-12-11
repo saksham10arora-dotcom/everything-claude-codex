@@ -69,6 +69,19 @@ class Notify(unittest.TestCase):
     def test_other_platforms_do_nothing(self):
         self.assertIsNone(self.send("freebsd13"))
 
+    @unittest.skipUnless(sys.platform == "darwin", "needs osascript")
+    def test_applescript_reads_the_text_back_unchanged(self):
+        import re
+        import subprocess
+        title, subtitle, body = "Claude done · ecx", "took 1m 5s", 'Done → "next" \\ step'
+        with mock.patch.object(notify_done.subprocess, "run") as run:
+            notify_done.notify(title, subtitle, body)
+        script = run.call_args[0][0][2]
+        literals = re.findall(r'"(?:\\.|[^"\\])*"', script)
+        got = [subprocess.run(["osascript", "-e", "return " + lit], capture_output=True, text=True).stdout.rstrip("\n")
+               for lit in literals]
+        self.assertEqual(got, [body, title, subtitle], script)
+
 
 if __name__ == "__main__":
     unittest.main()
