@@ -35,7 +35,7 @@ you talk to either agent  ->  both remember  ->  your notes answer  ->  your pho
 | Agents, one memory | **2** | Claude Code and Codex read the same memory and see each other's latest messages |
 | Phone access | **1 repo** | Your private GitHub repo is the bridge. No server, no new app |
 | Health checks | **16+** | `doctor` checks every part at the start of every session and tells you the exact fix |
-| Tests | **317** | Hooks, installer and doctor tested against the real Claude Code payload, on macOS and Linux |
+| Tests | **317** | Hooks, installer and doctor tested against the real Claude Code payload, on macOS, Linux and Windows |
 
 ## Install in 30 seconds
 
@@ -60,9 +60,35 @@ If ECX saves you time, a [star](https://github.com/saksham10arora-dotcom/everyth
 
 ## Linux and WSL
 
-ECX's Bash and Python components run on Linux and within WSL; a native Windows PowerShell install is not supported. The completion notification hook uses `osascript` on macOS and `notify-send` on Linux (install `libnotify-bin` on Ubuntu). The watchdog's automatic `launchd` service is macOS-only; on Linux and WSL, schedule `sync.py watchdog check --notify` with cron.
+ECX's Bash and Python components run on Linux and within WSL. For native Windows, see [Windows](#windows). The completion notification hook uses `osascript` on macOS and `notify-send` on Linux (install `libnotify-bin` on Ubuntu). The watchdog's automatic `launchd` service is macOS-only; on Linux and WSL, schedule `sync.py watchdog check --notify` with cron.
 
 See the [Linux and WSL setup guide](docs/linux-wsl.md) for prerequisites, installation, cron setup and WSL service notes.
+
+## Windows
+
+ECX runs natively on Windows 10 and 11, without WSL. CI runs the full test suite on Windows too.
+
+**What you need**
+- [Git for Windows](https://git-scm.com/download/win). Claude Code needs it too: hooks run with its Git Bash.
+- Python 3.9 or newer from [python.org](https://www.python.org/downloads/windows/), with "Add python.exe to PATH" ticked. The `python3` that comes with Windows only opens the Microsoft Store, so ECX uses `python` on Windows.
+
+**Install** from Git Bash, the same way as on macOS and Linux:
+
+```bash
+git clone https://github.com/saksham10arora-dotcom/everything-claude-codex ~/ecx
+cd ~/ecx && ./install.sh
+```
+
+**What works:** memory and the session hooks, agent-sync and the statusline, vault search, duo, the skills, doctor, and uninstall. Skills are linked with a directory junction when Windows refuses a symlink, so you don't need Developer Mode or admin rights.
+
+**Known limits**
+- `--with-cron` adds nothing: Windows has no cron. Schedule the nightly scripts with Task Scheduler if you want them ([#106](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/106) would do it for you).
+- The watchdog's `launchd` service is macOS-only ([#107](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/107)), and the completion notification is macOS and Linux only ([#105](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/105)).
+- duo links Codex's `auth.json` into its own Codex home with a symlink, which needs Developer Mode or admin rights on Windows ([#108](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/108)).
+- Phone sync (`--with-phone`) copies your session summaries and Claude's memory into the vault repo with `rsync`, which Git for Windows doesn't include. Without it, your notes still sync, but those two folders don't.
+- Hooks start Git Bash and Python on every call, which takes about 0.1 s on Windows.
+
+Anything else not working on Windows? [Open an issue](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/new/choose).
 
 ## Things your setup can't do yet
 
@@ -104,7 +130,7 @@ everything-claude-codex/
 |-- statusline/      context bar + unread mail from Codex
 |-- templates/       CLAUDE.md, AGENTS.md (Codex boots knowing what Claude knows), hot.md
 |-- scripts/         install.py, uninstall.py, doctor.py
-`-- tests/           317 tests, macOS + Linux, Python 3.9 to 3.12
+`-- tests/           317 tests, macOS + Linux + Windows, Python 3.9 to 3.12
 ```
 
 ## How it fits together
@@ -243,7 +269,7 @@ Full guide: [CONTRIBUTING.md](CONTRIBUTING.md). New here? Start with an issue la
 python -m unittest discover -s tests -v
 ```
 
-CI runs the same command on macOS and Linux, Python 3.9 and 3.12. Add a test for anything you change in `hooks/` or `scripts/`. One change per PR.
+CI runs the same command on macOS and Linux (Python 3.9 and 3.12) and on Windows (Python 3.12). Add a test for anything you change in `hooks/` or `scripts/`. One change per PR.
 
 Got a skill or hook in your own setup that others would want? Share it in [Discussions](https://github.com/saksham10arora-dotcom/everything-claude-codex/discussions). The best ones get merged in, with credit.
 
