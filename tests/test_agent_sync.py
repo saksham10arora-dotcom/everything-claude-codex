@@ -401,6 +401,39 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(got, ["one\n", "two\n"])
         self.assertTrue(t.is_alive())
 
+    def test_prints_mail_a_pipe_in_the_default_encoding_cannot_hold(self):
+        # /watchdog reads watch.py through a pipe, and on Windows a pipe defaults to cp1252, which has no "→".
+        # The C locale with UTF-8 mode off does the same on macOS and Linux (ASCII).
+        import threading
+        import time
+        home = tempfile.mkdtemp()
+        d = os.path.join(home, ".agent-sync")
+        os.makedirs(d)
+        path = os.path.join(d, "mail.jsonl")
+        open(path, "w").close()
+        env = {**os.environ, "HOME": home, "USERPROFILE": home, "AGENT_SYNC_DIR": d,
+               "LC_ALL": "C", "LANG": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
+        env.pop("PYTHONIOENCODING", None)
+        p = subprocess.Popen([sys.executable, self.WATCH, "--me", "claude"], env=env,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        lines = []
+        reader = threading.Thread(target=lambda: lines.append(p.stdout.readline()), daemon=True)
+        reader.start()
+        try:
+            deadline, n = time.time() + 20, 0
+            while time.time() < deadline and not lines and p.poll() is None:
+                n += 1   # watch.py starts at the file's end: keep writing until a message lands after it opened
+                with open(path, "a", encoding="utf-8") as f:
+                    f.write(json.dumps({"id": n, "from": "codex", "to": "claude", "thread": "t",
+                                        "body": "done → next"}) + "\n")
+                time.sleep(0.5)
+            reader.join(5)
+        finally:
+            p.kill()
+            err = p.communicate()[1]
+        self.assertTrue(lines and lines[0], err.decode("utf-8", "replace")[-2000:])
+        self.assertIn("done → next", lines[0].decode("utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
