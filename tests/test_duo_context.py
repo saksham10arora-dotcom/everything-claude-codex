@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -65,6 +66,20 @@ class Context(unittest.TestCase):
         with mock.patch.dict(os.environ, sync_env(home), clear=True):
             out = context.catchup(limit_chars=100)
         self.assertLessEqual(len(out), 100)
+
+    def test_vault_memory_found_for_a_path_with_spaces_dots_and_tildes(self):
+        home = tempfile.mkdtemp()
+        vault = os.path.join(tempfile.mkdtemp(), "Mobile Documents", "iCloud~md~obsidian", "my vault.v2")   # like iCloud
+        os.makedirs(vault)
+        # Claude Code names a project's folder after its real path, every character but letters and digits as "-"
+        mem = os.path.join(home, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(vault)), "memory")
+        os.makedirs(mem)
+        with open(os.path.join(mem, "MEMORY.md"), "w") as f:
+            f.write("VAULT-MEMORY-LINE")
+        with mock.patch.dict(os.environ, {"HOME": home, "USERPROFILE": home, "ECX_VAULT": vault}):
+            os.environ.pop("ECX_DUO_CONTEXT", None)
+            files = [os.path.normcase(os.path.normpath(p)) for p in context.context_files()]
+        self.assertEqual(files, [os.path.normcase(os.path.normpath(os.path.join(mem, "MEMORY.md")))])
 
 
 if __name__ == "__main__":

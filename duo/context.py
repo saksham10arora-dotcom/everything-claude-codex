@@ -2,6 +2,7 @@
 import glob
 import importlib.util
 import os
+import re
 from datetime import datetime, timedelta, timezone
 
 _SYNC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "agent-sync", "sync.py")
@@ -15,6 +16,13 @@ def _sync():
     return mod
 
 
+def vault_memory(vault):
+    """The MEMORY.md Claude Code keeps for the vault. As in install.py's memory_dir(), its folder is named after
+    the vault's real path with every character that isn't a letter or digit turned into "-"."""
+    slug = re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(os.path.expanduser(vault)))
+    return os.path.join(os.path.expanduser("~"), ".claude", "projects", slug, "memory", "MEMORY.md")
+
+
 def context_files():
     env = os.environ.get("ECX_DUO_CONTEXT")
     if env is not None:
@@ -23,9 +31,8 @@ def context_files():
         vault = os.environ.get("ECX_VAULT", "")
         paths = []
         if vault:
-            paths += [os.path.join(vault, ".remember", "hot.md"), os.path.join(vault, ".remember", "recent.md")]
-            slug = os.path.abspath(vault).replace("/", "-")
-            paths.append(os.path.expanduser(f"~/.claude/projects/{slug}/memory/MEMORY.md"))
+            paths += [os.path.join(vault, ".remember", "hot.md"), os.path.join(vault, ".remember", "recent.md"),
+                      vault_memory(vault)]
     return [os.path.expanduser(p) for p in paths if os.path.isfile(os.path.expanduser(p))]
 
 
