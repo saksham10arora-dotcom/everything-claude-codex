@@ -44,7 +44,8 @@ class Power(unittest.TestCase):
             await a.close()
         with mock.patch.dict(os.environ, env):
             asyncio.run(go())
-        sent = [json.loads(l) for l in open(out)]
+        with open(out) as f:
+            sent = [json.loads(l) for l in f]
         models = [f["request"]["model"] for f in sent if f.get("request", {}).get("subtype") == "set_model"]
         self.assertEqual(models, ["opus", "sonnet"])
 

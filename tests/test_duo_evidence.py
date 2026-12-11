@@ -13,7 +13,8 @@ async def building():
     task = asyncio.ensure_future(o.run("goal"))
     await tick()
     o.phase = o.ctx.phase = "build"
-    open(os.path.join(rd, "summary.md"), "w").write("built")
+    with open(os.path.join(rd, "summary.md"), "w") as f:
+        f.write("built")
     return o, a, log, rd, task
 
 

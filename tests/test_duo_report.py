@@ -42,15 +42,18 @@ class Report(unittest.TestCase):
     def test_report_without_summary(self):
         rd = tempfile.mkdtemp()
         p = report.write(rd, [ev(1, "duo", "status", status="running", goal="the goal")], tempfile.mkdtemp(), "stopped")
-        text = open(p).read()
+        with open(p) as f:
+            text = f.read()
         self.assertIn("No summary was written.", text)
         self.assertIn("the goal", text)
         self.assertIn("the agents cannot edit it", text)
 
     def test_report_with_summary(self):
         rd = tempfile.mkdtemp()
-        open(os.path.join(rd, "summary.md"), "w").write("We built the thing.")
-        text = open(report.write(rd, [], tempfile.mkdtemp(), "done")).read()
+        with open(os.path.join(rd, "summary.md"), "w") as f:
+            f.write("We built the thing.")
+        with open(report.write(rd, [], tempfile.mkdtemp(), "done")) as f:
+            text = f.read()
         self.assertIn("We built the thing.", text)
         self.assertIn("written by the agents", text)
 
