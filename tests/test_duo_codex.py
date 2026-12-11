@@ -12,10 +12,11 @@ FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "duo"
 
 
 def notes(name):
-    for l in open(os.path.join(FIX, name)):
-        f = json.loads(l)["frame"]
-        if isinstance(f, dict) and "method" in f and "id" not in f:
-            yield f["method"], f.get("params", {})
+    with open(os.path.join(FIX, name)) as fh:
+        for l in fh:
+            f = json.loads(l)["frame"]
+            if isinstance(f, dict) and "method" in f and "id" not in f:
+                yield f["method"], f.get("params", {})
 
 
 def kinds(name):
@@ -68,7 +69,8 @@ class Parse(unittest.TestCase):
     def test_codex_home_links_login_not_rules(self):
         real, home = tempfile.mkdtemp(), tempfile.mkdtemp()
         for n in ("auth.json", "config.toml", "AGENTS.md"):
-            open(os.path.join(real, n), "w").write("x")
+            with open(os.path.join(real, n), "w") as f:
+                f.write("x")
         os.makedirs(os.path.join(real, "rules")); os.makedirs(os.path.join(real, "sessions"))
         h = codex_home(real, os.path.join(home, "duo-home"))
         self.assertEqual(sorted(os.listdir(h)), ["AGENTS.md", "auth.json", "config.toml"])
@@ -96,7 +98,8 @@ class Live(unittest.TestCase):
 
         with mock.patch.dict(os.environ, env):
             asyncio.run(go())
-        self.assertIn("turn/start", [json.loads(l).get("method") for l in open(out)])
+        with open(out) as f:
+            self.assertIn("turn/start", [json.loads(l).get("method") for l in f])
 
     def test_steer_used_when_busy_and_thread_is_ephemeral(self):
         out, work = tempfile.mktemp(), os.path.realpath(tempfile.mkdtemp())
@@ -123,7 +126,8 @@ class Live(unittest.TestCase):
             seen = asyncio.run(go())
         self.assertIn(("approval", "delete", os.path.join(work, "old.py")), seen)
         self.assertIn("hello from codex", [e[1].get("text") for e in seen if e[0] == "message"])
-        sent = [json.loads(l) for l in open(out)]
+        with open(out) as f:
+            sent = [json.loads(l) for l in f]
         methods = [f.get("method") for f in sent]
         self.assertIn("turn/steer", methods)
         ts = [f for f in sent if f.get("method") == "thread/start"][0]["params"]

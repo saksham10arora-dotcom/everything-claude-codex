@@ -41,8 +41,10 @@ class Council(unittest.TestCase):
     def test_both_drafts_trigger_cross_critique(self):
         async def go():
             o, a, log, rd, task = await started()
-            open(os.path.join(rd, "draft-claude.md"), "w").write("CLAUDE-PLAN")
-            open(os.path.join(rd, "draft-codex.md"), "w").write("CODEX-PLAN")
+            with open(os.path.join(rd, "draft-claude.md"), "w") as f:
+                f.write("CLAUDE-PLAN")
+            with open(os.path.join(rd, "draft-codex.md"), "w") as f:
+                f.write("CODEX-PLAN")
             a["claude"].say("done [[READY: draft]]")
             await tick()
             self.assertEqual(o.phase, "council")

@@ -12,8 +12,9 @@ FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "duo"
 
 
 def frames():
-    return [json.loads(l)["frame"] for l in open(os.path.join(FIX, "claude_probe.jsonl"))
-            if json.loads(l)["dir"] == "in" and isinstance(json.loads(l)["frame"], dict)]
+    with open(os.path.join(FIX, "claude_probe.jsonl")) as f:
+        return [json.loads(l)["frame"] for l in f
+                if json.loads(l)["dir"] == "in" and isinstance(json.loads(l)["frame"], dict)]
 
 
 def kinds_of(pred):
@@ -81,7 +82,8 @@ class Live(unittest.TestCase):
             seen = asyncio.run(go())
         self.assertIn(("approval", "write", "write a.txt"), seen)
         self.assertIn("message", seen)
-        sent = [json.loads(l) for l in open(out)]
+        with open(out) as f:
+            sent = [json.loads(l) for l in f]
         resp = [f for f in sent if f.get("type") == "control_response"][0]["response"]
         self.assertEqual(resp["request_id"], "perm-1")
         self.assertEqual(resp["response"]["behavior"], "allow")
