@@ -1,6 +1,6 @@
 # Linux and WSL
 
-ECX's Bash and Python components run on Linux and inside Windows Subsystem for Linux (WSL). Run the installer, agents and ECX commands from the same Linux environment. A native Windows PowerShell installation is not supported: the installer and hooks use Bash, Linux paths and symlinks.
+ECX's Bash and Python components run on Linux and inside Windows Subsystem for Linux (WSL). Run the installer, agents and ECX commands from the same Linux environment. To run ECX on Windows without WSL, see [Windows](../README.md#windows) in the README.
 
 ## Requirements
 
@@ -92,4 +92,4 @@ From the ECX repository:
 python3 -m unittest discover -s tests -v
 ```
 
-The project's CI runs the test suite on Ubuntu and macOS. WSL uses the Linux instructions above; WSL itself is not a separate CI matrix target.
+The project's CI runs the test suite on Ubuntu, macOS and Windows. WSL uses the Linux instructions above; WSL itself is not a separate CI matrix target.
