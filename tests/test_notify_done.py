@@ -57,7 +57,7 @@ class Notify(unittest.TestCase):
     def test_macos_uses_osascript(self):
         self.assertEqual(self.send("darwin"), [
             "osascript", "-e",
-            'display notification "All \\"tests\\" pass" with title "Claude done \\u00b7 ecx" subtitle "took 1m 5s"'])
+            'display notification "All \\"tests\\" pass" with title "Claude done · ecx" subtitle "took 1m 5s"'])
 
     def test_linux_uses_notify_send(self):
         self.assertEqual(self.send("linux"),
