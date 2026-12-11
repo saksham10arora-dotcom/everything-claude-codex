@@ -694,9 +694,13 @@ class DoctorVaultSync(unittest.TestCase):
             f.write("2026-12-09 15:00:00 Vault push skipped: could not verify a private destination.\n")
         fake = os.path.join(home, "bin")
         os.makedirs(fake)
-        with open(os.path.join(fake, "gh"), "w") as f:
-            f.write(f"#!/bin/sh\nexit {gh_exit}\n")
-        os.chmod(os.path.join(fake, "gh"), 0o755)
+        if os.name == "nt":   # Windows finds commands by extension, so a fake needs one
+            with open(os.path.join(fake, "gh.cmd"), "w") as f:
+                f.write(f"@exit /b {gh_exit}\n")
+        else:
+            with open(os.path.join(fake, "gh"), "w") as f:
+                f.write(f"#!/bin/sh\nexit {gh_exit}\n")
+            os.chmod(os.path.join(fake, "gh"), 0o755)
         env = {**os.environ, "HOME": home, "USERPROFILE": home, "PATH": fake + os.pathsep + os.environ["PATH"]}
         env.pop("ECX_ALLOW_PUBLIC_VAULT", None)
         out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "doctor.py"), "--vault", vault, "--json"],
