@@ -1,39 +1,68 @@
 #!/usr/bin/env python3
-"""Refresh the ECX wall in README.md: everyone who starred the repo, as linked avatars.
+"""Refresh the README wall and optionally write the ECX site's wall.json.
 
-    python3 scripts/wall.py        (needs the GitHub CLI `gh`, signed in; GitHub only lists stargazers to signed-in users)
-
-It rewrites only the part of README.md between <!-- wall:stars:start --> and <!-- wall:stars:end -->.
+Run with an authenticated GitHub CLI:
+    python3 scripts/wall.py [--snapshot /path/to/portfolio/public/ecx/wall.json]
 """
-import os
+import argparse
+from datetime import date
+import json
+from pathlib import Path
 import subprocess
 
 REPO = "saksham10arora-dotcom/everything-claude-codex"
-README = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md")
-START, END = "<!-- wall:stars:start -->", "<!-- wall:stars:end -->"
+README = Path(__file__).resolve().parents[1] / "README.md"
 
 
-def stargazers():
-    out = subprocess.run(["gh", "api", "--paginate", f"repos/{REPO}/stargazers?per_page=100", "-q", ".[].login"],
-                         capture_output=True, text=True, check=True).stdout
-    return [u for u in out.split() if not u.endswith("[bot]")]
+def github_people(endpoint, query):
+    out = subprocess.run(
+        ["gh", "api", "--paginate", "-H", "Accept: application/vnd.github.star+json",
+         f"repos/{REPO}/{endpoint}?per_page=100", "--jq", query],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    return [json.loads(line) for line in out.splitlines()]
 
 
-def block(users):
-    faces = "".join(f'<a href="https://github.com/{u}"><img src="https://github.com/{u}.png?size=80" width="40" height="40" '
-                    f'alt="{u}" title="{u}" /></a>' for u in reversed(users))
-    return f'{START}\n<p>\n{faces}\n</p>\n{END}'
+def replace_wall(text, name, people):
+    start, end = f"<!-- wall:{name}:start -->", f"<!-- wall:{name}:end -->"
+    head, found_start, rest = text.partition(start)
+    _, found_end, tail = rest.partition(end)
+    if not found_start or not found_end:
+        raise SystemExit(f"README.md has no {name} wall markers")
+
+    faces = []
+    for person in people:
+        login = person["login"]
+        faces.append(f'<a href="{person["html_url"]}"><img src="{person["avatar_url"]}&amp;s=80" '
+                     f'width="40" height="40" alt="{login}" title="{login}" /></a>')
+    return "\n".join([head + start, "<p>", *faces, "</p>", end + tail])
 
 
 def main():
-    text = open(README, encoding="utf-8").read()
-    if START not in text or END not in text:
-        raise SystemExit("README.md has no wall markers")
-    users = stargazers()
-    head, rest = text.split(START, 1)
-    _, tail = rest.split(END, 1)
-    open(README, "w", encoding="utf-8").write(head + block(users) + tail)
-    print(f"wall: {len(users)} stargazers")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--snapshot", type=Path, help="Also write the landing page snapshot")
+    args = parser.parse_args()
+
+    user_fields = "{login, html_url, avatar_url}"
+    human = 'select(.type == "User" and (.login | endswith("[bot]") | not))'
+    # A cloud agent commit uses Claude's normal GitHub account.
+    contributors = github_people(
+        "contributors", f".[] | {human} | select(.login != \"claude\") | {user_fields}",
+    )
+    stargazers = github_people(
+        "stargazers", f".[] | .starred_at as $time | .user | {human} | {user_fields} + {{starred_at: $time}}",
+    )
+
+    text = README.read_text(encoding="utf-8")
+    text = replace_wall(text, "contributors", contributors)
+    text = replace_wall(text, "stars", reversed(stargazers))
+    README.write_text(text, encoding="utf-8")
+
+    if args.snapshot:
+        snapshot = {"updated": date.today().isoformat(), "contributors": contributors, "stargazers": stargazers}
+        args.snapshot.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+
+    print(f"wall: {len(contributors)} contributors, {len(stargazers)} stargazers")
 
 
 if __name__ == "__main__":
