@@ -28,7 +28,6 @@ else:
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
-DATA = os.path.expanduser(os.environ.get("ECX_DATA", "~/.ecx/index"))
 PYTHON = "python" if os.name == "nt" else "python3"
 results = []
 failures = []
@@ -136,6 +135,7 @@ def main():
 
 def run(vault, quick=False):
     """Every check. quick skips the ones that go over the network (for the session-start hook)."""
+    data = ecx_search.data_dir(HOME, vault)
     print("Core")
     check(sys.version_info >= (3, 9), f"python {sys.version.split()[0]}", "install Python 3.9+")
     check(shutil.which("git") is not None, "git", "install git")
@@ -174,9 +174,9 @@ def run(vault, quick=False):
         check(ready and ecx_search.SERVERS.keys() <= servers.keys(), "MCP servers registered", fix)
     if managed and os.path.isfile(venv):
         for name, sub in (("meaning index (ChromaDB)", "chroma_db"), ("relationship graph (LightRAG)", "lightrag_db")):
-            age, when = last_update(os.path.join(DATA, sub))
+            age, when = last_update(os.path.join(data, sub))
             check(age is not None and age < 2, f"{name}" + (f", updated {age:.1f} days ago ({when})" if age is not None else ", never built"),
-                  "run the matching vault-search/*ingest.py, and check its log in ~/.ecx/index")
+                  f"run the matching vault-search/*ingest.py, and check its log in {data}")
         ollama = port_open(11434)
         check(ollama, "Ollama running (needed by the graph)", "open the Ollama app, or `ollama serve`")
         if ollama:
@@ -196,11 +196,16 @@ def run(vault, quick=False):
     else:
         warn("nightly re-index not scheduled", f"optional: {PYTHON} scripts/install.py --with-cron")
     for log in ("ingest.log", "lightrag.log"):
-        p = os.path.join(DATA, log)
+        p = os.path.join(data, log)
         if os.path.exists(p):
             tail = open(p, errors="ignore").read()[-4000:]
             bad = re.findall(r"(Operation not permitted|Traceback|WARNING: \d+ docs FAILED|Unauthorized)", tail)
             check(not bad, f"{log}: last run clean", f"last run hit '{bad[-1] if bad else ''}'; read {p}")
+
+    legacy = ecx_search.legacy_index(HOME)
+    if not quick and os.path.isdir(legacy) and not ecx_search.same_path(data, legacy):
+        warn("old shared index kept at ~/.ecx/index",
+             "each vault now has its own index and rebuilds it on the next ingest; see docs/troubleshooting.md")
 
     print("Phone vault")
     remote = subprocess.run(["git", "-C", vault, "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()

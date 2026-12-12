@@ -33,8 +33,9 @@ Start with doctor. It checks every part and prints the exact fix for anything th
 |---|---|---|
 | `search stack not installed for this vault` | You have not installed search. Everything else works | `./install.sh --vault <vault> --with-search` when you want it |
 | `MCP servers registered` | Search servers are missing or point at a Python without the search packages | Re-run with `--with-search`: it installs into `~/.ecx/venv` and points ECX's servers there. Servers you edited by hand are left alone |
-| `meaning index (ChromaDB), never built` or `updated n days ago` | The index has not run, or not in the last 2 days | Run `vault-search/ingest.py` with the venv Python; read `~/.ecx/index/ingest.log` |
-| `relationship graph (LightRAG)` | Same, for the graph | Run `vault-search/lightrag_ingest.py`; read `~/.ecx/index/lightrag.log` |
+| `meaning index (ChromaDB), never built` or `updated n days ago` | The index has not run, or not in the last 2 days | Run `vault-search/ingest.py` with the venv Python; read `ingest.log` in the index folder the fix line names (`~/.ecx/indexes/<vault>-<id>/`) |
+| `relationship graph (LightRAG)` | Same, for the graph | Run `vault-search/lightrag_ingest.py`; read `lightrag.log` in the same folder |
+| `old shared index kept at ~/.ecx/index` | Before 1.1 every vault shared one index. Each vault now has its own under `~/.ecx/indexes/`, and the old one is kept, never deleted | Nothing is required: the next ingest rebuilds this vault's index (the graph re-runs the Ollama model, which can take hours). If the old index only ever held this vault, you can move it instead, once, before the first ingest: `mv -n ~/.ecx/index ~/.ecx/indexes/<vault>-<id>` (the folder named in the index fix line; it must not exist yet). Delete `~/.ecx/index` yourself once you no longer need it |
 | `Ollama running (needed by the graph)` | Nothing listens on port 11434 | Open the Ollama app, or `ollama serve` |
 | `embedding model pulled` | Ollama lacks `nomic-embed-text` | `ollama pull nomic-embed-text` |
 | `could not list Ollama models` | Ollama answered but the model list could not be read | `ollama list` |

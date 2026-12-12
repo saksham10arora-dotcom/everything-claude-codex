@@ -71,7 +71,7 @@ Open Claude Code in your vault and type `/boot`. To see the two agents share a f
   - Your vault's `.claude/settings.json` and `.codex/hooks.json`, plus `~/.codex/hooks.json`: memory loading, inbox nudge, agent-sync, AI-tell guard, doctor at session start.
   - Skill links in `~/.claude/skills` and `~/.agents/skills`, and `CLAUDE.md`, `AGENTS.md` and `.remember/hot.md` in your vault if they are missing.
   - Only with `--with-search`: a venv in `~/.ecx/venv` and three MCP servers in the vault's `.mcp.json`.
-  - `--with-cron` adds up to four jobs (three nightly indexers and one morning tracker check). Use search with one vault per user account. All vaults share `~/.ecx/index`, so indexing a second vault can erase results from the first. Setup skips scheduling if it detects another vault using that index.
+  - `--with-cron` adds up to four jobs (three nightly indexers and one morning tracker check). Each vault gets its own index under `~/.ecx/indexes/`, so several vaults can each have their own nightly jobs.
   - `--with-phone` enables a git push after each reply and adds the inbox workflow if missing. Use a private remote.
 - **What the agents see of each other:** agent-sync reads the newest turns of your local Claude Code and Codex transcripts and hands them to the other agent. Nothing leaves your machine for this.
 - **Codex asks once:** Codex will not run new hooks until you trust them. In Codex, open `/hooks` and press `t`.
@@ -242,7 +242,7 @@ codex plugin marketplace add obsidianmd/obsidian-skills   # then install Obsidia
 
 **How do I remove it?** Run `./install.sh --uninstall --vault ~/vault` with the same vault you installed with. Add `--dry-run` to preview changes. This removes ECX hooks, status line, environment settings, matching search servers and skill links into this repo. It also removes cron lines matching the generated schedule and command for this vault and checkout. Re-timed jobs stay active. Review any reported lines with `crontab -l` and use `crontab -e` to remove them.
 
-Uninstall keeps your vault, `.ecx-bak` settings backups, the optional phone workflow (`.github/workflows/inbox-automerge.yml` in the vault), and local search files. Review the workflow separately if you enabled phone sync. If you no longer need search for **any** vault and have stopped its scheduled jobs, `rm -ri ~/.ecx/venv ~/.ecx/index` prompts before deleting the shared environment and indexes.
+Uninstall keeps your vault, `.ecx-bak` settings backups, the optional phone workflow (`.github/workflows/inbox-automerge.yml` in the vault), and local search files. Review the workflow separately if you enabled phone sync. If you no longer need search for **any** vault and have stopped its scheduled jobs, `rm -ri ~/.ecx/venv ~/.ecx/indexes ~/.ecx/index` prompts before deleting the shared environment, the per-vault indexes and the old shared index from before 1.1.
 
 ## Team setup
 
@@ -250,7 +250,7 @@ Want ECX running for a whole team: one shared vault, Claude and Codex handing wo
 
 ## Contributing
 
-Full guide: [CONTRIBUTING.md](CONTRIBUTING.md). New here? Start with an issue labelled [`good first issue`](https://github.com/saksham10arora-dotcom/everything-claude-codex/labels/good%20first%20issue). Each one names the exact files to touch.
+Full guide: [CONTRIBUTING.md](CONTRIBUTING.md). Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). New here? Start with an issue labelled [`good first issue`](https://github.com/saksham10arora-dotcom/everything-claude-codex/labels/good%20first%20issue). Each one names the exact files to touch.
 
 **How to pick an issue:**
 - `good first issue` is kept for people who haven't had a PR merged here yet. After your first one lands, pick from [`help wanted`](https://github.com/saksham10arora-dotcom/everything-claude-codex/labels/help%20wanted) instead, so newcomers always have a way in.
