@@ -22,12 +22,16 @@ import os
 import re
 import stat
 
+if __package__:
+    from . import ecx_search
+else:
+    import ecx_search
+
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
 SKILL_DIRS = [os.path.join(HOME, ".claude", "skills"), os.path.join(HOME, ".agents", "skills")]
 SCRIPT_DIRS = ("hooks", "scripts", "agent-sync", "memory", "phone-vault", "statusline")
 ENV_KEYS = ("ECX_VAULT", "ECX_DATA", "AGENT_SYNC_USER")
-MCP_NAMES = ("vault-rag", "vault-graph", "vault-router")
 DRY = False   # set by --dry-run: report every change, make none
 
 
@@ -85,7 +89,7 @@ def strip_hooks(cfg):
 
 
 def strip_other(cfg):
-    """Remove the status line, env values and MCP servers ECX added. Returns a list of what went."""
+    """Remove the status line and env values ECX added. Returns a list of what went."""
     gone = []
     line = cfg.get("statusLine")
     if isinstance(line, dict) and "statusline/statusline.sh" in str(line.get("command", "")).replace("\\", "/"):
@@ -100,16 +104,20 @@ def strip_other(cfg):
             gone.append("env " + ", ".join(keys))
         if not env:
             del cfg["env"]
-    servers = cfg.get("mcpServers")
-    if isinstance(servers, dict):
-        names = [n for n in MCP_NAMES if "vault-search" in json.dumps(servers.get(n, "")).replace("\\\\", "/")]
-        for n in names:
-            del servers[n]
-        if names:
-            gone.append("MCP servers " + ", ".join(names))
-        if not servers:
-            del cfg["mcpServers"]
     return gone
+
+
+def strip_search(cfg, vault):
+    servers = cfg.get("mcpServers")
+    if not isinstance(servers, dict):
+        return []
+    names = [n for n, script in ecx_search.SERVERS.items()
+             if ecx_search.generated(servers.get(n), script, HOME, vault)]
+    for name in names:
+        del servers[name]
+    if names and not servers:
+        del cfg["mcpServers"]
+    return ["MCP servers " + ", ".join(names)] if names else []
 
 
 def drop_ecx(entries):
@@ -239,9 +247,9 @@ def main():
     # 1. Settings files: only ECX's own entries come out
     print("Settings")
     for path in (os.path.join(HOME, ".claude", "settings.json"), os.path.join(HOME, ".codex", "hooks.json"),
-                 os.path.join(vault, ".claude", "settings.json"), os.path.join(vault, ".codex", "hooks.json"),
-                 os.path.join(vault, ".mcp.json")):
+                 os.path.join(vault, ".claude", "settings.json"), os.path.join(vault, ".codex", "hooks.json")):
         clean_file(path)
+    clean_file(os.path.join(vault, ".mcp.json"), lambda cfg: strip_search(cfg, vault))
 
     # 2. Antigravity, Cursor and OpenCode bridges
     clean_file(os.path.join(HOME, ".gemini", "config", "hooks.json"), strip_agy)

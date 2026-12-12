@@ -19,6 +19,11 @@ import subprocess
 import sys
 import urllib.request
 
+if __package__:
+    from . import ecx_search
+else:
+    import ecx_search
+
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Opt-in install count: one download of a tiny file from a GitHub release. GitHub's own
 # download counter is the number; nothing about the user is sent.
@@ -201,8 +206,7 @@ def main():
 
     vault = os.path.realpath(os.path.expanduser(a.vault))
     data = os.path.join(HOME, ".ecx", "index")
-    # A venv keeps its Python in bin/ on macOS and Linux, Scripts\ on Windows.
-    venv_py = os.path.join(HOME, ".ecx", "venv", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
+    venv_py = ecx_search.interpreter(HOME)
     search_py = venv_py if os.path.exists(venv_py) or a.with_search else PY
     values = {"{{VAULT}}": vault, "{{NAME}}": a.name, "{{ECX}}": ECX,
               "{{MEMORY_DIR}}": memory_dir(vault), "{{DATE}}": datetime.date.today().isoformat()}
@@ -215,7 +219,11 @@ def main():
     cgpath = os.path.join(HOME, ".codex", "hooks.json")
     cfgp = os.path.join(HOME, ".agent-sync", "config.json")
     mpath = os.path.join(vault, ".mcp.json")
-    check_json_files([gpath, vpath, cpath, cgpath, cfgp, mpath])
+    check_json_files([gpath, vpath, cpath, cgpath, cfgp] + ([mpath] if a.with_search else []))
+    if a.with_search:
+        m = load_json(mpath)
+        if not isinstance(m, dict) or not isinstance(m.get("mcpServers", {}), dict):
+            ap.error(f"{mpath} must contain a JSON object with an optional mcpServers object")
 
     print(f"\nECX: installing for {a.name}\n  vault: {vault}\n")
     if DRY:
@@ -347,12 +355,6 @@ def main():
 
     # 6. Vault search MCP servers (vault-rag, vault-graph, vault-router)
     print("Vault search")
-    m = load_json(mpath)
-    servers = m.setdefault("mcpServers", {})
-    for name, script in (("vault-rag", "mcp_server.py"), ("vault-graph", "lightrag_mcp_server.py"), ("vault-router", "smart_router_mcp_server.py")):
-        servers.setdefault(name, {"command": search_py, "args": [os.path.join(ECX, "vault-search", script)], "env": env})
-    save_json(mpath, m)
-    say("+", "3 MCP servers registered in .mcp.json")
     if a.with_search:
         venv = os.path.join(HOME, ".ecx", "venv")
         if DRY:
@@ -362,9 +364,23 @@ def main():
                 subprocess.run([PY, "-m", "venv", venv], check=True)
             subprocess.run([venv_py, "-m", "pip", "install", "-q", "-r", os.path.join(ECX, "vault-search", "requirements.txt")], check=True)
             say("+", "search stack installed in ~/.ecx/venv. Build the first index: "
-                     f"ECX_VAULT={vault} {venv_py} {ECX}/vault-search/ingest.py")
+                     f"ECX_VAULT={q(vault)} {q(venv_py)} {q(ECX + '/vault-search/ingest.py')}")
+        # Only publish server commands once their dependencies have installed successfully.
+        servers = m.setdefault("mcpServers", {})
+        changed = []
+        for name, script in ecx_search.SERVERS.items():
+            if name in servers and not ecx_search.generated(servers[name], script, HOME, vault):
+                say("i", f"custom MCP server {name} left as is")
+                continue
+            entry = {"command": venv_py, "args": [os.path.join(ECX, "vault-search", script)], "env": env}
+            if servers.get(name) != entry:
+                servers[name] = entry
+                changed.append(name)
+        if changed:
+            save_json(mpath, m)
+            say("+", f"MCP servers {'would be ' if DRY else ''}updated: {', '.join(changed)}")
     else:
-        say("i", "search stack not installed (heavy). Re-run with --with-search when you want it.")
+        say("i", "search settings unchanged. Re-run with --with-search to install or update search.")
 
     # 7. Nightly jobs
     if a.with_cron and not shutil.which("crontab"):

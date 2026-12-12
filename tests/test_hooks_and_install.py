@@ -409,6 +409,13 @@ class SessionStartDoctor(unittest.TestCase):
         venv_py = os.path.join(home, ".ecx", "venv", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
         os.makedirs(os.path.dirname(venv_py))
         open(venv_py, "w").close()
+        vault = os.path.realpath(os.path.join(home, "vault"))
+        os.makedirs(vault)
+        with open(os.path.join(vault, ".mcp.json"), "w") as f:
+            json.dump({"mcpServers": {"vault-rag": {
+                "command": venv_py, "args": [os.path.join(ROOT, "vault-search", "mcp_server.py")],
+                "env": {"ECX_VAULT": vault, "ECX_DATA": os.path.join(home, ".ecx", "index"), "AGENT_SYNC_USER": "Ada"},
+            }}}, f)
         for sub in ("chroma_db", "lightrag_db"):
             os.makedirs(os.path.join(data, sub))
             f = os.path.join(data, sub, "store.bin")
@@ -535,11 +542,8 @@ class Uninstall(unittest.TestCase):
         with open(settings, "w") as f:
             json.dump(cfg, f)
         mcp = os.path.join(vault, ".mcp.json")
-        with open(mcp) as f:
-            servers = json.load(f)
-        servers["mcpServers"]["my-server"] = {"command": "my-mcp"}
         with open(mcp, "w") as f:
-            json.dump(servers, f)
+            json.dump({"mcpServers": {"my-server": {"command": "my-mcp"}}}, f)
         subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "uninstall.py"), "--vault", vault],
                        env=env, check=True, capture_output=True)
         with open(settings) as f:
