@@ -65,7 +65,7 @@ Open Claude Code in your vault and type `/boot`. To see the two agents share a f
 
 ### Before you install
 
-- **You need:** git, Python 3.9+, and Claude Code. Codex is optional (everything except agent-sync works without it). macOS, Linux or WSL; native Windows PowerShell is not supported.
+- **You need:** git, Python 3.9+, and Claude Code. Codex is optional (everything except agent-sync works without it). macOS, Linux, WSL, or Windows with Git Bash (see [Windows](#windows)).
 - **What it changes:**
   - `~/.claude/settings.json`: global hooks (danger guard, MCP health, read auto-allow, tests before done, done notification, usage tracker).
   - Your vault's `.claude/settings.json` and `.codex/hooks.json`, plus `~/.codex/hooks.json`: memory loading, inbox nudge, agent-sync, AI-tell guard, doctor at session start.
