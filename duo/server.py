@@ -32,6 +32,17 @@ def start_server(log, orch, run_dir, port=0):
             self.wfile.write(data)
 
         def _deny(self):
+            # Read the body first. Left unread, it's taken as the start of the next request on the
+            # same connection, and closing a socket with unread bytes resets it, which can reach the
+            # client as a connection error instead of this 403 (seen on Windows). Past 1 MB, close.
+            try:
+                size = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                size = -1
+            if 0 <= size <= 1 << 20:
+                self.rfile.read(size)
+            else:
+                self.close_connection = True
             self._ok("forbidden", code=403)
 
         def do_GET(self):

@@ -1,3 +1,4 @@
+import http.client
 import json
 import os
 import tempfile
@@ -55,6 +56,39 @@ class Server(unittest.TestCase):
             self.post("/say", {"text": "hi"}, token=False)
         self.assertEqual(e.exception.code, 403)
         self.assertEqual(self.orch.calls, [])
+
+    def test_denied_post_leaves_the_connection_usable(self):
+        # The server must read a denied request's body. Left unread, it's taken as the start of the
+        # next request on the same connection, and on Windows closing a socket with unread bytes
+        # resets it, so the client could get a connection error instead of the 403.
+        conn = http.client.HTTPConnection(urllib.parse.urlparse(self.base).netloc, timeout=5)
+        try:
+            conn.request("POST", "/say", body=json.dumps({"text": "hi"}), headers={"Content-Type": "application/json"})
+            r = conn.getresponse()
+            r.read()
+            self.assertEqual(r.status, 403)
+            conn.request("GET", f"/?t={self.token}")
+            r = conn.getresponse()
+            r.read()
+            self.assertEqual(r.status, 200)
+        finally:
+            conn.close()
+        self.assertEqual(self.orch.calls, [])
+
+    def test_denied_post_answers_when_the_body_arrives_late(self):
+        # The flaky case: the server answered before the body arrived, then closed with it unread.
+        body = json.dumps({"text": "hi"}).encode()
+        conn = http.client.HTTPConnection(urllib.parse.urlparse(self.base).netloc, timeout=5)
+        try:
+            conn.putrequest("POST", "/say")
+            conn.putheader("Content-Length", str(len(body)))
+            conn.putheader("Connection", "close")
+            conn.endheaders()
+            time.sleep(0.05)
+            conn.send(body)
+            self.assertEqual(conn.getresponse().status, 403)
+        finally:
+            conn.close()
 
     def test_index_served(self):
         self.assertIn(b"<html", self.get("/").read())
