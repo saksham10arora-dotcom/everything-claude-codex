@@ -7,6 +7,8 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 Everything merged since 1.0.0.
 
 ### Added
+- `ecx --version`, `ecx help` and `ecx doctor` (with `--json`); a `VERSION` file holds the version on `main`.
+- Docs: [your first handoff](docs/first-handoff.md), [troubleshooting](docs/troubleshooting.md) for every doctor line, a docs index, a "Before you install" section in the README and a release checklist in CONTRIBUTING. Tests keep the README counts and the troubleshooting table in step with the code.
 - agent-sync: owed replies, a live mail watch, and `/watchdog`, which tells you when the other agent's reply is late [#53]. Watchdog pings over Telegram [#54]. `/watchdog` starts the live watch together with the alarm [#55], and `/watchdog off` stops both agents' watches [#56].
 - `/standup` skill: yesterday, today, blockers [#40] (@Vineetpandey0).
 - `/inbox` skill: files inbox notes after you confirm [#65].
@@ -26,6 +28,8 @@ Everything merged since 1.0.0.
 - ai_tell_guard runs its checks in one Python process instead of several commands per phrase: on Windows a file in a publish folder took about 3.4 s and now takes about 0.24 s [#97].
 
 ### Fixed
+- Duo tests ignore your own `ECX_*` settings: with `ECX_DUO_AUTOAPPROVE=1` set, six of them failed on a clean checkout.
+- `sync.py --help` prints usage. It used to fall through to the hook and print the other agent's newest turns.
 - agent-sync: mail ids are locked, damaged lines are skipped, file names are made safe, and a missing mail file can be watched [#73].
 - `/catchup` reads transcripts with invalid UTF-8 instead of crashing [#78].
 - update_hot keeps backslashes in compaction summaries and replaces its block cleanly [#77].

@@ -3,7 +3,7 @@ import os
 import unittest
 
 from duo.policy import Request
-from tests.duo_fakes import make, tick
+from tests.duo_fakes import CleanEnv, make, tick
 
 
 def run(coro):
@@ -21,7 +21,7 @@ def kinds(log, kind):
     return [e for e in log.all() if e["kind"] == kind]
 
 
-class Orchestrate(unittest.TestCase):
+class Orchestrate(CleanEnv):
     def test_both_started_with_brief_and_goal(self):
         async def go():
             o, a, log, *_ , task = await started()
@@ -237,7 +237,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class SmokeFixes(unittest.TestCase):
+class SmokeFixes(CleanEnv):
     def test_quiet_is_not_forwarded(self):
         async def go():
             o, a, log, *_, task = await started()

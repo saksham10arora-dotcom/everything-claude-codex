@@ -599,6 +599,9 @@ def main():
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):  # None under pythonw
             stream.reconfigure(encoding="utf-8")
+    if sys.argv[1:2] in (["-h"], ["--help"], ["help"]):
+        print(__doc__.strip())   # never fall through to inject: that would print the other agent's chat
+        return
     if sys.argv[1:2] == ["install"]:
         install(os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.getcwd()))
         return

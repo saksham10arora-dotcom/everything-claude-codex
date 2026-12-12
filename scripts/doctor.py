@@ -21,6 +21,11 @@ import subprocess
 import sys
 import time
 
+if __package__:
+    from . import ecx_search
+else:
+    import ecx_search
+
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
 DATA = os.path.expanduser(os.environ.get("ECX_DATA", "~/.ecx/index"))
@@ -155,12 +160,19 @@ def run(vault, quick=False):
     check("tests_before_done.py" in cg, "Codex: tests before done", "run scripts/install.py, then in Codex: /hooks, press t")
 
     print("Vault search")
-    servers = load(os.path.join(vault, ".mcp.json")).get("mcpServers", {})
-    check(all(s in servers for s in ("vault-rag", "vault-graph", "vault-router")), "MCP servers registered", "run scripts/install.py")
-    venv = os.path.join(HOME, ".ecx", "venv", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))   # Scripts\ on Windows
-    if not os.path.exists(venv):
-        warn("search stack not installed", f"optional: {PYTHON} scripts/install.py --with-search")
+    mcp = load(os.path.join(vault, ".mcp.json"))
+    servers = mcp.get("mcpServers") if isinstance(mcp, dict) else None
+    servers = servers if isinstance(servers, dict) else {}
+    venv = ecx_search.interpreter(HOME)
+    managed = [name for name, script in ecx_search.SERVERS.items()
+               if ecx_search.generated(servers.get(name), script, HOME, vault)]
+    fix = f"{PYTHON} scripts/install.py --with-search --vault {json.dumps(vault)}"
+    if not managed:
+        warn("search stack not installed for this vault", f"optional: {fix}")
     else:
+        ready = os.path.isfile(venv) and all(servers[name]["command"] == venv for name in managed)
+        check(ready and ecx_search.SERVERS.keys() <= servers.keys(), "MCP servers registered", fix)
+    if managed and os.path.isfile(venv):
         for name, sub in (("meaning index (ChromaDB)", "chroma_db"), ("relationship graph (LightRAG)", "lightrag_db")):
             age, when = last_update(os.path.join(DATA, sub))
             check(age is not None and age < 2, f"{name}" + (f", updated {age:.1f} days ago ({when})" if age is not None else ", never built"),

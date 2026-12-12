@@ -4,7 +4,7 @@ import os
 import unittest
 
 from duo.orchestrator import Limits
-from tests.duo_fakes import make, tick
+from tests.duo_fakes import CleanEnv, make, tick
 
 
 async def started():
@@ -18,7 +18,7 @@ def kinds(log, k):
     return [e for e in log.all() if e["kind"] == k]
 
 
-class Council(unittest.TestCase):
+class Council(CleanEnv):
     def test_starts_blind_with_draft_instructions(self):
         async def go():
             o, a, log, rd, task = await started()

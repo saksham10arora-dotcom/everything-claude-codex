@@ -12,12 +12,12 @@ from duo.claude_agent import ClaudeAgent
 from duo.events import EventLog
 from duo.orchestrator import Limits
 from duo.server import start_server
-from tests.duo_fakes import make, tick
+from tests.duo_fakes import CleanEnv, make, tick
 
 FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "duo")
 
 
-class Power(unittest.TestCase):
+class Power(CleanEnv):
     def test_high_and_normal_switch_both_agents(self):
         async def go():
             o, a, log, work, rd = make(limits=Limits(idle_delay=5))
@@ -64,7 +64,7 @@ class Power(unittest.TestCase):
         self.assertEqual(calls, ["high"])
 
 
-class Turns(unittest.TestCase):
+class Turns(CleanEnv):
     def test_working_and_idle_events(self):
         async def go():
             o, a, log, work, rd = make(limits=Limits(idle_delay=5))

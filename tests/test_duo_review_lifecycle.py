@@ -4,7 +4,7 @@ import unittest
 
 from duo.orchestrator import Limits
 from duo.policy import Request
-from tests.duo_fakes import FakeAgent, make, tick
+from tests.duo_fakes import CleanEnv, FakeAgent, make, tick
 
 
 class Exploding(FakeAgent):
@@ -25,7 +25,7 @@ async def started(**kw):
     return o, a, log, task
 
 
-class Lifecycle(unittest.TestCase):
+class Lifecycle(CleanEnv):
     def test_crash_finishes_with_report(self):
         async def go():
             o, a, log, task = await started()

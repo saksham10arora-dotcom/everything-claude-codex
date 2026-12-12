@@ -5,7 +5,7 @@ import unittest
 
 from duo.orchestrator import Limits
 from duo import report
-from tests.duo_fakes import make, tick
+from tests.duo_fakes import CleanEnv, make, tick
 
 
 async def building():
@@ -22,7 +22,7 @@ def flags(log):
     return [e.get("flag") for e in log.all() if e["kind"] == "status" and e.get("flag")]
 
 
-class Evidence(unittest.TestCase):
+class Evidence(CleanEnv):
     def test_open_objection_blocks_done(self):
         async def go():
             o, a, log, rd, task = await building()
@@ -71,7 +71,7 @@ class Evidence(unittest.TestCase):
         asyncio.run(go())
 
 
-class Verification(unittest.TestCase):
+class Verification(CleanEnv):
     def test_done_needs_verification_of_the_others_changes(self):
         async def go():
             o, a, log, rd, task = await building()
@@ -118,7 +118,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class Bench(unittest.TestCase):
+class Bench(CleanEnv):
     def test_autoapprove_env_approves_cards_but_not_blocks(self):
         from unittest import mock
         from duo.policy import Request
