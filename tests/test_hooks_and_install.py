@@ -94,18 +94,21 @@ class Hooks(unittest.TestCase):
         self.env = {"ECX_VAULT": self.vault}
 
     def test_session_context_injects_hot(self):
-        open(os.path.join(self.vault, ".remember", "hot.md"), "w").write("## WHO\nAda, builds robots\n")
+        with open(os.path.join(self.vault, ".remember", "hot.md"), "w") as f:
+            f.write("## WHO\nAda, builds robots\n")
         out = json.loads(run(os.path.join(HOOKS, "session_context.sh"), {}, self.env, "bash"))
         self.assertIn("Ada, builds robots", out["hookSpecificOutput"]["additionalContext"])
 
     def test_inbox_nudge_lists_files(self):
-        open(os.path.join(self.vault, "inbox", "met-adi.md"), "w").write("met Adi")
+        with open(os.path.join(self.vault, "inbox", "met-adi.md"), "w") as f:
+            f.write("met Adi")
         out = json.loads(run(os.path.join(HOOKS, "inbox_nudge.sh"), {}, self.env, "bash"))
         self.assertIn("met-adi.md", out["hookSpecificOutput"]["additionalContext"])
 
     def test_archive_moves_now_into_today(self):
         now = os.path.join(self.vault, ".remember", "now.md")
-        open(now, "w").write("## 10:00\nshipped it\n")
+        with open(now, "w") as f:
+            f.write("## 10:00\nshipped it\n")
         run(os.path.join(HOOKS, "archive_now.sh"), {}, self.env, "bash")
         self.assertEqual(os.path.getsize(now), 0)
         today = [f for f in os.listdir(os.path.join(self.vault, ".remember")) if f.startswith("today-")]
@@ -113,7 +116,8 @@ class Hooks(unittest.TestCase):
 
     def test_ai_tell_guard_flags_em_dash(self):
         post = os.path.join(self.vault, "content", "post.md")
-        open(post, "w", encoding="utf-8").write("fast \u2014 and cheap")
+        with open(post, "w", encoding="utf-8") as f:
+            f.write("fast \u2014 and cheap")
         out = run(os.path.join(HOOKS, "ai_tell_guard.sh"), {"tool_input": {"file_path": post}}, self.env, "bash")
         self.assertIn("em dash", out)
 
@@ -345,6 +349,18 @@ class DetectBunAndDeno(unittest.TestCase):
         # A lockfile alone, with no test script, still means there's nothing to run.
         self.assertIsNone(self.detect({"package.json": "{}\n", "pnpm-lock.yaml": ""}))
 
+    def test_lockfile_picks_uv_or_poetry_and_falls_back_to_python_pytest(self):
+        py = self.load().PYTHON
+        pyproject = "[tool.pytest.ini_options]\n"
+        self.assertEqual(self.detect({"pyproject.toml": pyproject, "uv.lock": ""}), "uv run pytest -q")
+        self.assertEqual(self.detect({"pyproject.toml": pyproject, "poetry.lock": ""}), "poetry run pytest -q")
+        self.assertEqual(self.detect({"pyproject.toml": pyproject}), f"{py} -m pytest -q")
+        self.assertEqual(self.detect({"pytest.ini": "", "uv.lock": ""}), "uv run pytest -q")
+        self.assertEqual(self.detect({"conftest.py": "", "poetry.lock": ""}), "poetry run pytest -q")
+        # A lockfile alone, with no pytest config, does not trigger pytest.
+        self.assertIsNone(self.detect({"uv.lock": ""}))
+        self.assertIsNone(self.detect({"poetry.lock": ""}))
+
     def test_python_command_avoids_the_windows_store_placeholder(self):
         from unittest import mock
         with mock.patch("os.name", "nt"):
@@ -397,6 +413,13 @@ class SessionStartDoctor(unittest.TestCase):
         venv_py = os.path.join(home, ".ecx", "venv", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
         os.makedirs(os.path.dirname(venv_py))
         open(venv_py, "w").close()
+        vault = os.path.realpath(os.path.join(home, "vault"))
+        os.makedirs(vault)
+        with open(os.path.join(vault, ".mcp.json"), "w") as f:
+            json.dump({"mcpServers": {"vault-rag": {
+                "command": venv_py, "args": [os.path.join(ROOT, "vault-search", "mcp_server.py")],
+                "env": {"ECX_VAULT": vault, "ECX_DATA": os.path.join(home, ".ecx", "index"), "AGENT_SYNC_USER": "Ada"},
+            }}}, f)
         for sub in ("chroma_db", "lightrag_db"):
             os.makedirs(os.path.join(data, sub))
             f = os.path.join(data, sub, "store.bin")
@@ -447,9 +470,11 @@ class InstallDryRun(unittest.TestCase):
                               "--name", "Ada", "--with-search", "--with-phone", "--dry-run"],
                              env=env, check=True, capture_output=True, text=True).stdout
         self.assertEqual(self.snapshot(home), before)
-        for planned in ("would create CLAUDE.md", "would write ~/.claude/settings.json",
-                        "would write ~/.codex/hooks.json", "would write", "would create ~/.ecx/venv",
-                        "would copy inbox-automerge.yml", "linked into ~/.claude/skills"):
+        home_path = lambda *parts: os.path.join("~", *parts)   # printed with the system's separator
+        for planned in ("would create CLAUDE.md", "would write " + home_path(".claude", "settings.json"),
+                        "would write " + home_path(".codex", "hooks.json"), "would write",
+                        "would create ~/.ecx/venv",
+                        "would copy inbox-automerge.yml", "linked into " + home_path(".claude", "skills")):
             self.assertIn(planned, out)
         self.assertIn("Nothing was changed", out)
 
@@ -521,11 +546,8 @@ class Uninstall(unittest.TestCase):
         with open(settings, "w") as f:
             json.dump(cfg, f)
         mcp = os.path.join(vault, ".mcp.json")
-        with open(mcp) as f:
-            servers = json.load(f)
-        servers["mcpServers"]["my-server"] = {"command": "my-mcp"}
         with open(mcp, "w") as f:
-            json.dump(servers, f)
+            json.dump({"mcpServers": {"my-server": {"command": "my-mcp"}}}, f)
         subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "uninstall.py"), "--vault", vault],
                        env=env, check=True, capture_output=True)
         with open(settings) as f:
@@ -569,7 +591,7 @@ class UninstallDryRun(unittest.TestCase):
                        env=env, check=True, capture_output=True)
         out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "uninstall.py"), "--vault", vault, "--dry-run"],
                              env=env, check=True, capture_output=True, text=True).stdout
-        self.assertIn("would take out of ~/.claude/settings.json", out)
+        self.assertIn("would take out of " + os.path.join("~", ".claude", "settings.json"), out)
         self.assertIn("would remove link", out)
 
 
@@ -680,9 +702,13 @@ class DoctorVaultSync(unittest.TestCase):
             f.write("2026-12-09 15:00:00 Vault push skipped: could not verify a private destination.\n")
         fake = os.path.join(home, "bin")
         os.makedirs(fake)
-        with open(os.path.join(fake, "gh"), "w") as f:
-            f.write(f"#!/bin/sh\nexit {gh_exit}\n")
-        os.chmod(os.path.join(fake, "gh"), 0o755)
+        if os.name == "nt":   # Windows finds commands by extension, so a fake needs one
+            with open(os.path.join(fake, "gh.cmd"), "w") as f:
+                f.write(f"@exit /b {gh_exit}\n")
+        else:
+            with open(os.path.join(fake, "gh"), "w") as f:
+                f.write(f"#!/bin/sh\nexit {gh_exit}\n")
+            os.chmod(os.path.join(fake, "gh"), 0o755)
         env = {**os.environ, "HOME": home, "USERPROFILE": home, "PATH": fake + os.pathsep + os.environ["PATH"]}
         env.pop("ECX_ALLOW_PUBLIC_VAULT", None)
         out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "doctor.py"), "--vault", vault, "--json"],
@@ -913,6 +939,7 @@ class InstallReruns(unittest.TestCase):
         bin_dir = os.path.join(self.home, "bin")
         os.makedirs(bin_dir)
         tab = os.path.join(self.home, "crontab.txt")
+        open(tab, "w").close()  # crontab -l succeeds with an empty table
         fake = os.path.join(bin_dir, "crontab")
         with open(fake, "w") as f:      # a stand-in crontab that keeps the table in a file
             f.write(f'#!/bin/sh\nif [ "$1" = "-l" ]; then cat "{tab}" 2>/dev/null; else cat > "{tab}"; fi\n')
@@ -924,3 +951,9 @@ class InstallReruns(unittest.TestCase):
             lines = [line for line in f.read().splitlines() if line.strip()]
         self.assertEqual(len(lines), 4)
         self.assertIn(f"ECX_VAULT='{os.path.realpath(self.vault)}'", lines[0])   # the space-y path is quoted
+
+    def test_doctor_with_search_hint_uses_os_python(self):
+        doctor = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "doctor.py")
+        out = subprocess.run([sys.executable, doctor, "--vault", self.vault], env=self.env, capture_output=True, text=True)
+        expected_python = "python" if os.name == "nt" else "python3"
+        self.assertIn(f"optional: {expected_python} scripts/install.py --with-search", out.stdout)

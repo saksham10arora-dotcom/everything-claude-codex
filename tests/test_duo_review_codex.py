@@ -62,12 +62,14 @@ class Live(unittest.TestCase):
                 await a.close()
         with mock.patch.dict(os.environ, e):
             asyncio.run(go())
-        return [json.loads(l)["argv"] for l in open(e["FAKE_OUT"]) if '"argv"' in l]
+        with open(e["FAKE_OUT"]) as f:
+            return [json.loads(l)["argv"] for l in f if '"argv"' in l]
 
     def test_project_config_servers_get_prompt_mode(self):
         work = os.path.realpath(tempfile.mkdtemp())
         os.makedirs(os.path.join(work, ".codex"))
-        open(os.path.join(work, ".codex", "config.toml"), "w").write("[mcp_servers.from_project_config]\ncommand='x'\n")
+        with open(os.path.join(work, ".codex", "config.toml"), "w") as f:
+            f.write("[mcp_servers.from_project_config]\ncommand='x'\n")
         starts = self._run(env(FAKE_MCP="from_project_config"), work)
         self.assertEqual(len(starts), 1)
         self.assertIn('mcp_servers.from_project_config.default_tools_approval_mode="prompt"', starts[0])
