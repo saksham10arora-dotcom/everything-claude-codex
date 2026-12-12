@@ -2,6 +2,8 @@
 
 Thanks for helping. ECX is small and every issue names the exact files to touch, so a first PR is usually an evening's work.
 
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Find an issue
 
 - **First PR here?** Pick a [`good first issue`](https://github.com/saksham10arora-dotcom/everything-claude-codex/labels/good%20first%20issue). These are kept for people who haven't had a PR merged yet.
