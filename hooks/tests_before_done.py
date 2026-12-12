@@ -13,7 +13,7 @@ Runs only in a git repo, only when something changed since the last green run
     $ECX_TEST_CMD
     package.json "test" script (pnpm or yarn when their lockfile is there, else npm),
     bun.lockb/bun.lock (bun test), deno.json(c)
-    (deno test), pytest config, tests/ with test_*.py,
+    (deno test), pytest config (uv or poetry when their lockfile is there, else python), tests/ with test_*.py,
     Cargo.toml, go.mod, a Makefile with a "test:" target
 A command that comes from the repo (.ecx/test-command or one found on its own) runs
 only after you trust that repo: `ecx trust` (or `python3 tests_before_done.py --trust`)
@@ -95,6 +95,10 @@ def test_command(root):
                 return "yarn test"
             return "npm test --silent"
     if has("pytest.ini") or has("conftest.py") or "[tool.pytest" in read(root, "pyproject.toml"):
+        if has("uv.lock"):
+            return "uv run pytest -q"
+        if has("poetry.lock"):
+            return "poetry run pytest -q"
         return f"{PYTHON} -m pytest -q"
     for d in ("tests", "test"):
         if os.path.isdir(os.path.join(root, d)) and any(

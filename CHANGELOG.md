@@ -4,9 +4,13 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 
 ## Unreleased
 
+## 1.1.0 (2026-12-12)
+
 Everything merged since 1.0.0.
 
 ### Added
+- `ecx --version`, `ecx help` and `ecx doctor` (with `--json`); a `VERSION` file holds the version on `main`.
+- Docs: [your first handoff](docs/first-handoff.md), [troubleshooting](docs/troubleshooting.md) for every doctor line, a docs index, a "Before you install" section in the README and a release checklist in CONTRIBUTING. Tests keep the README counts and the troubleshooting table in step with the code.
 - agent-sync: owed replies, a live mail watch, and `/watchdog`, which tells you when the other agent's reply is late [#53]. Watchdog pings over Telegram [#54]. `/watchdog` starts the live watch together with the alarm [#55], and `/watchdog off` stops both agents' watches [#56].
 - `/standup` skill: yesterday, today, blockers [#40] (@Vineetpandey0).
 - `/inbox` skill: files inbox notes after you confirm [#65].
@@ -18,17 +22,35 @@ Everything merged since 1.0.0.
 - `bench/duo`: duo on a hard subset of SWE-bench Verified.
 
 ### Changed
+- Each vault gets its own search index under `~/.ecx/indexes`, so a second vault no longer wipes the first one's results. The old `~/.ecx/index` is kept; doctor notes it and the docs explain the rebuild [#128].
+- Uninstall removes the cron jobs ECX added (matching lines only) and reports re-timed ones; install skips cron when another vault already uses the shared index [#127].
 - agent-sync reads Codex sessions from `$CODEX_HOME` and Claude transcripts from `$CLAUDE_CONFIG_DIR` when they're set [#39].
 - The status line prints no colour when `NO_COLOR` is set [#49] (@AyhamJo7).
 - install: re-runs update hooks in place, moved-ECX links are fixed, bad JSON stops the install, and cron paths are quoted [#75].
 - uninstall takes out only what ECX added and keeps your later changes to settings [#76].
+- `ECX_PROTECTED` and `ECX_DUO_CONTEXT` are separated like `PATH`: `:` on macOS and Linux as before, `;` on Windows, where paths have a drive letter [#99].
+- ai_tell_guard runs its checks in one Python process instead of several commands per phrase: on Windows a file in a publish folder took about 3.4 s and now takes about 0.24 s [#97].
 
 ### Fixed
+- `./install.sh --help` prints without a terminal, and vault search servers are registered only after search installs [#127].
+- Uninstall keeps settings keys you already had, even empty ones like `"hooks": {}` [#128].
+- Duo tests ignore your own `ECX_*` settings: with `ECX_DUO_AUTOAPPROVE=1` set, six of them failed on a clean checkout.
+- `sync.py --help` prints usage. It used to fall through to the hook and print the other agent's newest turns.
 - agent-sync: mail ids are locked, damaged lines are skipped, file names are made safe, and a missing mail file can be watched [#73].
 - `/catchup` reads transcripts with invalid UTF-8 instead of crashing [#78].
 - update_hot keeps backslashes in compaction summaries and replaces its block cleanly [#77].
 - The status line keeps counting mail when a row is invalid [#84].
 - Windows: shell hooks and test commands use `python`, since `python3` opens the Microsoft Store there [#72]; shell scripts keep LF line endings on every checkout [#70]; the status line and agent-sync print and write UTF-8 [#87].
+- More Windows fixes for [#69]:
+  - agent-sync locks the mailbox on Windows too, so parallel sends no longer get the same id [#89];
+  - the duo server reads a denied request's body before answering 403, so the client gets the 403 instead of a reset connection [#112];
+  - install links skills with a directory junction when Windows refuses a symlink, so it needs no Developer Mode or admin rights [#90];
+  - `install.sh` picks a Python 3.9+ that runs, `python` on Windows [#113] (@Furox-Art);
+  - `--with-cron` says the nightly jobs weren't added when there's no `crontab`, instead of stopping the install [#96];
+  - install and doctor find the search venv's Python in `Scripts\` [#100];
+  - doctor and the agent bridge print UTF-8 [#95];
+  - tests_before_done tells you when the test runner is missing under cmd.exe instead of blocking [#94];
+  - ai_tell_guard matches publish folders in paths written with `\` [#97].
 
 ### Security
 - The guard asks before destructive `git clean` commands [#45] [#48] (@Aaqibhafeezkhan), and before piping a download into a shell (`curl | sh`) [#62].
@@ -38,14 +60,20 @@ Everything merged since 1.0.0.
 - A security policy (SECURITY.md), Dependabot, and workflow actions pinned to commit SHAs [#58] [#80] [#66].
 
 ### Docs
+- `CODE_OF_CONDUCT.md`, and `AUDIT_REPORT.md`: how ECX compares with everything-claude-code [#127] [#128].
 - Codex Cloud: the one-time setup, and how to approve phone captures [#37] [#38].
 - Linux and WSL setup guide [#88] (@Aaqibhafeezkhan).
 - README: using ECX with Obsidian's official agent plugin [#52].
+- CONTRIBUTING: setup on macOS, Linux and Windows, and how to run the tests and linters [#109].
+- Issue forms for bugs and feature requests, and a pull request template [#110].
+- This changelog [#111].
 
 ### Tests and CI
+- agent-sync and duo context tests stay inside their temp homes even when `CODEX_HOME` or `CLAUDE_CONFIG_DIR` is set [#127].
 - New tests for `jobs/tracker_staleness.py` [#57] (@jay23606), watch-notes `parse_vtt` [#59] (@KiranSinha872) and `hooks/usage_report.py` [#60] (@harshi27-droid).
 - Temp homes in tests set `USERPROFILE` next to `HOME`, so tests on Windows don't touch the real home folder [#86].
 - CI lints Python with ruff [#68] and the shell scripts with shellcheck [#71].
+- On Windows, tests run hooks with Git Bash rather than the WSL `bash.exe` in System32 [#98], and use a directory junction where a symlink is refused [#92].
 
 ## 1.0.0 (2026-11-10)
 
@@ -104,6 +132,7 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#65]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/65
 [#66]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/66
 [#68]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/68
+[#69]: https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/69
 [#70]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/70
 [#71]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/71
 [#72]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/72
@@ -121,3 +150,16 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#86]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/86
 [#87]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/87
 [#88]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/88
+[#90]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/90
+[#92]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/92
+[#94]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/94
+[#95]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/95
+[#96]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/96
+[#97]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/97
+[#98]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/98
+[#99]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/99
+[#100]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/100
+[#109]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/109
+[#110]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/110
+[#111]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/111
+[#113]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/113

@@ -2,6 +2,8 @@
 
 Thanks for helping. ECX is small and every issue names the exact files to touch, so a first PR is usually an evening's work.
 
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Find an issue
 
 - **First PR here?** Pick a [`good first issue`](https://github.com/saksham10arora-dotcom/everything-claude-codex/labels/good%20first%20issue). These are kept for people who haven't had a PR merged yet.
@@ -83,3 +85,12 @@ A maintainer reviews it. A PR is merged once CI passes and a maintainer has appr
 3. Re-run the installer (`./install.sh`, or `python scripts/install.py` with the same flags on Windows). It links every folder in `skills/`, so your skill shows up in Claude Code and Codex right away.
 
 Got a skill or hook from your own setup that others would want? Share it in [Discussions](https://github.com/saksham10arora-dotcom/everything-claude-codex/discussions).
+
+## Releasing
+
+ECX ships from `main`; tags mark releases. `VERSION` holds the version on `main` (`X.Y.Z+dev` between releases), and `ecx --version` prints it.
+
+1. On a clean `main` with CI green: `python -m unittest discover -s tests` and `ruff check .`.
+2. Set `VERSION` to `X.Y.Z` and move the `Unreleased` items in `CHANGELOG.md` under `## X.Y.Z (YYYY-MM-DD)`. Leave an empty `## Unreleased` above it.
+3. Commit, tag `vX.Y.Z`, push the tag, and publish a GitHub release with that changelog section.
+4. Set `VERSION` to `X.Y.Z+dev` for the next cycle.

@@ -3,7 +3,7 @@ import os
 import unittest
 
 from duo.policy import Request
-from tests.duo_fakes import make, tick
+from tests.duo_fakes import CleanEnv, make, tick
 
 
 def run(coro):
@@ -21,7 +21,7 @@ def kinds(log, kind):
     return [e for e in log.all() if e["kind"] == kind]
 
 
-class Orchestrate(unittest.TestCase):
+class Orchestrate(CleanEnv):
     def test_both_started_with_brief_and_goal(self):
         async def go():
             o, a, log, *_ , task = await started()
@@ -116,7 +116,8 @@ class Orchestrate(unittest.TestCase):
     def test_plan_card_when_both_ready(self):
         async def go():
             o, a, log, work, rd, task = await started()
-            open(os.path.join(rd, "plan.md"), "w").write("- [ ] step one")
+            with open(os.path.join(rd, "plan.md"), "w") as f:
+                f.write("- [ ] step one")
             a["claude"].say("plan looks right [[READY: plan]]")
             await tick()
             self.assertEqual(kinds(log, "card_open"), [])
@@ -142,7 +143,8 @@ class Orchestrate(unittest.TestCase):
     def test_readiness_clears_on_untagged_message(self):
         async def go():
             o, a, log, work, rd, task = await started()
-            open(os.path.join(rd, "plan.md"), "w").write("- [ ] x")
+            with open(os.path.join(rd, "plan.md"), "w") as f:
+                f.write("- [ ] x")
             a["claude"].say("[[READY: plan]]")
             a["claude"].say("actually wait, one more thing")
             a["codex"].say("[[READY: plan]]")
@@ -154,7 +156,8 @@ class Orchestrate(unittest.TestCase):
     def test_plan_approve_switches_phase(self):
         async def go():
             o, a, log, work, rd, task = await started()
-            open(os.path.join(rd, "plan.md"), "w").write("- [ ] x")
+            with open(os.path.join(rd, "plan.md"), "w") as f:
+                f.write("- [ ] x")
             a["claude"].say("[[READY: plan]]"); a["codex"].say("[[READY: plan]]")
             await tick()
             o.resolve_card(kinds(log, "card_open")[0]["id"], "approve")
@@ -168,7 +171,8 @@ class Orchestrate(unittest.TestCase):
     def test_plan_deny_forwards_note(self):
         async def go():
             o, a, log, work, rd, task = await started()
-            open(os.path.join(rd, "plan.md"), "w").write("- [ ] x")
+            with open(os.path.join(rd, "plan.md"), "w") as f:
+                f.write("- [ ] x")
             a["claude"].say("[[READY: plan]]"); a["codex"].say("[[READY: plan]]")
             await tick()
             o.resolve_card(kinds(log, "card_open")[0]["id"], "deny", "too big, cut step 3")
@@ -187,7 +191,8 @@ class Orchestrate(unittest.TestCase):
             await tick()
             self.assertFalse(task.done())
             self.assertTrue(any("summary.md" in s for s in a["claude"].sent))
-            open(os.path.join(rd, "summary.md"), "w").write("built it")
+            with open(os.path.join(rd, "summary.md"), "w") as f:
+                f.write("built it")
             a["claude"].say("written [[READY: done]]"); a["codex"].say("[[READY: done]]")
             await tick()
             self.assertEqual(task.result(), "done")
@@ -232,7 +237,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class SmokeFixes(unittest.TestCase):
+class SmokeFixes(CleanEnv):
     def test_quiet_is_not_forwarded(self):
         async def go():
             o, a, log, *_, task = await started()
@@ -256,7 +261,8 @@ class SmokeFixes(unittest.TestCase):
     def test_plan_card_tells_them_to_wait_quietly(self):
         async def go():
             o, a, log, work, rd, task = await started()
-            open(os.path.join(rd, "plan.md"), "w").write("- [ ] x")
+            with open(os.path.join(rd, "plan.md"), "w") as f:
+                f.write("- [ ] x")
             a["claude"].say("[[READY: plan]]"); a["codex"].say("[[READY: plan]]")
             await tick()
             self.assertTrue(any("wait" in s.lower() and "[[QUIET]]" in s for s in a["claude"].sent))

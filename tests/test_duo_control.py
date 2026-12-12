@@ -3,7 +3,7 @@ import unittest
 
 from duo.orchestrator import Limits
 from duo.policy import Request
-from tests.duo_fakes import make, tick
+from tests.duo_fakes import CleanEnv, make, tick
 
 
 async def started(limits=None):
@@ -19,7 +19,7 @@ def status(log):
     return [e for e in log.all() if e["kind"] == "status"]
 
 
-class Control(unittest.TestCase):
+class Control(CleanEnv):
     def test_pause_holds_forwarding(self):
         async def go():
             o, a, log, task, _ = await started()

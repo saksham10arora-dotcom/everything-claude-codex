@@ -22,7 +22,18 @@ for cand in "$WANT" python3 python; do
 done
 [[ $PY ]] || { echo "ECX needs $WANT (3.9+)"; exit 1; }
 if [[ "$1" == "--uninstall" ]]; then shift; exec "$PY" scripts/uninstall.py "$@"; fi
-if [[ "$*" != *--vault* ]]; then
+has_vault=false
+for arg in "$@"; do
+  case "$arg" in
+    -h|--help) exec "$PY" scripts/install.py --help ;;
+    --vault|--vault=*) has_vault=true ;;
+  esac
+done
+if [[ "$has_vault" == false ]]; then
+  if [[ ! -t 0 ]]; then
+    echo 'Non-interactive install needs --vault PATH. Run ./install.sh --help for options.' >&2
+    exit 2
+  fi
   read -r -p "Where should your vault (notes folder) live? [~/vault] " V; V=${V:-~/vault}
   read -r -p "Your first name (agents use it): " N; N=${N:-me}
   read -r -p "Add this install to the public count? One request to GitHub, nothing about you is sent. [y/N] " C
