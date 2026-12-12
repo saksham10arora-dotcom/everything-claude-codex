@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""ECX uninstaller. Takes out exactly what install.py added and keeps everything else,
-including any change you made to those settings files after installing:
+"""ECX uninstaller. Removes these ECX integrations while leaving vault data in place:
 
   - the ECX hooks in ~/.claude/settings.json, ~/.codex/hooks.json and the vault's
     .claude/settings.json and .codex/hooks.json
   - the ECX status line, the vault env values ECX set, and the vault-search MCP servers
   - the Antigravity, Cursor and OpenCode bridges (--with-agy / --with-cursor / --with-opencode)
   - settings files ECX created from nothing, once nothing else is left in them
+  - unchanged scheduled jobs for this vault and checkout
   - the skill links that point into this repo (skills you added yourself stay)
 
 The *.ecx-bak copies install.py saved are left where they are, as a record of your
@@ -20,12 +20,15 @@ import argparse
 import json
 import os
 import re
+import shlex
+import shutil
 import stat
 
 if __package__:
-    from . import ecx_search
+    from . import ecx_search, install
 else:
     import ecx_search
+    import install
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
@@ -230,6 +233,31 @@ def remove_link(link):
         os.unlink(link)
 
 
+def remove_cron(vault):
+    if not shutil.which("crontab"):
+        return
+    cur = install.read_crontab()
+    if not cur:
+        return
+    data = os.path.join(HOME, ".ecx", "index")
+    # Search may have been installed after the initial cron setup.
+    generated = {line for python in (install.PY, ecx_search.interpreter(HOME))
+                 for line in install.cron_jobs(vault, data, python).values()}
+    kept = []
+    for raw in cur.splitlines(keepends=True):
+        line = raw.rstrip("\r\n")
+        if line in generated:
+            say("-", f"{'would remove' if DRY else 'removing'} crontab line: {line}")
+            continue
+        if (not line.lstrip().startswith("#") and f"ECX_VAULT={shlex.quote(vault)} " in line
+                and ("/vault-search/" in line or "/jobs/tracker_staleness.py" in line)):
+            say("!", f"Cron job left in place (use crontab -e to remove it): {line}")
+        kept.append(raw)
+    updated = "".join(kept)
+    if not DRY and updated != cur:
+        install.write_crontab(cur, updated)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--vault", default=os.path.join(HOME, "vault"))
@@ -243,6 +271,8 @@ def main():
     print(f"\nECX: uninstalling\n  vault: {vault}\n")
     if DRY:
         print("  DRY RUN: nothing below is changed on disk.\n")
+
+    remove_cron(vault)
 
     # 1. Settings files: only ECX's own entries come out
     print("Settings")

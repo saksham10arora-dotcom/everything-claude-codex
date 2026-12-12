@@ -935,6 +935,7 @@ class InstallReruns(unittest.TestCase):
         bin_dir = os.path.join(self.home, "bin")
         os.makedirs(bin_dir)
         tab = os.path.join(self.home, "crontab.txt")
+        open(tab, "w").close()  # crontab -l succeeds with an empty table
         fake = os.path.join(bin_dir, "crontab")
         with open(fake, "w") as f:      # a stand-in crontab that keeps the table in a file
             f.write(f'#!/bin/sh\nif [ "$1" = "-l" ]; then cat "{tab}" 2>/dev/null; else cat > "{tab}"; fi\n')

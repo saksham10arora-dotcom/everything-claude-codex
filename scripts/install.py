@@ -188,6 +188,66 @@ def count_install(marker, opener=None):
     return True
 
 
+def cron_jobs(vault, data, search_py):
+    """Keep the exact schedule and command in sync with uninstall, including quoting."""
+    sq = shlex.quote   # a vault in iCloud ("Mobile Documents") has spaces in its path
+    envs = f"ECX_VAULT={sq(vault)} ECX_DATA={sq(data)}"
+    log = lambda name: sq(os.path.join(data, name))
+    return {
+        "vault-search/ingest.py": f"30 20 * * * {envs} {sq(search_py)} {sq(ECX + '/vault-search/ingest.py')} >> {log('ingest.log')} 2>&1",
+        "vault-search/lightrag_ingest.py": f"0 21 * * * {envs} {sq(search_py)} {sq(ECX + '/vault-search/lightrag_ingest.py')} --folder research personal projects >> {log('lightrag.log')} 2>&1",
+        "vault-search/multimodal_ingest.py": f"0 22 * * * {envs} {sq(search_py)} {sq(ECX + '/vault-search/multimodal_ingest.py')} >> {log('images.log')} 2>&1",
+        "jobs/tracker_staleness.py": f"0 9 * * * ECX_VAULT={sq(vault)} {sq(PY)} {sq(ECX + '/jobs/tracker_staleness.py')} >> {log('staleness.log')} 2>&1",
+    }
+
+
+def read_crontab():
+    result = subprocess.run(["crontab", "-l"], capture_output=True, env={**os.environ, "LC_ALL": "C"})
+    if result.returncode == 0:
+        return os.fsdecode(result.stdout)  # round-trip even non-UTF-8 user comments
+    if result.returncode == 1 and not result.stdout and b"no crontab for " in result.stderr:
+        return ""
+    say("!", "crontab -l failed. Leaving scheduled jobs unchanged. Check your cron permissions.")
+    return None
+
+
+def write_crontab(original, updated):
+    # crontab replaces the whole table. Don't clobber another edit made since our read.
+    if read_crontab() != original:
+        sys.exit("Could not confirm the original crontab. Check crontab -l and retry.")
+    subprocess.run(["crontab", "-"], input=os.fsencode(updated), check=True)
+
+
+def add_cron(vault, data, search_py):
+    cur = read_crontab()
+    if cur is None:
+        return
+    jobs = cron_jobs(vault, data, search_py)
+    here = f"ECX_VAULT={shlex.quote(vault)} "
+    index = f"ECX_DATA={shlex.quote(data)} "
+    existing = set()
+    for line in cur.splitlines():
+        if line.lstrip().startswith("#") or "ECX_VAULT=" not in line:
+            continue
+        if here not in line:
+            if index in line:
+                say("!", "Search jobs for another vault use this index. No jobs added. Check crontab -l.")
+                return
+            continue
+        # Keep a custom schedule, even when the Python used for install has changed.
+        for key in jobs:
+            if shlex.quote(os.path.join(ECX, key)) + " " in line:
+                existing.add(key)
+    new = [line for key, line in jobs.items() if key not in existing]
+    if DRY:
+        for line in new:
+            say("+", f"would add crontab line: {line}")
+    elif new:
+        sep = "\n" if cur and not cur.endswith("\n") else ""
+        write_crontab(cur, cur + sep + "\n".join(new) + "\n")
+    say("+", f"{len(new)} nightly jobs {'would be ' if DRY else ''}added (crontab -l to see them)")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--vault", default=os.path.join(HOME, "vault"))
@@ -388,24 +448,8 @@ def main():
         say("i", "no crontab on this system (Windows has none), so the nightly jobs were not added")
     elif a.with_cron:
         print("Nightly jobs")
-        sq = shlex.quote   # a vault in iCloud ("Mobile Documents") has spaces in its path
-        envs = f"ECX_VAULT={sq(vault)} ECX_DATA={sq(data)}"
-        log = lambda name: sq(os.path.join(data, name))
-        jobs = {
-            "ingest.py": f"30 20 * * * {envs} {sq(search_py)} {sq(ECX + '/vault-search/ingest.py')} >> {log('ingest.log')} 2>&1",
-            "lightrag_ingest.py": f"0 21 * * * {envs} {sq(search_py)} {sq(ECX + '/vault-search/lightrag_ingest.py')} --folder research personal projects >> {log('lightrag.log')} 2>&1",
-            "multimodal_ingest.py": f"0 22 * * * {envs} {sq(search_py)} {sq(ECX + '/vault-search/multimodal_ingest.py')} >> {log('images.log')} 2>&1",
-            "tracker_staleness.py": f"0 9 * * * ECX_VAULT={sq(vault)} {sq(PY)} {sq(ECX + '/jobs/tracker_staleness.py')} >> {log('staleness.log')} 2>&1",
-        }
         mkdir(data)
-        cur = subprocess.run(["crontab", "-l"], capture_output=True, text=True).stdout
-        new = [line for key, line in jobs.items() if f"/{key}" not in cur]
-        if DRY:
-            for line in new:
-                say("+", f"would add crontab line: {line}")
-        elif new:
-            subprocess.run(["crontab", "-"], input=cur.rstrip("\n") + "\n" + "\n".join(new) + "\n", text=True, check=True)
-        say("+", f"{len(new)} nightly jobs {'would be ' if DRY else ''}added (crontab -l to see them)")
+        add_cron(vault, data, search_py)
 
     if a.with_phone:
         print("Phone vault")

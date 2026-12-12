@@ -35,6 +35,71 @@ class InstallFlow(unittest.TestCase):
         self.python.write_text('#!/bin/sh\n[ "$1 $2 $3" = "-m pip install" ] || exit 7\nexit "${PIP_RESULT:-0}"\n')
         self.python.chmod(0o700)
 
+    def fake_crontab(self):
+        tab = self.home / "tab"
+        tab.write_bytes(b"")
+        cron = self.home / "crontab"
+        cron.write_text("""#!/bin/sh
+if [ "$1" = -l ]; then
+    if [ -n "$FAIL_READ" ]; then echo 'permission denied' >&2; exit 1; fi
+    cat "$HOME/tab"
+elif [ "$1" = - ]; then
+    cat > "$HOME/tab"
+else
+    exit 2
+fi
+""")
+        cron.chmod(0o700)
+        self.env["PATH"] = str(self.home) + os.pathsep + self.env["PATH"]
+        return tab
+
+    def test_cron_undo_only_exact_jobs_for_this_vault(self):
+        tab = self.fake_crontab()
+        original = b"# \xff user jobs\n\n0 9 * * * /opt/ingest.py\n"
+        tab.write_bytes(original)
+        self.install("--with-cron")
+        before = tab.read_bytes()
+        self.assertTrue(before.startswith(original))
+        jobs = before[len(original):].decode().splitlines()
+        self.assertEqual(len(jobs), 4)
+        other = jobs[0].replace(str(self.vault), str(self.home / "other"))
+        with tab.open("ab") as f:
+            f.write((other + "\n").encode())
+        saved = tab.read_bytes()
+        args = ("--uninstall", "--vault", self.vault)
+        preview = self.invoke(*args, "--dry-run").stdout
+        for job in jobs:
+            self.assertIn(job, preview)
+        self.assertEqual(tab.read_bytes(), saved)
+        self.invoke(*args)
+        self.assertEqual(tab.read_bytes(), original + (other + "\n").encode())
+
+    def test_keep_custom_cron_and_warn_about_shared_index(self):
+        tab = self.fake_crontab()
+        self.install("--with-cron")
+        jobs = tab.read_text().splitlines()
+        weekend = "0 14 * * 6 " + jobs[0].split(None, 5)[5]
+        tab.write_text(weekend + "\n")
+        self.install("--with-cron")
+        self.assertEqual(tab.read_text().splitlines(), [weekend] + jobs[1:])
+        before = tab.read_bytes()
+        result = self.invoke("--vault", self.home / "other", "--name", "Ada", "--with-cron")
+        self.assertIn("another vault", result.stdout)
+        self.assertEqual(tab.read_bytes(), before)
+        out = self.invoke("--uninstall", "--vault", self.vault).stdout
+        self.assertIn(weekend, out)
+        self.assertIn("crontab -e", out)
+        self.assertEqual(tab.read_text(), weekend + "\n")
+
+    def test_failed_cron_read_never_replaces_table(self):
+        tab = self.fake_crontab()
+        original = b"0 9 * * * /opt/my-job\n"
+        tab.write_bytes(original)
+        self.env["FAIL_READ"] = "1"
+        self.assertIn("crontab -l", self.install("--with-cron").stdout)
+        self.assertIn("crontab -l", self.invoke("--uninstall", "--vault", self.vault).stdout)
+        self.assertEqual(tab.read_bytes(), original)
+
     def test_noninteractive_help_and_missing_vault(self):
         for flag in ("--help", "-h"):
             self.assertIn("--with-search", self.invoke(flag).stdout)
