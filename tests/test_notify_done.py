@@ -67,7 +67,7 @@ class Notify(unittest.TestCase):
         self.assertIsNone(self.send("linux", notify_send=None))
 
     def test_other_platforms_do_nothing(self):
-        self.assertIsNone(self.send("win32"))
+        self.assertIsNone(self.send("freebsd13"))
 
 
 if __name__ == "__main__":
