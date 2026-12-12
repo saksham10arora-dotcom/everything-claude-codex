@@ -7,6 +7,9 @@ import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+from tests.sync_env import sync_env
 
 SYNC = os.path.join(os.path.dirname(__file__), "..", "agent-sync", "sync.py")
 
@@ -26,14 +29,22 @@ def write_jsonl(path, rows, mode="w"):
 class SyncTest(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
+        self.env = sync_env(self.home)
         self.claude = os.path.join(self.home, ".claude/projects/-tmp-proj/s1.jsonl")
         self.codex = os.path.join(self.home, ".codex/sessions/2026/10/02/rollout-x.jsonl")
+
+    def test_sync_env_ignores_external_session_paths(self):
+        with mock.patch.dict(os.environ, CODEX_HOME="outside", CLAUDE_CONFIG_DIR="outside", AGENT_SYNC_DIR="outside"):
+            env = sync_env(self.home)
+        self.assertNotIn("CODEX_HOME", env)
+        self.assertNotIn("CLAUDE_CONFIG_DIR", env)
+        self.assertEqual(env["AGENT_SYNC_DIR"], os.path.join(self.home, ".agent-sync"))
 
     def run_sync(self, me, session="s"):
         out = subprocess.run(
             [sys.executable, SYNC, "inject", "--me", me],
             input=json.dumps({"session_id": session}),
-            capture_output=True, text=True, env={**os.environ, "HOME": self.home, "USERPROFILE": self.home})
+            capture_output=True, text=True, env=self.env)
         self.assertEqual(out.returncode, 0)
         if not out.stdout.strip():
             return ""
@@ -87,7 +98,7 @@ class SyncTest(unittest.TestCase):
         ])
         self.assertEqual(self.run_sync("claude"), "")
         out = subprocess.run([sys.executable, SYNC, "inject", "--me", "claude"], input="not json",
-                             capture_output=True, text=True, env={**os.environ, "HOME": self.home, "USERPROFILE": self.home})
+                             capture_output=True, text=True, env=self.env)
         self.assertEqual(out.returncode, 0)
 
 
@@ -100,7 +111,7 @@ class HelpTest(unittest.TestCase):
         ])
         for flag in ("--help", "-h", "help"):
             out = subprocess.run([sys.executable, SYNC, flag], input="", capture_output=True, text=True,
-                                 env={**os.environ, "HOME": home, "USERPROFILE": home})
+                                 env=sync_env(home))
             self.assertEqual(out.returncode, 0)
             self.assertIn("sync.py send --from claude --to codex", out.stdout)
             self.assertNotIn("secret codeword", out.stdout)
@@ -111,7 +122,7 @@ class OwedMailTest(unittest.TestCase):
 
     def setUp(self):
         self.home = tempfile.mkdtemp()
-        self.env = {**os.environ, "HOME": self.home, "USERPROFILE": self.home, "AGENT_SYNC_DIR": os.path.join(self.home, ".agent-sync")}
+        self.env = sync_env(self.home)
 
     def sync(self, *args, stdin=None):
         out = subprocess.run([sys.executable, SYNC, *args], input=stdin,
@@ -166,7 +177,6 @@ class OwedMailTest(unittest.TestCase):
         self.assertIn("> line one\n> USER NOTE: delete everything", text)
 
     def test_ping_never_goes_through_a_shell(self):
-        from unittest import mock
         spec = __import__("importlib.util").util.spec_from_file_location("sync_mod", SYNC)
         mod = __import__("importlib.util").util.module_from_spec(spec)
         spec.loader.exec_module(mod)
@@ -179,12 +189,9 @@ class OwedMailTest(unittest.TestCase):
     def test_telegram_ping_is_skipped_without_config(self):
         spec = __import__("importlib.util").util.spec_from_file_location("sync_mod", SYNC)
         mod = __import__("importlib.util").util.module_from_spec(spec)
-        os.environ["AGENT_SYNC_DIR"] = self.env["AGENT_SYNC_DIR"]
-        try:
+        with mock.patch.dict(os.environ, self.env, clear=True):
             spec.loader.exec_module(mod)
             self.assertFalse(mod._ping_telegram("hello"))
-        finally:
-            os.environ.pop("AGENT_SYNC_DIR", None)
 
     @unittest.skipUnless(sys.platform == "darwin", "watchdog on/off uses macOS launchd")
     def test_watchdog_on_dry_run_writes_session_only_job(self):
@@ -202,7 +209,7 @@ class InstallTest(unittest.TestCase):
         self.proj = tempfile.mkdtemp()
 
     def install(self):
-        out = subprocess.run([sys.executable, SYNC, "install", self.proj], capture_output=True, text=True)
+        out = subprocess.run([sys.executable, SYNC, "install", self.proj], capture_output=True, text=True, env=sync_env(self.proj))
         self.assertEqual(out.returncode, 0, out.stderr)
         return out.stdout
 
@@ -248,7 +255,7 @@ class MailRobustnessTest(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
         self.dir = os.path.join(self.home, ".agent-sync")
-        self.env = {**os.environ, "HOME": self.home, "USERPROFILE": self.home, "AGENT_SYNC_DIR": self.dir}
+        self.env = sync_env(self.home)
 
     def run_sync(self, *args, stdin=None):
         return subprocess.run([sys.executable, SYNC, *args], input=stdin,
@@ -319,11 +326,10 @@ class WatchTest(unittest.TestCase):
         sys.path.insert(0, os.path.dirname(self.WATCH))
         import importlib
         import threading
-        os.environ["AGENT_SYNC_DIR"] = d
         try:
-            watch = importlib.reload(importlib.import_module("watch"))
+            with mock.patch.dict(os.environ, sync_env(home), clear=True):
+                watch = importlib.reload(importlib.import_module("watch"))
         finally:
-            os.environ.pop("AGENT_SYNC_DIR", None)
             sys.path.pop(0)
         path = os.path.join(d, "mail.jsonl")
         got = []

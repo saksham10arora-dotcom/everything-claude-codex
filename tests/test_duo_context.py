@@ -6,12 +6,13 @@ from datetime import datetime, timezone
 from unittest import mock
 
 from duo import context
+from tests.sync_env import sync_env
 
 
 class Context(unittest.TestCase):
     def brief(self, **env):
         home = tempfile.mkdtemp()
-        with mock.patch.dict(os.environ, {"HOME": home, "USERPROFILE": home, **env}):
+        with mock.patch.dict(os.environ, {**sync_env(home), **env}, clear=True):
             return context.brief("Claude", "Codex", "fix the bug", "Saksham", "/w/.duo/r1")
 
     def test_brief_has_no_roles(self):
@@ -54,14 +55,14 @@ class Context(unittest.TestCase):
 
     def test_catchup_does_not_touch_cursors(self):
         home = self._fake_home()
-        with mock.patch.dict(os.environ, {"HOME": home, "USERPROFILE": home}):
+        with mock.patch.dict(os.environ, sync_env(home), clear=True):
             out = context.catchup()
         self.assertIn("hello number", out)
         self.assertFalse(os.path.exists(os.path.join(home, ".agent-sync")))
 
     def test_catchup_truncates(self):
         home = self._fake_home()
-        with mock.patch.dict(os.environ, {"HOME": home, "USERPROFILE": home}):
+        with mock.patch.dict(os.environ, sync_env(home), clear=True):
             out = context.catchup(limit_chars=100)
         self.assertLessEqual(len(out), 100)
 
