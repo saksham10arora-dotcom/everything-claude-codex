@@ -6,7 +6,7 @@ import os
 import re
 import shlex
 
-from duo.agents import Agent, Approval, short, summarize
+from duo.agents import Agent, Approval, command, short, summarize
 from duo.policy import Request, unwrap
 
 LINKED = ("auth.json", "config.toml", "AGENTS.md", "skills")  # never rules/, hooks.json, sessions/
@@ -128,7 +128,7 @@ class CodexAgent(Agent):
         self._reader = None
 
     def _cmd(self, home):
-        exe = shlex.split(os.environ.get("ECX_DUO_CODEX_BIN", "codex"))
+        exe = command(os.environ.get("ECX_DUO_CODEX_BIN", "codex"))
         # plugins off: their MCP servers cannot take a per-server approval setting, so their calls could skip cards
         cmd = exe + ["app-server", "-c", "features.codex_hooks=false", "-c", "features.plugins=false",
                      "-c", 'apps._default.default_tools_approval_mode="prompt"']

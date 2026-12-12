@@ -4,6 +4,9 @@
 #   ecx duo "goal" [duo options]     start Claude + Codex on a goal in the background; prints the live link
 #   ecx duo --fg "goal" [options]    same, but stay in the foreground (Ctrl-C stops)
 #   ecx trust                        let "tests before done" run this repo's test command
+#   ecx doctor [--json]              check every ECX part and print the fix for anything broken
+#   ecx --version                    print the ECX version
+#   ecx help                         show this help
 #
 # Settings: ~/.config/ecx/env (KEY=value lines, e.g. ECX_VAULT, ECX_USER) and ~/.config/ecx/protected.
 # Work folder: the current folder if it is a clean git repo outside your vault; otherwise ~/Desktop/duo-runs
@@ -13,6 +16,8 @@ ECX="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")/.." && pwd)
 # Optional per-user settings, not in the repo, so shellcheck can't follow it.
 # shellcheck source=/dev/null
 [ -f "$HOME/.config/ecx/env" ] && { set -a; . "$HOME/.config/ecx/env"; set +a; }
+
+usage() { sed -n '2,13p' "$ECX/bin/ecx" | sed 's/^# \{0,1\}//'; }
 
 pick_workdir() {
   local here vault
@@ -64,5 +69,16 @@ case "${1:-}" in
   trust)
     exec python3 "$ECX/hooks/tests_before_done.py" --trust "$(pwd)"
     ;;
-  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  doctor)
+    shift
+    exec python3 "$ECX/scripts/doctor.py" "$@"
+    ;;
+  -V|--version|version)
+    echo "ecx $(cat "$ECX/VERSION")"
+    ;;
+  -h|--help|help)
+    usage
+    ;;
+  "") usage; exit 1 ;;
+  *) echo "ecx: unknown command '$1'" >&2; usage >&2; exit 1 ;;
 esac
