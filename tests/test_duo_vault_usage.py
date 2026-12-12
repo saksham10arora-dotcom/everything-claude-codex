@@ -8,7 +8,7 @@ from duo.claude_agent import parse_line
 from duo.codex_agent import parse_notification
 from duo.orchestrator import Limits
 from duo.policy import Ctx, Request, classify
-from tests.duo_fakes import make, tick
+from tests.duo_fakes import CleanEnv, make, tick
 
 WORK = os.path.realpath(tempfile.mkdtemp())
 VAULT = os.path.realpath(tempfile.mkdtemp())
@@ -19,7 +19,7 @@ def bash(cmd):
     return classify(Request("claude", "bash", {"command": cmd}), c)[0]
 
 
-class VaultReads(unittest.TestCase):
+class VaultReads(CleanEnv):
     def test_read_only_commands_in_vault_allowed(self):
         self.assertEqual(bash(f"cd {VAULT}; sed -n 1,120p personal/a.md; echo ====; head -25 b.md"), "allow")
         self.assertEqual(bash(f'cd {VAULT}; grep -rli "edunomix" . --include=*.md 2>/dev/null | head -5'), "allow")
@@ -33,7 +33,7 @@ class VaultReads(unittest.TestCase):
         self.assertEqual(bash("cd /etc && cat hosts"), "card")
 
 
-class Usage(unittest.TestCase):
+class Usage(CleanEnv):
     def test_claude_rate_limit_event(self):
         ev = parse_line({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "unifiedWindows": {
             "five_hour": {"utilization": 0.42, "resetsAt": 1}, "seven_day": {"utilization": 0.05, "resetsAt": 2}}}})

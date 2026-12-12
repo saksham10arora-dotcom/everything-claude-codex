@@ -2,11 +2,30 @@
 import asyncio
 import os
 import tempfile
+import unittest
+from unittest import mock
 
 from duo.agents import Agent, Approval, summarize
 from duo.events import EventLog
 from duo.orchestrator import Limits, Orchestrator
 from duo.policy import Ctx
+
+
+class CleanEnv(unittest.TestCase):
+    """A test case that runs without the user's own ECX_* settings.
+
+    bin/ecx loads ~/.config/ecx/env into the shell, so a machine with ECX_DUO_AUTOAPPROVE=1
+    (or its own ECX_VAULT) would otherwise change what duo does under test. Tests that need a
+    setting patch it in themselves.
+    """
+
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch.dict(os.environ)
+        patch.start()
+        self.addCleanup(patch.stop)
+        for key in [k for k in os.environ if k.startswith("ECX_")]:
+            del os.environ[key]
 
 
 class FakeAgent(Agent):
