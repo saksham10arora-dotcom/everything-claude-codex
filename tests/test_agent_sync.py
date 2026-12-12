@@ -91,6 +91,21 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(out.returncode, 0)
 
 
+class HelpTest(unittest.TestCase):
+    def test_help_prints_usage_not_the_other_agents_chat(self):
+        home = tempfile.mkdtemp()
+        write_jsonl(os.path.join(home, ".codex/sessions/2026/10/02/rollout-x.jsonl"), [
+            {"type": "session_meta", "timestamp": ts(5), "payload": {"cwd": "/tmp/proj", "source": "vscode"}},
+            {"type": "realtime_item", "timestamp": ts(4), "payload": {"type": "transcript_segment", "role": "user", "text": "secret codeword"}},
+        ])
+        for flag in ("--help", "-h", "help"):
+            out = subprocess.run([sys.executable, SYNC, flag], input="", capture_output=True, text=True,
+                                 env={**os.environ, "HOME": home, "USERPROFILE": home})
+            self.assertEqual(out.returncode, 0)
+            self.assertIn("sync.py send --from claude --to codex", out.stdout)
+            self.assertNotIn("secret codeword", out.stdout)
+
+
 class OwedMailTest(unittest.TestCase):
     """A reply stays owed until it is answered on its thread, whatever the read markers say."""
 
