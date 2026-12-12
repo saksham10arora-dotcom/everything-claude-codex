@@ -17,8 +17,8 @@ TAIL = 2_000_000
 
 # Windows toast. The text arrives in environment variables and is read here as
 # data, never pasted into the script, so quotes, $ and backticks are harmless.
-# 'powershell' is Windows PowerShell 5.1, which ships with Windows 10 and 11
-# and can load the Windows.UI.Notifications API.
+# This is Windows PowerShell 5.1 (powershell.exe), which ships with Windows 10
+# and 11 and can load the Windows.UI.Notifications API.
 WINDOWS_TOAST_PS = (
     "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null;"
     "$x = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02);"
@@ -29,6 +29,11 @@ WINDOWS_TOAST_PS = (
     "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("
     "'{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe').Show($n)"
 )
+
+
+# Full path, so a powershell.exe in the current folder is never started instead
+# (with a bare name, Windows looks in the current folder before System32).
+POWERSHELL = os.environ.get("SystemRoot", r"C:\Windows") + r"\System32\WindowsPowerShell\v1.0\powershell.exe"
 
 
 def parse_quiet_hours(value):
@@ -113,12 +118,13 @@ def notify(title, subtitle, body):
         # PowerShell takes a few hundred ms to start: launch it and don't wait.
         env = dict(os.environ, ECX_TOAST_TITLE=title, ECX_TOAST_BODY=f"{subtitle}: {body}")
         subprocess.Popen(
-            ["powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
+            [POWERSHELL, "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
              "-Command", WINDOWS_TOAST_PS],
             env=env,
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
+
 
 if __name__ == "__main__":
     try:

@@ -25,7 +25,7 @@ class WindowsToast(unittest.TestCase):
         popen.assert_called_once()
         run.assert_not_called()  # run() would block until PowerShell exits
         cmd = popen.call_args.args[0]
-        self.assertEqual(cmd[0], "powershell")
+        self.assertTrue(cmd[0].endswith(r"\WindowsPowerShell\v1.0\powershell.exe"))
         self.assertIn("-NoProfile", cmd)
         self.assertIn("Windows.UI.Notifications", cmd[-1])
 
