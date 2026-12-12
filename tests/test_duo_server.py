@@ -99,7 +99,8 @@ class Server(unittest.TestCase):
         self.assertEqual(self.orch.calls, [])
 
     def test_plan_endpoint(self):
-        open(os.path.join(self.rd, "plan.md"), "w").write("- [ ] a")
+        with open(os.path.join(self.rd, "plan.md"), "w") as f:
+            f.write("- [ ] a")
         self.assertEqual(self.get("/plan").read().decode(), "- [ ] a")
 
     def test_binds_localhost_only(self):
