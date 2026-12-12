@@ -214,10 +214,24 @@ def _mail_lock():
     with open(MAIL + ".lock", "a") as lock:
         try:
             import fcntl
+        except ImportError:   # Windows: no flock, so lock the file's first byte with msvcrt
+            fcntl = None
+        if fcntl:
             fcntl.flock(lock, fcntl.LOCK_EX)
-        except ImportError:   # Windows: no flock; sends there are rare enough to go unlocked
-            pass
-        yield
+            yield
+            return
+        import msvcrt
+        lock.seek(0)
+        try:
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)   # retries for about 10 seconds
+        except OSError:   # still held after that: send anyway, as before, rather than hang
+            yield
+            return
+        try:
+            yield
+        finally:
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def _render(m):

@@ -316,6 +316,22 @@ class MailRobustnessTest(unittest.TestCase):
         self.assertFalse(os.path.exists(old))
         self.assertTrue(os.path.exists(os.path.join(self.dir, "claude-new.json")))
 
+    def test_mail_lock_uses_msvcrt_where_there_is_no_fcntl(self):
+        # Windows has no fcntl. Without a lock there, parallel sends got the same id.
+        import types
+        from unittest import mock
+        spec = __import__("importlib.util").util.spec_from_file_location("sync_mod", SYNC)
+        mod = __import__("importlib.util").util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        calls = []
+        fake = types.SimpleNamespace(LK_LOCK=1, LK_UNLCK=0, locking=lambda fd, mode, n: calls.append(mode))
+        with mock.patch.dict(sys.modules, {"fcntl": None, "msvcrt": fake}), \
+                mock.patch.object(mod, "STATE_DIR", self.dir), \
+                mock.patch.object(mod, "MAIL", os.path.join(self.dir, "mail.jsonl")):
+            with mod._mail_lock():
+                self.assertEqual(calls, [fake.LK_LOCK])
+        self.assertEqual(calls, [fake.LK_LOCK, fake.LK_UNLCK])
+
 
 class WatchTest(unittest.TestCase):
     WATCH = os.path.join(os.path.dirname(__file__), "..", "agent-sync", "watch.py")
