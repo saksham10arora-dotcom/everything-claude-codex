@@ -94,18 +94,21 @@ class Hooks(unittest.TestCase):
         self.env = {"ECX_VAULT": self.vault}
 
     def test_session_context_injects_hot(self):
-        open(os.path.join(self.vault, ".remember", "hot.md"), "w").write("## WHO\nAda, builds robots\n")
+        with open(os.path.join(self.vault, ".remember", "hot.md"), "w") as f:
+            f.write("## WHO\nAda, builds robots\n")
         out = json.loads(run(os.path.join(HOOKS, "session_context.sh"), {}, self.env, "bash"))
         self.assertIn("Ada, builds robots", out["hookSpecificOutput"]["additionalContext"])
 
     def test_inbox_nudge_lists_files(self):
-        open(os.path.join(self.vault, "inbox", "met-adi.md"), "w").write("met Adi")
+        with open(os.path.join(self.vault, "inbox", "met-adi.md"), "w") as f:
+            f.write("met Adi")
         out = json.loads(run(os.path.join(HOOKS, "inbox_nudge.sh"), {}, self.env, "bash"))
         self.assertIn("met-adi.md", out["hookSpecificOutput"]["additionalContext"])
 
     def test_archive_moves_now_into_today(self):
         now = os.path.join(self.vault, ".remember", "now.md")
-        open(now, "w").write("## 10:00\nshipped it\n")
+        with open(now, "w") as f:
+            f.write("## 10:00\nshipped it\n")
         run(os.path.join(HOOKS, "archive_now.sh"), {}, self.env, "bash")
         self.assertEqual(os.path.getsize(now), 0)
         today = [f for f in os.listdir(os.path.join(self.vault, ".remember")) if f.startswith("today-")]
@@ -113,7 +116,8 @@ class Hooks(unittest.TestCase):
 
     def test_ai_tell_guard_flags_em_dash(self):
         post = os.path.join(self.vault, "content", "post.md")
-        open(post, "w", encoding="utf-8").write("fast \u2014 and cheap")
+        with open(post, "w", encoding="utf-8") as f:
+            f.write("fast \u2014 and cheap")
         out = run(os.path.join(HOOKS, "ai_tell_guard.sh"), {"tool_input": {"file_path": post}}, self.env, "bash")
         self.assertIn("em dash", out)
 
