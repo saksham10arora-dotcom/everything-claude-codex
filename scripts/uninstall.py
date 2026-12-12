@@ -71,10 +71,13 @@ def strip_hooks(cfg):
     hooks = cfg.get("hooks")
     if not isinstance(hooks, dict):
         return 0
+    emptied = False
     for event in list(hooks):
-        groups = hooks[event] if isinstance(hooks[event], list) else []
+        if not isinstance(hooks[event], list):
+            continue                               # not a list we understand: leave it
         kept_groups = []
-        for g in groups:
+        before = removed
+        for g in hooks[event]:
             entries = g.get("hooks", []) if isinstance(g, dict) else []
             kept = [h for h in entries if not (isinstance(h, dict) and is_ecx_command(h.get("command")))]
             removed += len(entries) - len(kept)
@@ -82,11 +85,12 @@ def strip_hooks(cfg):
                 kept_groups.append({**g, "hooks": kept})
             elif not entries:
                 kept_groups.append(g)              # not a hook group we understand: leave it
-        if kept_groups:
-            hooks[event] = kept_groups
+        if kept_groups or removed == before:       # an event the user left empty stays as it was
+            hooks[event] = kept_groups if removed > before else hooks[event]
         else:
             del hooks[event]
-    if not hooks:
+            emptied = True
+    if not hooks and emptied:                      # a "hooks": {} the user already had stays
         del cfg["hooks"]
     return removed
 
@@ -153,12 +157,15 @@ def strip_cursor(cfg):
     n = 0
     hooks = cfg.get("hooks")
     if isinstance(hooks, dict):
+        emptied = False
         for event in list(hooks):
             if isinstance(hooks[event], list):
-                n += drop_ecx(hooks[event])
-                if not hooks[event]:
+                dropped = drop_ecx(hooks[event])
+                n += dropped
+                if dropped and not hooks[event]:
                     del hooks[event]
-        if not hooks:
+                    emptied = True
+        if not hooks and emptied:
             del cfg["hooks"]
             if cfg == {"version": 1}:
                 cfg.clear()
@@ -168,6 +175,26 @@ def strip_cursor(cfg):
 def strip_claude(cfg):
     n = strip_hooks(cfg)
     return ([f"{n} hook{'s' if n != 1 else ''}"] if n else []) + strip_other(cfg)
+
+
+def restore_empty(cfg, path):
+    """Put back empty keys the user had before install (from the .ecx-bak copy) that stripping dropped."""
+    try:
+        with open(path + ".ecx-bak") as f:
+            before = json.load(f)
+    except (OSError, ValueError):
+        return
+    if not isinstance(before, dict):
+        return
+    for key, value in before.items():
+        if isinstance(value, dict) and key not in cfg and all(v in ({}, []) for v in value.values()):
+            cfg[key] = value                       # also {} itself, or {"Stop": []}
+        elif value == [] and key not in cfg:
+            cfg[key] = value
+        elif isinstance(value, dict) and isinstance(cfg.get(key), dict):
+            for sub, inner in value.items():
+                if inner in ({}, []) and sub not in cfg[key]:
+                    cfg[key][sub] = inner
 
 
 def clean_file(path, strip=strip_claude):
@@ -184,6 +211,8 @@ def clean_file(path, strip=strip_claude):
     if not isinstance(cfg, dict):
         return
     what = ", ".join(strip(cfg))
+    if what:
+        restore_empty(cfg, path)
     if created and not cfg:
         if DRY:
             say("-", f"would remove {short(path)} (ECX created it and nothing else is in it)")
