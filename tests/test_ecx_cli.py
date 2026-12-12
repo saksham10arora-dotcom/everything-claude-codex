@@ -14,7 +14,7 @@ ECX = os.path.join(ROOT, "bin", "ecx")
 def run(*args):
     home = tempfile.mkdtemp()   # no ~/.config/ecx/env from the person running the tests
     env = {k: v for k, v in os.environ.items() if not k.startswith("ECX_")}
-    env["HOME"] = home
+    env["HOME"] = env["USERPROFILE"] = home
     return subprocess.run([BASH, ECX, *args], capture_output=True, text=True, env=env, timeout=60)
 
 
