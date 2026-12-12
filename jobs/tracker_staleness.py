@@ -6,11 +6,15 @@ If any tracker > STALE_DAYS without update, drops an alert in inbox/.
 """
 
 import os
+import sys
 import time
 from datetime import datetime
 
 ECX_VAULT = os.path.expanduser(os.environ.get("ECX_VAULT", "~/vault"))   # your notes folder
-ECX_DATA = os.path.expanduser(os.environ.get("ECX_DATA", "~/.ecx/index"))  # where indexes live
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+import ecx_search  # noqa: E402  (stdlib only, shared with the installer)
+
+ECX_DATA = ecx_search.data_dir(os.path.expanduser("~"), ECX_VAULT)  # this vault's own index
 
 VAULT = ECX_VAULT
 INBOX = f"{VAULT}/inbox"
