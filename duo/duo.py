@@ -66,7 +66,8 @@ def allow_rule_warnings(workdir):
     for name in ("settings.json", "settings.local.json"):
         p = os.path.join(workdir, ".claude", name)
         try:
-            allow = (json.load(open(p)).get("permissions") or {}).get("allow") or []
+            with open(p, encoding="utf-8") as f:
+                allow = (json.load(f).get("permissions") or {}).get("allow") or []
         except (OSError, ValueError):
             continue
         if allow:
@@ -79,9 +80,12 @@ def add_exclude(workdir):
     path = git(workdir, "rev-parse", "--git-path", "info/exclude").stdout.strip()
     path = path if os.path.isabs(path) else os.path.join(workdir, path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    lines = open(path).read().splitlines() if os.path.exists(path) else []
+    lines = []
+    if os.path.exists(path):
+        with open(path, encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
     if ".duo/" not in lines:
-        with open(path, "a") as f:
+        with open(path, "a", encoding="utf-8") as f:
             f.write(("\n" if lines and lines[-1] else "") + ".duo/\n")
 
 
@@ -99,7 +103,11 @@ def protected_paths():
     paths = [p for p in os.environ.get("ECX_PROTECTED", "").split(os.pathsep) if p]
     f = os.path.expanduser(PROTECTED_FILE)
     if os.path.isfile(f):
-        paths += [ln.strip() for ln in open(f) if ln.strip() and not ln.strip().startswith("#")]
+        try:
+            with open(f, encoding="utf-8") as fh:
+                paths += [ln.strip() for ln in fh if ln.strip() and not ln.strip().startswith("#")]
+        except UnicodeDecodeError:   # a misread path would protect nothing, so stop instead
+            raise SystemExit(f"{PROTECTED_FILE} isn't UTF-8 text. Save it as UTF-8 so duo reads the paths right.")
     out = []
     for p in paths:
         p = os.path.expanduser(p)

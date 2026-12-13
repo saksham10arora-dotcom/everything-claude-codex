@@ -97,7 +97,7 @@ class ClaudeAgent(Agent):
 
     async def start(self, brief, first_message):
         fd, path = tempfile.mkstemp(prefix="duo-claude-brief-", suffix=".md")
-        with os.fdopen(fd, "w") as f:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:   # Claude reads it as UTF-8; Windows defaults to cp1252
             f.write(brief)
         self._brief_path = path
         self.proc = await asyncio.create_subprocess_exec(
