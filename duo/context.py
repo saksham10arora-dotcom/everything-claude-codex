@@ -114,7 +114,8 @@ Rules:
         parts.append(f"\n## What you know about {user} (their own context files)\n")
         for p in files:
             try:
-                parts.append(f"### {p}\n{open(p).read()[:20000]}")
+                with open(p, encoding="utf-8", errors="replace") as f:
+                    parts.append(f"### {p}\n{f.read()[:20000]}")
             except OSError:
                 pass
     recent = catchup() if os.environ.get("ECX_DUO_CATCHUP", "1") != "0" else ""
