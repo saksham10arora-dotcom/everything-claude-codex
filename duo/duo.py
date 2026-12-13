@@ -108,6 +108,18 @@ def protected_paths():
     return out
 
 
+def stop_on_ctrl_c(loop, stop):
+    """Call stop() on the loop when Ctrl-C is pressed. Returns a function that undoes it.
+    asyncio has no signal handlers on Windows (add_signal_handler raises NotImplementedError),
+    so there it sets a plain SIGINT handler that hands stop() to the loop."""
+    try:
+        loop.add_signal_handler(signal.SIGINT, stop)
+        return lambda: loop.remove_signal_handler(signal.SIGINT)
+    except NotImplementedError:
+        old = signal.signal(signal.SIGINT, lambda *_: loop.call_soon_threadsafe(stop))
+        return lambda: signal.signal(signal.SIGINT, old)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="ecx duo", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("goal")
@@ -163,13 +175,14 @@ def main(argv=None):
         loop = asyncio.get_running_loop()
         orch.loop = loop
         url, stop = start_server(log, orch, run_dir, a.port)
-        loop.add_signal_handler(signal.SIGINT, lambda: orch.control("stop"))
+        undo_ctrl_c = stop_on_ctrl_c(loop, lambda: orch.control("stop"))
         print(f"duo is running on branch {branch}\nWatch and talk: {url}\nCtrl-C stops both agents.", flush=True)
         if not a.no_open:
             webbrowser.open(url)
         try:
             return await orch.run(a.goal)
         finally:
+            undo_ctrl_c()
             stop()
 
     status = asyncio.run(go())
