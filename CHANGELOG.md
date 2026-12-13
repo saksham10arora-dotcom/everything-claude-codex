@@ -17,7 +17,7 @@ Everything merged since 1.0.0.
 - `doctor --json` for machine-readable health output [#42] [#50] (@Suraj-codes1410).
 - doctor flags a signed-out GitHub CLI, and skipped pushes when phone sync is on [#79].
 - notify_done: quiet hours with `ECX_QUIET_HOURS`, including ranges past midnight [#46] (@jay23606), and Linux notifications with `notify-send` [#63].
-- tests_before_done: Bun and Deno projects [#47] (@jay23606), and pnpm or yarn when the repo has their lockfile [#64].
+- tests_before_done: Bun and Deno projects [#47] (@jay23606), and pnpm or yarn when the repo has their lockfile [#64], or pytest through uv or Poetry when the repo has their lockfile [#116] (@kartikbhai23).
 - Opt-in install count, and a team setup section in the README [#44].
 - `bench/duo`: duo on a hard subset of SWE-bench Verified.
 
@@ -50,7 +50,10 @@ Everything merged since 1.0.0.
   - install and doctor find the search venv's Python in `Scripts\` [#100];
   - doctor and the agent bridge print UTF-8 [#95];
   - tests_before_done tells you when the test runner is missing under cmd.exe instead of blocking [#94];
-  - ai_tell_guard matches publish folders in paths written with `\` [#97].
+  - ai_tell_guard matches publish folders in paths written with `\` [#97];
+  - secrets and protected paths written with `\` are checked too [#91];
+  - duo splits CLI commands without POSIX escapes, and doctor runs the `gh` it found [#93];
+  - doctor and install hints say `python` on Windows [#115] (@kartikbhai23).
 
 ### Security
 - The guard asks before destructive `git clean` commands [#45] [#48] (@Aaqibhafeezkhan), and before piping a download into a shell (`curl | sh`) [#62].
@@ -74,6 +77,8 @@ Everything merged since 1.0.0.
 - Temp homes in tests set `USERPROFILE` next to `HOME`, so tests on Windows don't touch the real home folder [#86].
 - CI lints Python with ruff [#68] and the shell scripts with shellcheck [#71].
 - On Windows, tests run hooks with Git Bash rather than the WSL `bash.exe` in System32 [#98], and use a directory junction where a symlink is refused [#92].
+- Tests for the remaining `statusline.sh` cases [#117] (@kartikbhai23).
+- Duo tests close the files they open [#123] (@jay23606).
 
 ## 1.0.0 (2026-11-10)
 
@@ -151,7 +156,9 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#87]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/87
 [#88]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/88
 [#90]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/90
+[#91]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/91
 [#92]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/92
+[#93]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/93
 [#94]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/94
 [#95]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/95
 [#96]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/96
@@ -163,3 +170,7 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#110]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/110
 [#111]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/111
 [#113]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/113
+[#115]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/115
+[#116]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/116
+[#117]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/117
+[#123]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/123
