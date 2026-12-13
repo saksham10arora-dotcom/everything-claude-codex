@@ -81,7 +81,7 @@ If ECX saves you time, a [star](https://github.com/saksham10arora-dotcom/everyth
 
 ## Linux and WSL
 
-ECX's Bash and Python components run on Linux and within WSL. For native Windows, see [Windows](#windows). The completion notification hook uses `osascript` on macOS and `notify-send` on Linux (install `libnotify-bin` on Ubuntu). The watchdog's automatic `launchd` service is macOS-only; on Linux and WSL, schedule `sync.py watchdog check --notify` with cron.
+ECX's Bash and Python components run on Linux and within WSL. For native Windows, see [Windows](#windows). The completion notification hook uses `osascript` on macOS, `notify-send` on Linux (install `libnotify-bin` on Ubuntu) and PowerShell on Windows. The watchdog's automatic `launchd` service is macOS-only; on Linux and WSL, schedule `sync.py watchdog check --notify` with cron.
 
 See the [Linux and WSL setup guide](docs/linux-wsl.md) for prerequisites, installation, cron setup and WSL service notes.
 
@@ -100,11 +100,11 @@ git clone https://github.com/saksham10arora-dotcom/everything-claude-codex ~/ecx
 cd ~/ecx && ./install.sh
 ```
 
-**What works:** memory and the session hooks, agent-sync and the statusline, vault search, duo, the skills, doctor, and uninstall. Skills are linked with a directory junction when Windows refuses a symlink, so you don't need Developer Mode or admin rights.
+**What works:** memory and the session hooks, the completion notification, agent-sync and the statusline, vault search, duo, the skills, doctor, and uninstall. Skills are linked with a directory junction when Windows refuses a symlink, so you don't need Developer Mode or admin rights.
 
 **Known limits**
 - `--with-cron` adds nothing: Windows has no cron. Schedule the nightly scripts with Task Scheduler if you want them ([#106](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/106) would do it for you).
-- The watchdog's `launchd` service is macOS-only ([#107](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/107)), and the completion notification is macOS and Linux only ([#105](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/105)).
+- The watchdog's `launchd` service is macOS-only ([#107](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/107)).
 - duo links Codex's `auth.json` into its own Codex home with a symlink, which needs Developer Mode or admin rights on Windows ([#108](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/108)).
 - Phone sync (`--with-phone`) copies your session summaries and Claude's memory into the vault repo with `rsync`, which Git for Windows doesn't include. Without it, your notes still sync, but those two folders don't.
 - Hooks start Git Bash and Python on every call, which takes about 0.1 s on Windows.
