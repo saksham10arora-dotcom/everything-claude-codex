@@ -2,10 +2,9 @@
 import asyncio
 import json
 import os
-import shlex
 import tempfile
 
-from duo.agents import Agent, Approval, short, summarize
+from duo.agents import Agent, Approval, command, short, summarize
 from duo.policy import Request
 
 FLAGS = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
@@ -81,7 +80,7 @@ class ClaudeAgent(Agent):
         self._n = 0
 
     def _cmd(self, brief_path):
-        exe = shlex.split(os.environ.get("ECX_DUO_CLAUDE_BIN", "claude"))
+        exe = command(os.environ.get("ECX_DUO_CLAUDE_BIN", "claude"))
         cmd = exe + FLAGS + ["--model", self.model, "--append-system-prompt-file", brief_path]
         if self.effort:
             cmd += ["--effort", self.effort]
@@ -98,7 +97,7 @@ class ClaudeAgent(Agent):
 
     async def start(self, brief, first_message):
         fd, path = tempfile.mkstemp(prefix="duo-claude-brief-", suffix=".md")
-        with os.fdopen(fd, "w") as f:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:   # Claude reads it as UTF-8; Windows defaults to cp1252
             f.write(brief)
         self._brief_path = path
         self.proc = await asyncio.create_subprocess_exec(

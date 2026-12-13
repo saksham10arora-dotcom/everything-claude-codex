@@ -214,10 +214,24 @@ def _mail_lock():
     with open(MAIL + ".lock", "a") as lock:
         try:
             import fcntl
+        except ImportError:   # Windows: no flock, so lock the file's first byte with msvcrt
+            fcntl = None
+        if fcntl:
             fcntl.flock(lock, fcntl.LOCK_EX)
-        except ImportError:   # Windows: no flock; sends there are rare enough to go unlocked
-            pass
-        yield
+            yield
+            return
+        import msvcrt
+        lock.seek(0)
+        try:
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)   # retries for about 10 seconds
+        except OSError:   # still held after that: send anyway, as before, rather than hang
+            yield
+            return
+        try:
+            yield
+        finally:
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def _render(m):
@@ -300,8 +314,17 @@ def fmt_owed(msgs):
 def _read_env_var(path, name):
     with open(os.path.expanduser(path), encoding="utf-8") as f:
         for line in f:
-            if line.startswith(name + "="):
-                return line.split("=", 1)[1].strip().strip('"')
+            stripped = line.strip()
+            if stripped.startswith("export "):
+                stripped = stripped[len("export "):].lstrip()
+            if stripped.startswith(name + "="):
+                val = stripped.split("=", 1)[1].strip()
+                if len(val) >= 2 and (
+                    (val.startswith('"') and val.endswith('"'))
+                    or (val.startswith("'") and val.endswith("'"))
+                ):
+                    val = val[1:-1]
+                return val
     return None
 
 
@@ -599,6 +622,9 @@ def main():
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):  # None under pythonw
             stream.reconfigure(encoding="utf-8")
+    if sys.argv[1:2] in (["-h"], ["--help"], ["help"]):
+        print(__doc__.strip())   # never fall through to inject: that would print the other agent's chat
+        return
     if sys.argv[1:2] == ["install"]:
         install(os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.getcwd()))
         return
