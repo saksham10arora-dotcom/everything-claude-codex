@@ -314,8 +314,17 @@ def fmt_owed(msgs):
 def _read_env_var(path, name):
     with open(os.path.expanduser(path), encoding="utf-8") as f:
         for line in f:
-            if line.startswith(name + "="):
-                return line.split("=", 1)[1].strip().strip('"')
+            stripped = line.strip()
+            if stripped.startswith("export "):
+                stripped = stripped[len("export "):].lstrip()
+            if stripped.startswith(name + "="):
+                val = stripped.split("=", 1)[1].strip()
+                if len(val) >= 2 and (
+                    (val.startswith('"') and val.endswith('"'))
+                    or (val.startswith("'") and val.endswith("'"))
+                ):
+                    val = val[1:-1]
+                return val
     return None
 
 

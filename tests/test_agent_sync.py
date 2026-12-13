@@ -193,6 +193,35 @@ class OwedMailTest(unittest.TestCase):
             spec.loader.exec_module(mod)
             self.assertFalse(mod._ping_telegram("hello"))
 
+    def test_read_env_var_handles_export_quotes_and_indentation(self):
+        import tempfile
+        spec = __import__("importlib.util").util.spec_from_file_location("sync_mod", SYNC)
+        mod = __import__("importlib.util").util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        cases = [
+            'TELEGRAM_BOT_TOKEN="123:abc"',
+            'export TELEGRAM_BOT_TOKEN="123:abc"',
+            "TELEGRAM_BOT_TOKEN='123:abc'",
+            "  TELEGRAM_BOT_TOKEN=123:abc",
+        ]
+        for line in cases:
+            with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as tf:
+                tf.write(line + "\n")
+                tf_path = tf.name
+            try:
+                self.assertEqual(mod._read_env_var(tf_path, "TELEGRAM_BOT_TOKEN"), "123:abc")
+            finally:
+                os.unlink(tf_path)
+
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as tf:
+            tf.write("TELEGRAM_BOT_TOKEN_OLD=x\n")
+            tf_path = tf.name
+        try:
+            self.assertIsNone(mod._read_env_var(tf_path, "TELEGRAM_BOT_TOKEN"))
+        finally:
+            os.unlink(tf_path)
+
     @unittest.skipUnless(sys.platform == "darwin", "watchdog on/off uses macOS launchd")
     def test_watchdog_on_dry_run_writes_session_only_job(self):
         import plistlib

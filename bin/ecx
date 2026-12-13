@@ -17,6 +17,11 @@ ECX="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")/.." && pwd)
 # shellcheck source=/dev/null
 [ -f "$HOME/.config/ecx/env" ] && { set -a; . "$HOME/.config/ecx/env"; set +a; }
 
+# On Windows (Git Bash) python3 is often the Microsoft Store placeholder; python is the real one.
+# Git Bash can report OSTYPE=cygwin too; real Cygwin (no msys-2.0.dll) keeps python3.
+PY=python3
+case $OSTYPE in msys*) PY=python ;; cygwin*) [[ -e /usr/bin/msys-2.0.dll ]] && PY=python ;; esac
+
 usage() { sed -n '2,13p' "$ECX/bin/ecx" | sed 's/^# \{0,1\}//'; }
 
 pick_workdir() {
@@ -47,11 +52,11 @@ case "${1:-}" in
     [ $# -ge 1 ] || { echo 'usage: ecx duo "<goal>" [--best] [--hours H]'; exit 1; }
     work="$(pick_workdir)"
     cd "$work"
-    if [ $fg = 1 ]; then exec python3 "$ECX/duo/duo.py" "$@"; fi
+    if [ $fg = 1 ]; then exec "$PY" "$ECX/duo/duo.py" "$@"; fi
     logs="$HOME/.ecx-duo/runs"
     log="$logs/$(date +%Y%m%d-%H%M%S).log"
     (umask 077; mkdir -p "$logs"; : > "$log")   # the log holds the run's control token: only you can read it
-    nohup python3 "$ECX/duo/duo.py" "$@" >"$log" 2>&1 < /dev/null &
+    nohup "$PY" "$ECX/duo/duo.py" "$@" >"$log" 2>&1 < /dev/null &
     pid=$!
     for _ in $(seq 1 60); do
       if grep -q "Watch and talk:" "$log" 2>/dev/null; then
@@ -67,11 +72,11 @@ case "${1:-}" in
     echo "duo is still starting (pid $pid). Watch the log: $log"
     ;;
   trust)
-    exec python3 "$ECX/hooks/tests_before_done.py" --trust "$(pwd)"
+    exec "$PY" "$ECX/hooks/tests_before_done.py" --trust "$(pwd)"
     ;;
   doctor)
     shift
-    exec python3 "$ECX/scripts/doctor.py" "$@"
+    exec "$PY" "$ECX/scripts/doctor.py" "$@"
     ;;
   -V|--version|version)
     echo "ecx $(cat "$ECX/VERSION")"
