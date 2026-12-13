@@ -63,11 +63,24 @@ class SettingsKeepTheirText(unittest.TestCase):
         self.assertEqual(r.returncode, 0, out)
         self.assertEqual(self.rules(), [RULE])
 
+    def test_uninstall_puts_back_your_empty_keys_when_settings_have_non_ascii_text(self):
+        # Uninstall reads the .ecx-bak copy to put back empty keys you had, like "Stop": [].
+        before = {"hooks": {"Stop": []}, "permissions": {"allow": [RULE]}}
+        os.makedirs(os.path.dirname(self.settings))
+        with open(self.settings, "w", encoding="utf-8") as f:
+            json.dump(before, f, ensure_ascii=False)
+        self.install()
+        r, out = python([os.path.join(ROOT, "scripts", "uninstall.py"), "--vault", self.vault], self.home)
+        self.assertEqual(r.returncode, 0, out)
+        with open(self.settings, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), before)
+
     def test_doctor_sees_the_hooks_in_a_settings_file_with_non_ascii_text(self):
         self.install()
         self.add_rule()
         code = textwrap.dedent(f"""
-            import importlib.util, json
+            import importlib.util, json, sys
+            sys.path.insert(0, {os.path.join(ROOT, "scripts")!r})   # doctor imports ecx_search from there
             spec = importlib.util.spec_from_file_location("doctor", {os.path.join(ROOT, "scripts", "doctor.py")!r})
             doctor = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(doctor)

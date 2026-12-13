@@ -180,7 +180,7 @@ def strip_claude(cfg):
 def restore_empty(cfg, path):
     """Put back empty keys the user had before install (from the .ecx-bak copy) that stripping dropped."""
     try:
-        with open(path + ".ecx-bak") as f:
+        with open(path + ".ecx-bak", encoding="utf-8") as f:   # a copy of the settings file, so UTF-8 too
             before = json.load(f)
     except (OSError, ValueError):
         return
