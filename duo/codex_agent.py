@@ -27,7 +27,8 @@ def codex_home(real=None, home=None):
 def mcp_servers(config_path):
     out = []
     try:
-        lines = open(config_path).read().splitlines()
+        with open(config_path, encoding="utf-8", errors="replace") as f:   # TOML is UTF-8
+            lines = f.read().splitlines()
     except OSError:
         return out
     for ln in lines:
