@@ -91,7 +91,10 @@ def write(run_dir, events, workdir, status):
     mins = int((time.time() - start) / 60)
     commits = _git(workdir, "log", "--oneline", f"{meta['base']}..HEAD") if meta.get("base") else ""
     summary_path = os.path.join(run_dir, "summary.md")
-    summary = open(summary_path).read().strip() if os.path.exists(summary_path) else "No summary was written."
+    summary = "No summary was written."
+    if os.path.exists(summary_path):
+        with open(summary_path, encoding="utf-8", errors="replace") as f:
+            summary = f.read().strip()
     parts = ["# duo report", "",
              f"- Goal: {first.get('goal', '(unknown)')}",
              f"- Status: {status}",
@@ -103,6 +106,6 @@ def write(run_dir, events, workdir, status):
              "# Action log (written by duo from the raw events; the agents cannot edit it)", "",
              audit(events, workdir), ""]
     path = os.path.join(run_dir, "report.md")
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(parts))
     return path

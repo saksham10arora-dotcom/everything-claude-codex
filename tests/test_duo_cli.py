@@ -1,4 +1,8 @@
+import asyncio
+import contextlib
+import io
 import os
+import signal
 import subprocess
 import tempfile
 import unittest
@@ -109,6 +113,73 @@ class Cli(unittest.TestCase):
         home = tempfile.mkdtemp()
         with mock.patch.dict(os.environ, {"ECX_PROTECTED": a + os.pathsep + b, "HOME": home, "USERPROFILE": home}):
             self.assertEqual(cli.protected_paths(), [a, b])
+
+
+class CtrlC(unittest.TestCase):
+    def test_ctrl_c_stops_duo_where_asyncio_has_no_signal_handlers(self):
+        class NoSignalLoop(asyncio.SelectorEventLoop):   # like asyncio's loops on Windows
+            def add_signal_handler(self, *args):
+                raise NotImplementedError
+
+        def run(coro):
+            loop = NoSignalLoop()
+            try:
+                return loop.run_until_complete(coro)
+            finally:
+                loop.close()
+
+        asked = []
+
+        class Orchestrator:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def control(self, what):
+                asked.append(what)
+
+            async def run(self, goal):
+                signal.getsignal(signal.SIGINT)(signal.SIGINT, None)   # Ctrl-C
+                for _ in range(100):
+                    if asked:
+                        return "stopped"
+                    await asyncio.sleep(0.01)
+                return "still running"
+
+        class Agent:
+            def __init__(self, *args):
+                pass
+
+        d, home, cwd, before = repo(), tempfile.mkdtemp(), os.getcwd(), signal.getsignal(signal.SIGINT)
+        os.chdir(d)
+        try:
+            with mock.patch.object(cli.asyncio, "run", run), mock.patch.object(cli, "Orchestrator", Orchestrator), \
+                    mock.patch.object(cli, "ClaudeAgent", Agent), mock.patch.object(cli, "CodexAgent", Agent), \
+                    mock.patch.object(cli, "start_server", return_value=("http://127.0.0.1:9", lambda: None)), \
+                    mock.patch.object(cli, "preflight", return_value=[]), \
+                    mock.patch.dict(os.environ, {"HOME": home, "USERPROFILE": home, "ECX_PROTECTED": "", "ECX_VAULT": ""}), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(cli.main(["fix the login test", "--no-open"]), 0)
+            self.assertEqual(asked, ["stop"])
+            self.assertIs(signal.getsignal(signal.SIGINT), before)   # put back when the run ends
+        finally:
+            os.chdir(cwd)
+            signal.signal(signal.SIGINT, before)
+
+    def test_ctrl_c_uses_the_loop_where_it_can(self):
+        calls = []
+
+        class Loop:
+            def add_signal_handler(self, sig, fn):
+                calls.append(("add", sig, fn))
+
+            def remove_signal_handler(self, sig):
+                calls.append(("remove", sig))
+
+        def stop():
+            pass
+
+        cli.stop_on_ctrl_c(Loop(), stop)()
+        self.assertEqual(calls, [("add", signal.SIGINT, stop), ("remove", signal.SIGINT)])
 
 
 if __name__ == "__main__":

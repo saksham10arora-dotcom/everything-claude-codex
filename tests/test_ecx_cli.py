@@ -11,11 +11,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ECX = os.path.join(ROOT, "bin", "ecx")
 
 
-def run(*args):
+def run(*args, cwd=None):
     home = tempfile.mkdtemp()   # no ~/.config/ecx/env from the person running the tests
     env = {k: v for k, v in os.environ.items() if not k.startswith("ECX_")}
     env["HOME"] = env["USERPROFILE"] = home
-    return subprocess.run([BASH, ECX, *args], capture_output=True, text=True, env=env, timeout=60)
+    return subprocess.run([BASH, ECX, *args], capture_output=True, text=True, env=env, timeout=60, cwd=cwd)
 
 
 class EcxCli(unittest.TestCase):
@@ -55,6 +55,16 @@ class EcxCli(unittest.TestCase):
         r = run("doctor", "--help")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("--json", r.stdout)
+
+    def test_trust_runs_in_a_repo_with_tests(self):
+        # Like doctor, trust starts Python: `python` on Windows, where `python3` is
+        # the Microsoft Store placeholder.
+        repo = tempfile.mkdtemp()
+        subprocess.run(["git", "init", "-q", repo], check=True)
+        open(os.path.join(repo, "pytest.ini"), "w").close()
+        r = run("trust", cwd=repo)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Trusted", r.stdout)
 
 
 if __name__ == "__main__":
