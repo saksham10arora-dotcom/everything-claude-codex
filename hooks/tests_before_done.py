@@ -49,8 +49,8 @@ def git(root, *args):
 
 
 def toplevel(cwd):
-    out = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=10)
-    return out.stdout.strip() if out.returncode == 0 else None
+    out = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True, timeout=10)
+    return out.stdout.decode("utf-8", "replace").strip() if out.returncode == 0 else None   # git prints UTF-8
 
 
 def fingerprint(root):
@@ -216,7 +216,7 @@ def main():
     if os.environ.get("ECX_TEST_ON_STOP") == "0":
         return
     try:
-        payload = json.load(sys.stdin)
+        payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))   # Windows reads a pipe as cp1252
     except ValueError:
         payload = {}
     root = toplevel(payload.get("cwd") or os.getcwd())
