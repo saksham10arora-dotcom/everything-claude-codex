@@ -80,10 +80,11 @@ def render(path, out, values):
     if DRY:
         say("+", f"would create {rel}")
         return
-    s = open(path).read()
+    with open(path, encoding="utf-8") as f:
+        s = f.read()
     for k, v in values.items():
         s = s.replace(k, v)
-    with open(out, "w") as f:
+    with open(out, "w", encoding="utf-8") as f:   # agents read these as UTF-8; Windows defaults to cp1252
         f.write(s)
     say("+", f"created {rel}")
 
@@ -91,7 +92,7 @@ def render(path, out, values):
 def load_json(path):
     if not os.path.exists(path):
         return {}
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:   # settings files are UTF-8, whatever the system's default is
         return json.load(f)
 
 
@@ -120,7 +121,7 @@ def save_json(path, data):
         shutil.copy(path, path + ".ecx-bak")
     elif not os.path.exists(path) and not os.path.exists(path + ".ecx-new"):
         open(path + ".ecx-new", "w").close()   # marks a file ECX created, so uninstall removes it
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
         f.write("\n")
 

@@ -180,7 +180,7 @@ def strip_claude(cfg):
 def restore_empty(cfg, path):
     """Put back empty keys the user had before install (from the .ecx-bak copy) that stripping dropped."""
     try:
-        with open(path + ".ecx-bak") as f:
+        with open(path + ".ecx-bak", encoding="utf-8") as f:   # a copy of the settings file, so UTF-8 too
             before = json.load(f)
     except (OSError, ValueError):
         return
@@ -203,7 +203,7 @@ def clean_file(path, strip=strip_claude):
         return
     created = os.path.exists(path + ".ecx-new")
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:   # settings files are UTF-8, whatever the system's default is
             cfg = json.load(f)
     except ValueError:
         say("x", f"{short(path)} isn't valid JSON, left as is. Remove the ECX entries by hand.")
@@ -226,7 +226,7 @@ def clean_file(path, strip=strip_claude):
     if DRY:
         say("~", f"would take out of {short(path)}: {what}")
         return
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
         f.write("\n")
     if created:

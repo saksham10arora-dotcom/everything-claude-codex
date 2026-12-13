@@ -49,7 +49,8 @@ def warn(name, note):
 
 def load(path):
     try:
-        return json.load(open(path))
+        with open(path, encoding="utf-8") as f:   # settings files are UTF-8, whatever the system's default is
+            return json.load(f)
     except Exception:
         return {}
 
