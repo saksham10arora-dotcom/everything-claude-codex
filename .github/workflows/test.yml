@@ -17,6 +17,10 @@ jobs:
         # ubuntu-latest is 26.04, which ships no Python 3.9; 24.04 still does.
         os: [ubuntu-24.04, macos-latest]
         python: ["3.9", "3.12"]
+        # Windows (#69): one Python is enough; the tests run hooks with Git Bash.
+        include:
+          - os: windows-latest
+            python: "3.12"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -383,7 +383,9 @@ class Orchestrator:
                 self._broadcast(f"[duo] You both said the plan is ready, but {path} does not exist. Write it there, "
                                 "then say [[READY: plan]] again.")
                 return
-            asyncio.ensure_future(self._plan_card(open(path).read()))
+            with open(path, encoding="utf-8", errors="replace") as f:
+                plan = f.read()
+            asyncio.ensure_future(self._plan_card(plan))
         elif which == "done" and self.phase == "build":
             if self.open_objections:
                 who, o = next(iter(self.open_objections.items()))
@@ -422,7 +424,10 @@ class Orchestrator:
                 self._send(n, f"[duo] You said your draft is ready, but {self._draft(n)} does not exist. Write it "
                               "there, then say [[READY: draft]] again.")
             return
-        texts = {n: open(self._draft(n), errors="replace").read() for n in self.agents}
+        texts = {}
+        for n in self.agents:
+            with open(self._draft(n), encoding="utf-8", errors="replace") as f:
+                texts[n] = f.read()
         self.log.add("duo", "drafts", **texts)
         self.phase = "plan"
         self._reset_ready()

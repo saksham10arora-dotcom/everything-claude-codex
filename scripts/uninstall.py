@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""ECX uninstaller. Takes out exactly what install.py added and keeps everything else,
-including any change you made to those settings files after installing:
+"""ECX uninstaller. Removes these ECX integrations while leaving vault data in place:
 
   - the ECX hooks in ~/.claude/settings.json, ~/.codex/hooks.json and the vault's
     .claude/settings.json and .codex/hooks.json
   - the ECX status line, the vault env values ECX set, and the vault-search MCP servers
   - the Antigravity, Cursor and OpenCode bridges (--with-agy / --with-cursor / --with-opencode)
   - settings files ECX created from nothing, once nothing else is left in them
+  - unchanged scheduled jobs for this vault and checkout
   - the skill links that point into this repo (skills you added yourself stay)
 
 The *.ecx-bak copies install.py saved are left where they are, as a record of your
@@ -20,14 +20,21 @@ import argparse
 import json
 import os
 import re
+import shlex
+import shutil
 import stat
+
+if __package__:
+    from . import ecx_search, install
+else:
+    import ecx_search
+    import install
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
 SKILL_DIRS = [os.path.join(HOME, ".claude", "skills"), os.path.join(HOME, ".agents", "skills")]
 SCRIPT_DIRS = ("hooks", "scripts", "agent-sync", "memory", "phone-vault", "statusline")
 ENV_KEYS = ("ECX_VAULT", "ECX_DATA", "AGENT_SYNC_USER")
-MCP_NAMES = ("vault-rag", "vault-graph", "vault-router")
 DRY = False   # set by --dry-run: report every change, make none
 
 
@@ -64,10 +71,13 @@ def strip_hooks(cfg):
     hooks = cfg.get("hooks")
     if not isinstance(hooks, dict):
         return 0
+    emptied = False
     for event in list(hooks):
-        groups = hooks[event] if isinstance(hooks[event], list) else []
+        if not isinstance(hooks[event], list):
+            continue                               # not a list we understand: leave it
         kept_groups = []
-        for g in groups:
+        before = removed
+        for g in hooks[event]:
             entries = g.get("hooks", []) if isinstance(g, dict) else []
             kept = [h for h in entries if not (isinstance(h, dict) and is_ecx_command(h.get("command")))]
             removed += len(entries) - len(kept)
@@ -75,17 +85,18 @@ def strip_hooks(cfg):
                 kept_groups.append({**g, "hooks": kept})
             elif not entries:
                 kept_groups.append(g)              # not a hook group we understand: leave it
-        if kept_groups:
-            hooks[event] = kept_groups
+        if kept_groups or removed == before:       # an event the user left empty stays as it was
+            hooks[event] = kept_groups if removed > before else hooks[event]
         else:
             del hooks[event]
-    if not hooks:
+            emptied = True
+    if not hooks and emptied:                      # a "hooks": {} the user already had stays
         del cfg["hooks"]
     return removed
 
 
 def strip_other(cfg):
-    """Remove the status line, env values and MCP servers ECX added. Returns a list of what went."""
+    """Remove the status line and env values ECX added. Returns a list of what went."""
     gone = []
     line = cfg.get("statusLine")
     if isinstance(line, dict) and "statusline/statusline.sh" in str(line.get("command", "")).replace("\\", "/"):
@@ -100,16 +111,20 @@ def strip_other(cfg):
             gone.append("env " + ", ".join(keys))
         if not env:
             del cfg["env"]
-    servers = cfg.get("mcpServers")
-    if isinstance(servers, dict):
-        names = [n for n in MCP_NAMES if "vault-search" in json.dumps(servers.get(n, "")).replace("\\\\", "/")]
-        for n in names:
-            del servers[n]
-        if names:
-            gone.append("MCP servers " + ", ".join(names))
-        if not servers:
-            del cfg["mcpServers"]
     return gone
+
+
+def strip_search(cfg, vault):
+    servers = cfg.get("mcpServers")
+    if not isinstance(servers, dict):
+        return []
+    names = [n for n, script in ecx_search.SERVERS.items()
+             if ecx_search.generated(servers.get(n), script, HOME, vault)]
+    for name in names:
+        del servers[name]
+    if names and not servers:
+        del cfg["mcpServers"]
+    return ["MCP servers " + ", ".join(names)] if names else []
 
 
 def drop_ecx(entries):
@@ -142,12 +157,15 @@ def strip_cursor(cfg):
     n = 0
     hooks = cfg.get("hooks")
     if isinstance(hooks, dict):
+        emptied = False
         for event in list(hooks):
             if isinstance(hooks[event], list):
-                n += drop_ecx(hooks[event])
-                if not hooks[event]:
+                dropped = drop_ecx(hooks[event])
+                n += dropped
+                if dropped and not hooks[event]:
                     del hooks[event]
-        if not hooks:
+                    emptied = True
+        if not hooks and emptied:
             del cfg["hooks"]
             if cfg == {"version": 1}:
                 cfg.clear()
@@ -157,6 +175,26 @@ def strip_cursor(cfg):
 def strip_claude(cfg):
     n = strip_hooks(cfg)
     return ([f"{n} hook{'s' if n != 1 else ''}"] if n else []) + strip_other(cfg)
+
+
+def restore_empty(cfg, path):
+    """Put back empty keys the user had before install (from the .ecx-bak copy) that stripping dropped."""
+    try:
+        with open(path + ".ecx-bak") as f:
+            before = json.load(f)
+    except (OSError, ValueError):
+        return
+    if not isinstance(before, dict):
+        return
+    for key, value in before.items():
+        if isinstance(value, dict) and key not in cfg and all(v in ({}, []) for v in value.values()):
+            cfg[key] = value                       # also {} itself, or {"Stop": []}
+        elif value == [] and key not in cfg:
+            cfg[key] = value
+        elif isinstance(value, dict) and isinstance(cfg.get(key), dict):
+            for sub, inner in value.items():
+                if inner in ({}, []) and sub not in cfg[key]:
+                    cfg[key][sub] = inner
 
 
 def clean_file(path, strip=strip_claude):
@@ -173,6 +211,8 @@ def clean_file(path, strip=strip_claude):
     if not isinstance(cfg, dict):
         return
     what = ", ".join(strip(cfg))
+    if what:
+        restore_empty(cfg, path)
     if created and not cfg:
         if DRY:
             say("-", f"would remove {short(path)} (ECX created it and nothing else is in it)")
@@ -222,6 +262,31 @@ def remove_link(link):
         os.unlink(link)
 
 
+def remove_cron(vault):
+    if not shutil.which("crontab"):
+        return
+    cur = install.read_crontab()
+    if not cur:
+        return
+    data = os.path.join(HOME, ".ecx", "index")
+    # Search may have been installed after the initial cron setup.
+    generated = {line for python in (install.PY, ecx_search.interpreter(HOME))
+                 for line in install.cron_jobs(vault, data, python).values()}
+    kept = []
+    for raw in cur.splitlines(keepends=True):
+        line = raw.rstrip("\r\n")
+        if line in generated:
+            say("-", f"{'would remove' if DRY else 'removing'} crontab line: {line}")
+            continue
+        if (not line.lstrip().startswith("#") and f"ECX_VAULT={shlex.quote(vault)} " in line
+                and ("/vault-search/" in line or "/jobs/tracker_staleness.py" in line)):
+            say("!", f"Cron job left in place (use crontab -e to remove it): {line}")
+        kept.append(raw)
+    updated = "".join(kept)
+    if not DRY and updated != cur:
+        install.write_crontab(cur, updated)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--vault", default=os.path.join(HOME, "vault"))
@@ -236,12 +301,14 @@ def main():
     if DRY:
         print("  DRY RUN: nothing below is changed on disk.\n")
 
+    remove_cron(vault)
+
     # 1. Settings files: only ECX's own entries come out
     print("Settings")
     for path in (os.path.join(HOME, ".claude", "settings.json"), os.path.join(HOME, ".codex", "hooks.json"),
-                 os.path.join(vault, ".claude", "settings.json"), os.path.join(vault, ".codex", "hooks.json"),
-                 os.path.join(vault, ".mcp.json")):
+                 os.path.join(vault, ".claude", "settings.json"), os.path.join(vault, ".codex", "hooks.json")):
         clean_file(path)
+    clean_file(os.path.join(vault, ".mcp.json"), lambda cfg: strip_search(cfg, vault))
 
     # 2. Antigravity, Cursor and OpenCode bridges
     clean_file(os.path.join(HOME, ".gemini", "config", "hooks.json"), strip_agy)
