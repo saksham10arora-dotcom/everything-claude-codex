@@ -38,6 +38,14 @@ class ReadmeCounts(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(ROOT, link)), link)
 
 
+class WindowsPython(unittest.TestCase):
+    def test_skills_that_run_python_say_what_to_type_on_windows(self):
+        for skill in ("catchup", "watchdog"):
+            text = read("skills", skill, "SKILL.md")
+            self.assertIn("`python3`", text, skill)
+            self.assertIn("(`python` on Windows", text, skill)
+
+
 class Troubleshooting(unittest.TestCase):
     def test_every_doctor_line_is_listed(self):
         doc = read("docs", "troubleshooting.md").lower()
