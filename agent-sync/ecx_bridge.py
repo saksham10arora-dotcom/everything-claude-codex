@@ -64,7 +64,7 @@ def build(me, split=False):
         msgs = sync.unread(me, mark=False)
         if msgs:
             mail = sync.fmt_mail(me, msgs)
-            sync.unread(me, mark=True)
+            sync.mark_read(me, msgs)
     except Exception:
         pass
     turns = []

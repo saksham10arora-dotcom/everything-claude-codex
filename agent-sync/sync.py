@@ -273,9 +273,19 @@ def unread(me, mark=True):
     rp = os.path.join(STATE_DIR, f"mail-read-{safe_name(me)}.json")
     last = (load_state(rp) or {}).get("last", 0)
     msgs = [m for m in _mail_all() if m["id"] > last and m["to"] == me]
-    if mark and msgs:
-        save_state(rp, {"last": msgs[-1]["id"]})
+    if mark:
+        mark_read(me, msgs)
     return msgs
+
+
+def mark_read(me, msgs):
+    """Mark exactly these messages read, once they have been shown. Marking with a second unread() call
+    would also mark mail that arrived in between, and that mail would never be shown."""
+    if not msgs:
+        return
+    rp = os.path.join(STATE_DIR, f"mail-read-{safe_name(me)}.json")
+    last = (load_state(rp) or {}).get("last", 0)
+    save_state(rp, {"last": max(last, max(m["id"] for m in msgs))})
 
 
 OWED_WINDOW = timedelta(hours=48)   # older unanswered mail is history, not a debt
@@ -509,8 +519,8 @@ def mail_cli(args):
         me = _arg(args, "--me")
         msgs = unread(me, mark=False)
         print(fmt_mail(me, msgs) if msgs else "no new mail")
-        if msgs and "--peek" not in args:
-            unread(me, mark=True)
+        if "--peek" not in args:
+            mark_read(me, msgs)
         return 0
     return 2
 
@@ -567,7 +577,7 @@ def inject(me, session_id):
         msgs = unread(me, mark=False)
         if msgs:
             parts.append(fmt_mail(me, msgs))
-            unread(me, mark=True)  # only after it is formatted: a crash never loses mail
+            mark_read(me, msgs)  # only after it is formatted: a crash never loses mail
     except Exception:
         pass
     try:
