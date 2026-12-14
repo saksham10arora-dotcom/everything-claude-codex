@@ -16,7 +16,8 @@ def _fmt(sec: int) -> str:
 
 def parse_vtt(vtt_path: str, chunk_seconds: int = 30) -> str:
     """Return a clean transcript with a [MM:SS] marker every ~chunk_seconds."""
-    raw = open(vtt_path, encoding="utf-8").read().splitlines()
+    with open(vtt_path, encoding="utf-8") as f:
+        raw = f.read().splitlines()
     cues = []  # (start_sec, text)
     for idx, ln in enumerate(raw):
         m = _TS.match(ln.strip())

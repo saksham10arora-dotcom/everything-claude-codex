@@ -29,7 +29,8 @@ def meta(workdir):
     js = glob.glob(os.path.join(workdir, "*.info.json"))
     if not js:
         return {}
-    d = json.load(open(js[0]))
+    with open(js[0], encoding="utf-8") as f:
+        d = json.load(f)
     return {"title": d.get("title", ""), "author": d.get("uploader", ""),
             "url": d.get("webpage_url", ""), "id": d.get("id", ""),
             "duration": d.get("duration", 0)}
@@ -46,10 +47,12 @@ def transcript(vid, path):
             if s - last >= 30:
                 lines.append(f"\n[{s//60:02d}:{s%60:02d}] "); last = s
             lines.append(sn.text)
-        open(path, "w").write(" ".join(lines))
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(" ".join(lines))
         return tr.language_code
     except Exception as e:
-        open(path, "w").write("")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("")
         return f"(none: {type(e).__name__})"
 
 
