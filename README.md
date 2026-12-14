@@ -239,6 +239,7 @@ duo solved every issue that either agent solved alone; neither alone got all of 
 ## Guides
 
 - **[Your first handoff](docs/first-handoff.md):** tell Codex something, ask Claude, see it arrive.
+- **[Write your first skill](docs/first-skill.md):** one folder, one `SKILL.md`, walked through with `/standup`.
 - **[Troubleshooting](docs/troubleshooting.md):** every doctor warning and its fix.
 - **[Linux and WSL](docs/linux-wsl.md)**
 - **[The longform guide](https://saksham.digital/blog/25_my_second_brain_has_two_ais):** how the whole system was built, what broke, and why.
@@ -286,7 +287,7 @@ Full guide: [CONTRIBUTING.md](CONTRIBUTING.md). Please follow the [Code of Condu
 - `good first issue` is kept for people who haven't had a PR merged here yet. After your first one lands, pick from [`help wanted`](https://github.com/saksham10arora-dotcom/everything-claude-codex/labels/help%20wanted) instead, so newcomers always have a way in.
 - Comment "I'll take this" on the issue first, and work on one issue at a time. If a claimed issue has no PR after 7 days, it's open again.
 
-**Add a skill** (no code needed):
+**Add a skill** (no code needed): new to skills? Start with [Write your first skill](docs/first-skill.md), which walks through `/standup` end to end.
 1. Create `skills/<name>/SKILL.md`. Copy the frontmatter from [`skills/boot/SKILL.md`](skills/boot/SKILL.md): a `name`, and a `description` listing the phrases that trigger it.
 2. Write the steps the agent should follow and the exact output format.
 3. Re-run `./install.sh`. It links every folder in `skills/`, so your skill shows up in Claude Code and Codex right away.
