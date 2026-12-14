@@ -32,7 +32,11 @@ class IndexDir(unittest.TestCase):
 
     def test_aliases_of_one_vault_share_a_dir(self):
         link = os.path.join(self.tmp.name, "alias")
-        os.symlink(self.a, link)
+        try:
+            os.symlink(self.a, link)
+        except OSError:   # Windows without symlink rights: a directory junction resolves the same way
+            import _winapi
+            _winapi.CreateJunction(self.a, link)
         want = ecx_search.index_dir(self.home, self.a)
         for alias in (link, self.a + os.sep, os.path.join(self.a, "..", "notes vault")):
             self.assertEqual(ecx_search.index_dir(self.home, alias), want, alias)
