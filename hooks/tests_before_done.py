@@ -70,7 +70,9 @@ def fingerprint(root):
 
 def read(root, name):
     try:
-        with open(os.path.join(root, name)) as f:
+        # package.json and pyproject.toml are UTF-8. Windows defaults to cp1252, which can't decode some of it
+        # (the "Ł" in an author's name), and the error quietly turned this hook off for that repo.
+        with open(os.path.join(root, name), encoding="utf-8", errors="replace") as f:
             return f.read()
     except OSError:
         return ""
