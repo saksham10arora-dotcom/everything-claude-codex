@@ -80,6 +80,8 @@ A maintainer reviews it. A PR is merged once CI passes and a maintainer has appr
 
 ## Add a skill
 
+New to skills? Start with [Write your first skill](docs/first-skill.md), which walks through `/standup` end to end: folder, frontmatter, the description that triggers it, and testing in Claude Code and Codex.
+
 1. Create `skills/<name>/SKILL.md`. Copy the frontmatter from [`skills/boot/SKILL.md`](skills/boot/SKILL.md): a `name`, and a `description` listing the phrases that trigger it.
 2. Write the steps the agent should follow and the exact output format.
 3. Re-run the installer (`./install.sh`, or `python scripts/install.py` with the same flags on Windows). It links every folder in `skills/`, so your skill shows up in Claude Code and Codex right away.
