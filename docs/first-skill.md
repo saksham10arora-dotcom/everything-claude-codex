@@ -124,7 +124,7 @@ Re-run the installer. It links every folder in `skills/`, so your new skill show
 ./install.sh
 ```
 
-On Windows, run the installer the same way you did the first time (`python scripts/install.py` with your usual flags, in Git Bash).
+On Windows, re-run `./install.sh` from Git Bash, the same as on macOS and Linux.
 
 ## Step 5: test it in both agents
 
@@ -132,7 +132,7 @@ Give the skill something real to read. In your vault, make sure today's note exi
 
 ```bash
 mkdir -p daily
-printf -- '- Shipped the first-skill guide\n- Blocked on review\n' > "daily/$(date +%F).md"
+[ -e "daily/$(date +%F).md" ] || printf -- '- Shipped the first-skill guide\n- Blocked on review\n' > "daily/$(date +%F).md"
 ```
 
 Then, in Claude Code opened in the vault:
@@ -154,7 +154,7 @@ Test the empty case too: rename today's note, run `/standup` again, and check yo
 ## Before you open a PR
 
 - One skill (or one docs change) per PR, linked to its issue with `Closes #N`.
-- Run the tests: `python3 -m unittest discover -s tests -v`.
+- Run the tests: `python3 -m unittest discover -s tests -v` (`python` on Windows).
 - Be able to explain every line. AI help is fine; a PR you cannot answer questions about will be closed.
 
 ## If it did not work
