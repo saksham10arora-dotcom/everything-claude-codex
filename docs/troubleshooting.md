@@ -56,6 +56,7 @@ Start with doctor. It checks every part and prints the exact fix for anything th
 | `remote: <url>` | The vault's remote | Nothing to do |
 | `vault repo is private` | The remote is public: your notes are visible | Make the repo private on GitHub |
 | `GitHub CLI signed in` | Phone sync checks the repo is private before each push, and skips the push when it can't | Install the GitHub CLI and run `gh auth login` |
+| `vault is on master (phone sync only runs there)` | Phone sync only runs on `master`. On any other branch it logs "skip: not on master" and never syncs | Rename the branch with `git branch -m master` in the vault, push `master`, and make it the default branch on GitHub |
 | `last sync: ...` | The last sync logged a conflict, failure, skip or refusal | Read `~/.vault-sync/sync.log` |
 
 ## Problems doctor can't see

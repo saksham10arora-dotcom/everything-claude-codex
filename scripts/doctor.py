@@ -228,6 +228,13 @@ def run(vault, quick=False):
             last = open(log, errors="replace").read().strip().splitlines()[-1:] or [""]
             bad = ("CONFLICT", "failed", "skipped", "REFUSED")
             check(not any(w in last[0] for w in bad), f"last sync: {last[0][:60]}", f"read {log}")
+        if "phone-vault/sync.sh" in v + " " + c:
+            # sync.sh only runs on master. On any other branch it logs "skip: not on master" and never syncs.
+            branch = subprocess.run(["git", "-C", vault, "symbolic-ref", "--short", "HEAD"],
+                                    capture_output=True, text=True).stdout.strip()
+            check(branch == "master", "vault is on master (phone sync only runs there)",
+                  f"the vault is on {branch or 'no branch'}: rename it with `git branch -m master` in the vault, push "
+                  "master, and make it the default branch on GitHub")
 
 
 if __name__ == "__main__":
