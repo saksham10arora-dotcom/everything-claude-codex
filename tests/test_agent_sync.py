@@ -139,6 +139,14 @@ class OwedMailTest(unittest.TestCase):
         self.sync("send", "--from", "codex", "--to", "claude", "--thread", "plan", "done", "--no-reply")
         self.assertEqual(self.sync("pending", "--me", "codex").strip(), "nothing owed")
 
+    def test_reply_hint_runs_the_python_that_runs_it_not_python3(self):
+        # python3 only opens the Microsoft Store on Windows; sys.executable works everywhere.
+        spec = __import__("importlib.util").util.spec_from_file_location("sync_mod", SYNC)
+        mod = __import__("importlib.util").util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        msg = {"id": 1, "ts": ts(2), "from": "codex", "thread": "plan", "reply_wanted": True, "body": "hi"}
+        self.assertIn(f'"{sys.executable}"', mod.fmt_mail("claude", [msg]))
+
     def test_inbox_prints_utf8_when_the_pipe_defaults_to_cp1252(self):
         # Windows gives a pipe the cp1252 encoding, which has no "→".
         self.sync("send", "--from", "claude", "--to", "codex", "--thread", "plan", "please review")

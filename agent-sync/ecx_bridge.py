@@ -57,8 +57,8 @@ def build(me, split=False):
     vault = settings()
     header = (f"[ecx] You work alongside Claude Code and Codex for {sync.USER_NAME}"
               + (f" (notes vault: {vault})" if vault else "") + ". "
-              f"Message them with: python3 \"{SYNC}\" send --from {me} --to claude \"...\" (or --to codex); "
-              f"read your mail with: python3 \"{SYNC}\" inbox --me {me}.")
+              f"Message them with: \"{sys.executable}\" \"{SYNC}\" send --from {me} --to claude \"...\" (or --to codex); "
+              f"read your mail with: \"{sys.executable}\" \"{SYNC}\" inbox --me {me}.")
     mail = ""
     try:
         msgs = sync.unread(me, mark=False)
