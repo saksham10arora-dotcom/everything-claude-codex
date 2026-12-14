@@ -4,7 +4,9 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -83,6 +85,24 @@ class CatchupTest(unittest.TestCase):
         out = self.run_main()
         self.assertIn("first topic about apples", out)
         self.assertIn("byte here", out)
+
+    def test_prints_text_a_pipe_in_the_default_encoding_cannot_hold(self):
+        # Claude Code reads /catchup through a pipe, and on Windows a pipe defaults to cp1252, which has no "→".
+        # The C locale with UTF-8 mode off does the same on macOS and Linux (ASCII).
+        home = tempfile.mkdtemp()
+        vault = os.path.join(home, "vault")
+        os.makedirs(vault)
+        proj = os.path.join(home, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(vault)))
+        now = time.time()
+        write_session(os.path.join(proj, "current.jsonl"), "current chat", now)
+        write_session(os.path.join(proj, "older.jsonl"), "done → next ✓", now - 600)
+        env = {**os.environ, "HOME": home, "USERPROFILE": home, "ECX_VAULT": vault,
+               "LC_ALL": "C", "LANG": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
+        env.pop("PYTHONIOENCODING", None)
+        r = subprocess.run([sys.executable, CATCHUP], env=env, capture_output=True, timeout=60)
+        shutil.rmtree(home, ignore_errors=True)
+        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace")[-2000:])
+        self.assertIn("done → next ✓", r.stdout.decode("utf-8"))
 
 
 if __name__ == "__main__":
