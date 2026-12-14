@@ -22,7 +22,8 @@ def legacy(code):
         "PYTHONIOENCODING": "utf-8",
     }
     r = subprocess.run(
-        [sys.executable, "-c", textwrap.dedent(code)],
+        [sys.executable, "-"],
+        input=textwrap.dedent(code),
         cwd=ROOT,
         env=env,
         capture_output=True,
