@@ -12,6 +12,8 @@
   <img src="https://img.shields.io/badge/running%20daily%20on-Claude%20Code%202.1.346%20%C2%B7%20Codex%200.177.1-2ea44f" alt="Running daily on Claude Code 2.1.346 and Codex 0.177.1" />
 </p>
 
+<p align="center">English | <a href="README.zh-CN.md">简体中文</a></p>
+
 # ECX: everything claude codex
 
 ![Tell Codex a codeword by voice, ask Claude a minute later without reading any file, and it knows](assets/demo-agent-sync.png)
@@ -38,7 +40,32 @@ you talk to either agent  ->  both remember  ->  your notes answer  ->  your pho
 | Health checks | **16+** | `doctor` checks every part at the start of every session and tells you the exact fix |
 | Tests | **300+** | Hooks, installer, doctor and duo tested against the real Claude Code payload, on macOS, Linux and Windows |
 
+<p align="center"><img src="assets/demo.gif" alt="A 28-second tour: a codeword passes from Codex to Claude, duo plans blind and beats either agent alone, and the guard blocks rm -rf ~" width="100%" /></p>
+
+## Measured
+
+- **The danger guard stopped 50 of 50 destructive commands** rebuilt from public reports of coding agents wiping data (home folders, Windows drives, force pushes, dropped databases, deleted buckets), up from 24. That set is [gstack's public eval](https://github.com/garrytan/gstack-evals), where gstack's own guard stops 49. ([details](bench/guard/RESULTS.md))
+- **It stays quiet on real work:** replayed over 21,583 commands from six months of daily use, it asked on 2.7% and let 97.2% run with no prompt. Run `python3 bench/guard/history.py` to replay your own.
+- **duo solved 3 of 6 of the hardest SWE-bench Verified issues**, against 2 for Claude Code alone and 2 for Codex alone, graded by the official harness. ([details](bench/duo/RESULTS.md))
+
 ## Install in 30 seconds
+
+**In Claude Code**, one line. The danger guard is on right away; then type `/ecx:setup` and it installs the rest with you:
+
+```text
+/plugin install ecx --marketplace saksham10arora-dotcom/everything-claude-codex
+```
+
+**In Codex:**
+
+```bash
+codex plugin marketplace add saksham10arora-dotcom/everything-claude-codex
+codex plugin add ecx@ecx
+```
+
+Then ask Codex to "set up ECX".
+
+**Or from a terminal:**
 
 ```bash
 git clone https://github.com/saksham10arora-dotcom/everything-claude-codex ~/ecx
