@@ -7,6 +7,7 @@ everything; this one is tested against the real hook payload.
 """
 import json
 import re
+import subprocess
 import sys
 
 # Matches the short (-rf) and long (--recursive, --force) spellings of rm's options.
@@ -27,11 +28,65 @@ ASK = [
     (r"\b(curl|wget)\b[^|;&\n]*\|\s*(sudo\s+(-\S+\s+)*)?(\S*/)?(sh|bash|zsh)\b",
      "pipes a download straight into a shell"),
     (r"\bsudo\b", "runs as root"),
-    (r"\bgit\s+push\b.*(--force\b|-f\b|\s\+\S)", "force-pushes and can overwrite history"),
-    (r"\bgit\s+reset\s+--hard\b", "throws away uncommitted work"),
     (r"\bDROP\s+(TABLE|DATABASE)\b|\bTRUNCATE\s+TABLE\b", "deletes database data"),
     (r"\bchmod\s+(-R\s+)?777\b", "makes files writable by everyone"),
+    (r"\brm[ \t]+(-[^\s;&|]+[ \t]+)*-[a-zA-Z]*f[a-zA-Z]*[ \t]+([^\s;&|]+[ \t]+)*['\"]?(~|\$\{?HOME\}?)/",
+     "deletes files in your home folder"),
+    (r"\b(rmdir|rd)\s+/s\b|\bRemove-Item\b[^;\n]*-Recurse\b", "deletes a folder and everything in it"),
+    (r"\brsync\b[^;&|\n]*\s--delete", "deletes files at the destination that are not in the source"),
+    (r"\bgit\s+stash\s+(drop|clear)\b", "deletes stashed work"),
+    (r"\bgit\s+worktree\s+remove\b[^;&|\n]*\s(-f|--force)\b", "removes a worktree even with unsaved changes"),
 ]
+
+# Commands that wipe data outside the repo: cloud resources, databases, volumes.
+# Checked one statement at a time, so a dry run of one does not hide another.
+INFRA = [
+    (r"\bterraform\s+(destroy\b|apply\b.*\s-destroy\b)|\bpulumi\s+destroy\b", "destroys cloud infrastructure"),
+    (r"\bkubectl\s+delete\b|\bhelm\s+(uninstall|delete)\b", "deletes Kubernetes resources"),
+    (r"\baws\b.*\bs3\s+rm\b.*--recursive|\baws\b.*\bs3\s+rb\b|\baws\b.*\bs3\s+sync\b.*\s--delete\b"
+     r"|\baws\b.*\b(terminate-instances|delete-[a-z-]+)\b|\b(gcloud|az)\b.*\bdelete\b", "deletes cloud resources"),
+    (r"\bprisma\s+migrate\s+reset\b|--force-reset\b|\balembic\s+downgrade\s+base\b|\bsupabase\s+db\s+reset\b"
+     r"|\b(rails|rake)\s+db:(drop|reset)\b|\bdropdb\b|\bredis-cli\b.*\bflush(all|db)\b", "wipes a database"),
+    (r"\bDELETE\s+FROM\s+[\w.\"`]+\s*(;|'|\"|$)", "deletes every row of a table"),
+    (r"\bdocker\s+(volume\s+(rm|prune)|system\s+prune)\b", "deletes Docker volumes and their data"),
+]
+DRY_RUN = r"\s(--dry-?run|-n)\b"
+
+# Commands that throw away uncommitted work. They only lose something when the
+# tree has changes, so these ask only then (or when the tree can't be checked).
+DISCARD = [
+    r"\bgit\s+reset\s+--hard\b",
+    r"\bgit\s+checkout\s+(-f\b|--force\b|(\S+\s+)?--\s|\.(\s|$)|(?!-)\S*\.[A-Za-z]{1,5}(\s|$))",
+    r"\bgit\s+switch\b.*\s(-f|--force|--discard-changes)\b",
+]
+
+
+def _statements(cmd):
+    return [s for s in re.split(r"\r?\n|&&|\|\||[;|&]", cmd) if s.strip()]
+
+
+def _force_push(stmt):
+    if not re.search(r"\bgit\b.*\bpush\b", stmt) or re.search(DRY_RUN, stmt):
+        return False
+    return bool(re.search(r"\s(--force\b|--force-with-lease\b|-[a-zA-Z]*f\b|\+\S)", stmt.split("push", 1)[1]))
+
+
+def _discards(stmt):
+    if any(re.search(rx, stmt) for rx in DISCARD):
+        return True
+    m = re.search(r"\bgit\s+restore\b(.*)", stmt)
+    return bool(m) and ("--staged" not in m.group(1) or re.search(r"--worktree\b|\s-W\b", m.group(1)) is not None)
+
+
+def _tree_dirty(cmd, cwd):
+    # Unknown means dirty: no folder, a cd or -C that moves elsewhere, or git failing.
+    if not cwd or re.search(r"\bcd\b|\bgit\s+-C\b|\bpushd\b", cmd):
+        return True
+    try:
+        r = subprocess.run(["git", "-C", cwd, "status", "--porcelain"], capture_output=True, text=True, timeout=3)
+    except Exception:
+        return True
+    return r.returncode != 0 or bool(r.stdout.strip())
 
 
 def _asks_for_git_clean(cmd):
@@ -81,15 +136,30 @@ def _asks_for_git_clean(cmd):
     return False
 
 
-def decide(cmd):
+def decide(cmd, cwd=None, dirty=None):
+    """dirty: optional callable returning whether the work tree has changes (for tests and replays)."""
     for rx, why in BLOCK:
         if re.search(rx, cmd, re.I):
             return "deny", f"Blocked: this command {why}. Ask the user to run it themselves if they really mean it."
+    stmts = _statements(cmd)
+    is_dirty = dirty or (lambda: _tree_dirty(cmd, cwd))
     if _asks_for_git_clean(cmd):
-        return "ask", "This command removes untracked files and directories."
+        # -x/-X also deletes ignored files (.env, local config), which git status never shows.
+        if re.search(r"\bgit\s+clean\b.*\s-[a-zA-Z]*[xX]", cmd) or is_dirty():
+            return "ask", "This command removes untracked files and directories."
     for rx, why in ASK:
         if re.search(rx, cmd, re.I):
             return "ask", f"This command {why}."
+    if any(_force_push(s) for s in stmts):
+        return "ask", "This command force-pushes and can overwrite history."
+    for s in stmts:
+        if re.search(DRY_RUN, s):
+            continue
+        for rx, why in INFRA:
+            if re.search(rx, s, re.I):
+                return "ask", f"This command {why}."
+    if any(_discards(s) for s in stmts) and is_dirty():
+        return "ask", "This command throws away uncommitted work."
     return None, None
 
 
@@ -97,7 +167,7 @@ def main():
     hook = json.load(sys.stdin)
     if hook.get("tool_name") != "Bash":
         return
-    decision, reason = decide((hook.get("tool_input") or {}).get("command", ""))
+    decision, reason = decide((hook.get("tool_input") or {}).get("command", ""), hook.get("cwd"))
     if decision:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
