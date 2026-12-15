@@ -4,6 +4,40 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 
 ## Unreleased
 
+## 1.2.0 (2026-12-18)
+
+Everything merged since 1.1.0. Most of it is what ECX needed to run on Windows 10 and 11 without WSL [#69].
+
+### Added
+- notify_done: a desktop notification on Windows [#124] (@harshi27-droid).
+- doctor checks that the vault is on `master` when phone sync is set up, and `install --with-phone` warns when it isn't. Phone sync only runs on `master` [#153].
+
+### Fixed
+- notify_done: the notification shows on macOS. Its title was escaped in a way AppleScript doesn't accept [#152].
+- agent-sync: a message that arrives while others are being shown stays unread. It used to be marked read without being shown [#148].
+- agent-sync: watchdog pings find the Telegram token on `export` lines, on indented lines and in single quotes [#141] (@zza369111).
+- duo finds the vault's `MEMORY.md` when the vault's path has a space, a dot, `~` or `_` in it [#146].
+- Windows: `ecx duo`, `ecx trust` and `ecx doctor` start `python`, since `python3` opens the Microsoft Store there [#132]. Agents are told to run the right Python for agent-sync, `/catchup` and `/watchdog` [#155] (@jay23606).
+- Windows: `ecx duo` no longer crashes right after it starts, and Ctrl-C stops it [#133].
+- Windows: these are read and written as UTF-8 now, not in the system's code page:
+  - duo's report, brief, context files and protected-folders list [#134];
+  - the notes loaded when a session starts [#143];
+  - the input of update_hot, usage_tracker and tests_before_done [#144];
+  - settings files, and the files install creates [#145];
+  - the `package.json` and `pyproject.toml` that tests_before_done reads [#149];
+  - the video details and transcripts for `/video-notes` [#157] (@ayushdwivedi-stack);
+  - what `/catchup` and the live mail watch print, so an arrow or an emoji in a message doesn't stop them [#147].
+
+### Docs
+- README: how to install and use ECX on Windows [#120], and who maintains it [#101].
+- [Write your first skill](docs/first-skill.md), a walkthrough with `/standup` as the example [#150] (@952800710).
+- The 1.1.0 section below lists six PRs it had left out [#140] (@Divyanshgupta2580).
+
+### Tests and CI
+- CI runs the tests on Windows too, with Python 3.12 [#119].
+- Three more test files close the files they open [#126] (@lb1192176991-lab).
+- `test_index_dir` uses a directory junction when Windows refuses a symlink ([97a70fb](https://github.com/saksham10arora-dotcom/everything-claude-codex/commit/97a70fb), Yash Gupta).
+
 ## 1.1.0 (2026-12-12)
 
 Everything merged since 1.0.0.
@@ -155,6 +189,7 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#86]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/86
 [#87]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/87
 [#88]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/88
+[#89]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/89
 [#90]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/90
 [#91]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/91
 [#92]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/92
@@ -166,11 +201,36 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#98]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/98
 [#99]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/99
 [#100]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/100
+[#101]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/101
 [#109]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/109
 [#110]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/110
 [#111]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/111
+[#112]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/112
 [#113]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/113
 [#115]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/115
 [#116]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/116
 [#117]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/117
+[#119]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/119
+[#120]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/120
 [#123]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/123
+[#124]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/124
+[#126]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/126
+[#127]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/127
+[#128]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/128
+[#132]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/132
+[#133]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/133
+[#134]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/134
+[#140]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/140
+[#141]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/141
+[#143]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/143
+[#144]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/144
+[#145]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/145
+[#146]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/146
+[#147]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/147
+[#148]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/148
+[#149]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/149
+[#150]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/150
+[#152]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/152
+[#153]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/153
+[#155]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/155
+[#157]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/157
