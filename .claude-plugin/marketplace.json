@@ -1,0 +1,16 @@
+{
+  "name": "ecx",
+  "description": "ECX: Claude Code and Codex working as one team",
+  "owner": {
+    "name": "Saksham Arora",
+    "url": "https://github.com/saksham10arora-dotcom"
+  },
+  "plugins": [
+    {
+      "name": "ecx",
+      "description": "Danger guard on every Bash command, plus /ecx:setup to install the full ECX setup: one memory shared by Claude Code and Codex, 21 skills, 21 hooks, notes search.",
+      "source": "./plugin",
+      "category": "productivity"
+    }
+  ]
+}
