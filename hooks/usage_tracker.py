@@ -18,7 +18,7 @@ KEYS = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creat
 
 
 def main():
-    hook = json.load(sys.stdin)
+    hook = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))   # UTF-8; Windows reads a pipe as cp1252
     sid, path = hook["session_id"], hook["transcript_path"]
     cur_path = os.path.join(DIR, "cursors", sid + ".json")
     os.makedirs(os.path.dirname(cur_path), exist_ok=True)

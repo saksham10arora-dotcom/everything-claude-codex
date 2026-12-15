@@ -15,7 +15,7 @@ Does NOT work in plain claude.ai chat or cloud sessions (no local file access).
 
 ## Step 1: Run the reader
 
-Pass the user's argument straight through. No argument means "latest".
+Pass the user's argument straight through. No argument means "latest". Run it with `python3` (`python` on Windows, where `python3` only opens the Microsoft Store):
 
 ```bash
 python3 ~/.claude/skills/catchup/catchup.py <ARG>

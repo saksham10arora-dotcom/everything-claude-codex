@@ -14,7 +14,8 @@ class Events(unittest.TestCase):
     def test_add_appends_jsonl_with_increasing_seq(self):
         self.log.add("claude", "message", text="hi")
         self.log.add("codex", "message", text="yo")
-        lines = [json.loads(l) for l in open(self.path)]
+        with open(self.path) as f:
+            lines = [json.loads(l) for l in f]
         self.assertEqual([e["seq"] for e in lines], [1, 2])
         self.assertEqual(lines[0]["agent"], "claude")
         self.assertEqual(lines[1]["text"], "yo")

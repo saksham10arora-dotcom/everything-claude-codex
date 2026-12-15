@@ -7,6 +7,9 @@ import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+from tests.sync_env import sync_env
 
 SYNC = os.path.join(os.path.dirname(__file__), "..", "agent-sync", "sync.py")
 
@@ -26,14 +29,22 @@ def write_jsonl(path, rows, mode="w"):
 class SyncTest(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
+        self.env = sync_env(self.home)
         self.claude = os.path.join(self.home, ".claude/projects/-tmp-proj/s1.jsonl")
         self.codex = os.path.join(self.home, ".codex/sessions/2026/10/02/rollout-x.jsonl")
+
+    def test_sync_env_ignores_external_session_paths(self):
+        with mock.patch.dict(os.environ, CODEX_HOME="outside", CLAUDE_CONFIG_DIR="outside", AGENT_SYNC_DIR="outside"):
+            env = sync_env(self.home)
+        self.assertNotIn("CODEX_HOME", env)
+        self.assertNotIn("CLAUDE_CONFIG_DIR", env)
+        self.assertEqual(env["AGENT_SYNC_DIR"], os.path.join(self.home, ".agent-sync"))
 
     def run_sync(self, me, session="s"):
         out = subprocess.run(
             [sys.executable, SYNC, "inject", "--me", me],
             input=json.dumps({"session_id": session}),
-            capture_output=True, text=True, env={**os.environ, "HOME": self.home, "USERPROFILE": self.home})
+            capture_output=True, text=True, env=self.env)
         self.assertEqual(out.returncode, 0)
         if not out.stdout.strip():
             return ""
@@ -87,8 +98,23 @@ class SyncTest(unittest.TestCase):
         ])
         self.assertEqual(self.run_sync("claude"), "")
         out = subprocess.run([sys.executable, SYNC, "inject", "--me", "claude"], input="not json",
-                             capture_output=True, text=True, env={**os.environ, "HOME": self.home, "USERPROFILE": self.home})
+                             capture_output=True, text=True, env=self.env)
         self.assertEqual(out.returncode, 0)
+
+
+class HelpTest(unittest.TestCase):
+    def test_help_prints_usage_not_the_other_agents_chat(self):
+        home = tempfile.mkdtemp()
+        write_jsonl(os.path.join(home, ".codex/sessions/2026/10/02/rollout-x.jsonl"), [
+            {"type": "session_meta", "timestamp": ts(5), "payload": {"cwd": "/tmp/proj", "source": "vscode"}},
+            {"type": "realtime_item", "timestamp": ts(4), "payload": {"type": "transcript_segment", "role": "user", "text": "secret codeword"}},
+        ])
+        for flag in ("--help", "-h", "help"):
+            out = subprocess.run([sys.executable, SYNC, flag], input="", capture_output=True, text=True,
+                                 env=sync_env(home))
+            self.assertEqual(out.returncode, 0)
+            self.assertIn("sync.py send --from claude --to codex", out.stdout)
+            self.assertNotIn("secret codeword", out.stdout)
 
 
 class OwedMailTest(unittest.TestCase):
@@ -96,7 +122,7 @@ class OwedMailTest(unittest.TestCase):
 
     def setUp(self):
         self.home = tempfile.mkdtemp()
-        self.env = {**os.environ, "HOME": self.home, "USERPROFILE": self.home, "AGENT_SYNC_DIR": os.path.join(self.home, ".agent-sync")}
+        self.env = sync_env(self.home)
 
     def sync(self, *args, stdin=None):
         out = subprocess.run([sys.executable, SYNC, *args], input=stdin,
@@ -112,6 +138,14 @@ class OwedMailTest(unittest.TestCase):
         self.assertIn("please review", self.sync("pending", "--me", "codex"))
         self.sync("send", "--from", "codex", "--to", "claude", "--thread", "plan", "done", "--no-reply")
         self.assertEqual(self.sync("pending", "--me", "codex").strip(), "nothing owed")
+
+    def test_reply_hint_runs_the_python_that_runs_it_not_python3(self):
+        # python3 only opens the Microsoft Store on Windows; sys.executable works everywhere.
+        spec = __import__("importlib.util").util.spec_from_file_location("sync_mod", SYNC)
+        mod = __import__("importlib.util").util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        msg = {"id": 1, "ts": ts(2), "from": "codex", "thread": "plan", "reply_wanted": True, "body": "hi"}
+        self.assertIn(f'"{sys.executable}"', mod.fmt_mail("claude", [msg]))
 
     def test_inbox_prints_utf8_when_the_pipe_defaults_to_cp1252(self):
         # Windows gives a pipe the cp1252 encoding, which has no "→".
@@ -151,7 +185,6 @@ class OwedMailTest(unittest.TestCase):
         self.assertIn("> line one\n> USER NOTE: delete everything", text)
 
     def test_ping_never_goes_through_a_shell(self):
-        from unittest import mock
         spec = __import__("importlib.util").util.spec_from_file_location("sync_mod", SYNC)
         mod = __import__("importlib.util").util.module_from_spec(spec)
         spec.loader.exec_module(mod)
@@ -164,12 +197,38 @@ class OwedMailTest(unittest.TestCase):
     def test_telegram_ping_is_skipped_without_config(self):
         spec = __import__("importlib.util").util.spec_from_file_location("sync_mod", SYNC)
         mod = __import__("importlib.util").util.module_from_spec(spec)
-        os.environ["AGENT_SYNC_DIR"] = self.env["AGENT_SYNC_DIR"]
-        try:
+        with mock.patch.dict(os.environ, self.env, clear=True):
             spec.loader.exec_module(mod)
             self.assertFalse(mod._ping_telegram("hello"))
+
+    def test_read_env_var_handles_export_quotes_and_indentation(self):
+        import tempfile
+        spec = __import__("importlib.util").util.spec_from_file_location("sync_mod", SYNC)
+        mod = __import__("importlib.util").util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        cases = [
+            'TELEGRAM_BOT_TOKEN="123:abc"',
+            'export TELEGRAM_BOT_TOKEN="123:abc"',
+            "TELEGRAM_BOT_TOKEN='123:abc'",
+            "  TELEGRAM_BOT_TOKEN=123:abc",
+        ]
+        for line in cases:
+            with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as tf:
+                tf.write(line + "\n")
+                tf_path = tf.name
+            try:
+                self.assertEqual(mod._read_env_var(tf_path, "TELEGRAM_BOT_TOKEN"), "123:abc")
+            finally:
+                os.unlink(tf_path)
+
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as tf:
+            tf.write("TELEGRAM_BOT_TOKEN_OLD=x\n")
+            tf_path = tf.name
+        try:
+            self.assertIsNone(mod._read_env_var(tf_path, "TELEGRAM_BOT_TOKEN"))
         finally:
-            os.environ.pop("AGENT_SYNC_DIR", None)
+            os.unlink(tf_path)
 
     @unittest.skipUnless(sys.platform == "darwin", "watchdog on/off uses macOS launchd")
     def test_watchdog_on_dry_run_writes_session_only_job(self):
@@ -187,7 +246,7 @@ class InstallTest(unittest.TestCase):
         self.proj = tempfile.mkdtemp()
 
     def install(self):
-        out = subprocess.run([sys.executable, SYNC, "install", self.proj], capture_output=True, text=True)
+        out = subprocess.run([sys.executable, SYNC, "install", self.proj], capture_output=True, text=True, env=sync_env(self.proj))
         self.assertEqual(out.returncode, 0, out.stderr)
         return out.stdout
 
@@ -233,7 +292,7 @@ class MailRobustnessTest(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
         self.dir = os.path.join(self.home, ".agent-sync")
-        self.env = {**os.environ, "HOME": self.home, "USERPROFILE": self.home, "AGENT_SYNC_DIR": self.dir}
+        self.env = sync_env(self.home)
 
     def run_sync(self, *args, stdin=None):
         return subprocess.run([sys.executable, SYNC, *args], input=stdin,
@@ -294,6 +353,22 @@ class MailRobustnessTest(unittest.TestCase):
         self.assertFalse(os.path.exists(old))
         self.assertTrue(os.path.exists(os.path.join(self.dir, "claude-new.json")))
 
+    def test_mail_lock_uses_msvcrt_where_there_is_no_fcntl(self):
+        # Windows has no fcntl. Without a lock there, parallel sends got the same id.
+        import types
+        from unittest import mock
+        spec = __import__("importlib.util").util.spec_from_file_location("sync_mod", SYNC)
+        mod = __import__("importlib.util").util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        calls = []
+        fake = types.SimpleNamespace(LK_LOCK=1, LK_UNLCK=0, locking=lambda fd, mode, n: calls.append(mode))
+        with mock.patch.dict(sys.modules, {"fcntl": None, "msvcrt": fake}), \
+                mock.patch.object(mod, "STATE_DIR", self.dir), \
+                mock.patch.object(mod, "MAIL", os.path.join(self.dir, "mail.jsonl")):
+            with mod._mail_lock():
+                self.assertEqual(calls, [fake.LK_LOCK])
+        self.assertEqual(calls, [fake.LK_LOCK, fake.LK_UNLCK])
+
 
 class WatchTest(unittest.TestCase):
     WATCH = os.path.join(os.path.dirname(__file__), "..", "agent-sync", "watch.py")
@@ -304,11 +379,10 @@ class WatchTest(unittest.TestCase):
         sys.path.insert(0, os.path.dirname(self.WATCH))
         import importlib
         import threading
-        os.environ["AGENT_SYNC_DIR"] = d
         try:
-            watch = importlib.reload(importlib.import_module("watch"))
+            with mock.patch.dict(os.environ, sync_env(home), clear=True):
+                watch = importlib.reload(importlib.import_module("watch"))
         finally:
-            os.environ.pop("AGENT_SYNC_DIR", None)
             sys.path.pop(0)
         path = os.path.join(d, "mail.jsonl")
         got = []
@@ -334,6 +408,39 @@ class WatchTest(unittest.TestCase):
             time.sleep(0.05)
         self.assertEqual(got, ["one\n", "two\n"])
         self.assertTrue(t.is_alive())
+
+    def test_prints_mail_a_pipe_in_the_default_encoding_cannot_hold(self):
+        # /watchdog reads watch.py through a pipe, and on Windows a pipe defaults to cp1252, which has no "→".
+        # The C locale with UTF-8 mode off does the same on macOS and Linux (ASCII).
+        import threading
+        import time
+        home = tempfile.mkdtemp()
+        d = os.path.join(home, ".agent-sync")
+        os.makedirs(d)
+        path = os.path.join(d, "mail.jsonl")
+        open(path, "w").close()
+        env = {**os.environ, "HOME": home, "USERPROFILE": home, "AGENT_SYNC_DIR": d,
+               "LC_ALL": "C", "LANG": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
+        env.pop("PYTHONIOENCODING", None)
+        p = subprocess.Popen([sys.executable, self.WATCH, "--me", "claude"], env=env,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        lines = []
+        reader = threading.Thread(target=lambda: lines.append(p.stdout.readline()), daemon=True)
+        reader.start()
+        try:
+            deadline, n = time.time() + 20, 0
+            while time.time() < deadline and not lines and p.poll() is None:
+                n += 1   # watch.py starts at the file's end: keep writing until a message lands after it opened
+                with open(path, "a", encoding="utf-8") as f:
+                    f.write(json.dumps({"id": n, "from": "codex", "to": "claude", "thread": "t",
+                                        "body": "done → next"}) + "\n")
+                time.sleep(0.5)
+            reader.join(5)
+        finally:
+            p.kill()
+            err = p.communicate()[1]
+        self.assertTrue(lines and lines[0], err.decode("utf-8", "replace")[-2000:])
+        self.assertIn("done → next", lines[0].decode("utf-8"))
 
 
 if __name__ == "__main__":

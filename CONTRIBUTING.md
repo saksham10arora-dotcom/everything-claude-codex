@@ -2,6 +2,8 @@
 
 Thanks for helping. ECX is small and every issue names the exact files to touch, so a first PR is usually an evening's work.
 
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Find an issue
 
 - **First PR here?** Pick a [`good first issue`](https://github.com/saksham10arora-dotcom/everything-claude-codex/labels/good%20first%20issue). These are kept for people who haven't had a PR merged yet.
@@ -20,7 +22,7 @@ You need git and Python 3.9 or newer. No packages are needed to run the tests.
 
 **Linux and WSL:** `sudo apt install -y git python3` on Ubuntu and Debian. See [docs/linux-wsl.md](docs/linux-wsl.md).
 
-**Windows:** install [Git for Windows](https://git-scm.com/download/win) and Python from [python.org](https://www.python.org/downloads/windows/) with "Add python.exe to PATH" ticked. Run the commands below in Git Bash, and type `python` where they say `python3`: on Windows `python3` opens the Microsoft Store. Some tests still fail on Windows until the fixes in [#69](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/69) are merged, so run the suite on `main` first and compare.
+**Windows:** install [Git for Windows](https://git-scm.com/download/win) and Python from [python.org](https://www.python.org/downloads/windows/) with "Add python.exe to PATH" ticked. Run the commands below in Git Bash, and type `python` where they say `python3`: on Windows `python3` opens the Microsoft Store. Tests that create symlinks need Developer Mode or admin rights on Windows. Without either, they fail on `main` too, so run the suite on `main` first and compare.
 
 Then fork the repo on GitHub and:
 
@@ -61,7 +63,7 @@ shellcheck hooks/*.sh phone-vault/*.sh statusline/statusline.sh install.sh bin/e
 | `skills/<name>/SKILL.md` | Slash commands. Plain markdown, no code needed. |
 | `hooks/` | Scripts Claude Code and Codex run on events. Registered in `scripts/install.py` (`add_hooks(...)`). |
 | `scripts/` | `install.py`, `uninstall.py`, `doctor.py` |
-| `tests/` | `unittest` tests, run on macOS and Linux in CI, Python 3.9 and 3.12 |
+| `tests/` | `unittest` tests, run in CI on macOS and Linux (Python 3.9 and 3.12) and on Windows (Python 3.12) |
 
 ## Rules for a PR
 
@@ -78,8 +80,19 @@ A maintainer reviews it. A PR is merged once CI passes and a maintainer has appr
 
 ## Add a skill
 
+New to skills? Start with [Write your first skill](docs/first-skill.md), which walks through `/standup` end to end: folder, frontmatter, the description that triggers it, and testing in Claude Code and Codex.
+
 1. Create `skills/<name>/SKILL.md`. Copy the frontmatter from [`skills/boot/SKILL.md`](skills/boot/SKILL.md): a `name`, and a `description` listing the phrases that trigger it.
 2. Write the steps the agent should follow and the exact output format.
 3. Re-run the installer (`./install.sh`, or `python scripts/install.py` with the same flags on Windows). It links every folder in `skills/`, so your skill shows up in Claude Code and Codex right away.
 
 Got a skill or hook from your own setup that others would want? Share it in [Discussions](https://github.com/saksham10arora-dotcom/everything-claude-codex/discussions).
+
+## Releasing
+
+ECX ships from `main`; tags mark releases. `VERSION` holds the version on `main` (`X.Y.Z+dev` between releases), and `ecx --version` prints it.
+
+1. On a clean `main` with CI green: `python -m unittest discover -s tests` and `ruff check .`.
+2. Set `VERSION` to `X.Y.Z` and move the `Unreleased` items in `CHANGELOG.md` under `## X.Y.Z (YYYY-MM-DD)`. Leave an empty `## Unreleased` above it.
+3. Commit, tag `vX.Y.Z`, push the tag, and publish a GitHub release with that changelog section.
+4. Set `VERSION` to `X.Y.Z+dev` for the next cycle.

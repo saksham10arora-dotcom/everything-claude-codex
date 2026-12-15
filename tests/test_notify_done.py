@@ -57,7 +57,7 @@ class Notify(unittest.TestCase):
     def test_macos_uses_osascript(self):
         self.assertEqual(self.send("darwin"), [
             "osascript", "-e",
-            'display notification "All \\"tests\\" pass" with title "Claude done \\u00b7 ecx" subtitle "took 1m 5s"'])
+            'display notification "All \\"tests\\" pass" with title "Claude done · ecx" subtitle "took 1m 5s"'])
 
     def test_linux_uses_notify_send(self):
         self.assertEqual(self.send("linux"),
@@ -67,7 +67,20 @@ class Notify(unittest.TestCase):
         self.assertIsNone(self.send("linux", notify_send=None))
 
     def test_other_platforms_do_nothing(self):
-        self.assertIsNone(self.send("win32"))
+        self.assertIsNone(self.send("freebsd13"))
+
+    @unittest.skipUnless(sys.platform == "darwin", "needs osascript")
+    def test_applescript_reads_the_text_back_unchanged(self):
+        import re
+        import subprocess
+        title, subtitle, body = "Claude done · ecx", "took 1m 5s", 'Done → "next" \\ step'
+        with mock.patch.object(notify_done.subprocess, "run") as run:
+            notify_done.notify(title, subtitle, body)
+        script = run.call_args[0][0][2]
+        literals = re.findall(r'"(?:\\.|[^"\\])*"', script)
+        got = [subprocess.run(["osascript", "-e", "return " + lit], capture_output=True, text=True).stdout.rstrip("\n")
+               for lit in literals]
+        self.assertEqual(got, [body, title, subtitle], script)
 
 
 if __name__ == "__main__":

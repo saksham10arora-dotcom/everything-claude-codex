@@ -96,6 +96,10 @@ def dump(files):
 
 
 def main():
+    # Transcripts are UTF-8 and full of "→" and emoji. Windows defaults pipes to cp1252, which can't print them.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):  # None under pythonw
+            stream.reconfigure(encoding="utf-8")
     arg = sys.argv[1].strip().lower() if len(sys.argv) > 1 else "latest"
     files = all_transcripts()
     # The session you typed /catchup into is ALWAYS the most-recently-written

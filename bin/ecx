@@ -4,6 +4,9 @@
 #   ecx duo "goal" [duo options]     start Claude + Codex on a goal in the background; prints the live link
 #   ecx duo --fg "goal" [options]    same, but stay in the foreground (Ctrl-C stops)
 #   ecx trust                        let "tests before done" run this repo's test command
+#   ecx doctor [--json]              check every ECX part and print the fix for anything broken
+#   ecx --version                    print the ECX version
+#   ecx help                         show this help
 #
 # Settings: ~/.config/ecx/env (KEY=value lines, e.g. ECX_VAULT, ECX_USER) and ~/.config/ecx/protected.
 # Work folder: the current folder if it is a clean git repo outside your vault; otherwise ~/Desktop/duo-runs
@@ -13,6 +16,13 @@ ECX="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")/.." && pwd)
 # Optional per-user settings, not in the repo, so shellcheck can't follow it.
 # shellcheck source=/dev/null
 [ -f "$HOME/.config/ecx/env" ] && { set -a; . "$HOME/.config/ecx/env"; set +a; }
+
+# On Windows (Git Bash) python3 is often the Microsoft Store placeholder; python is the real one.
+# Git Bash can report OSTYPE=cygwin too; real Cygwin (no msys-2.0.dll) keeps python3.
+PY=python3
+case $OSTYPE in msys*) PY=python ;; cygwin*) [[ -e /usr/bin/msys-2.0.dll ]] && PY=python ;; esac
+
+usage() { sed -n '2,13p' "$ECX/bin/ecx" | sed 's/^# \{0,1\}//'; }
 
 pick_workdir() {
   local here vault
@@ -42,11 +52,11 @@ case "${1:-}" in
     [ $# -ge 1 ] || { echo 'usage: ecx duo "<goal>" [--best] [--hours H]'; exit 1; }
     work="$(pick_workdir)"
     cd "$work"
-    if [ $fg = 1 ]; then exec python3 "$ECX/duo/duo.py" "$@"; fi
+    if [ $fg = 1 ]; then exec "$PY" "$ECX/duo/duo.py" "$@"; fi
     logs="$HOME/.ecx-duo/runs"
     log="$logs/$(date +%Y%m%d-%H%M%S).log"
     (umask 077; mkdir -p "$logs"; : > "$log")   # the log holds the run's control token: only you can read it
-    nohup python3 "$ECX/duo/duo.py" "$@" >"$log" 2>&1 < /dev/null &
+    nohup "$PY" "$ECX/duo/duo.py" "$@" >"$log" 2>&1 < /dev/null &
     pid=$!
     for _ in $(seq 1 60); do
       if grep -q "Watch and talk:" "$log" 2>/dev/null; then
@@ -62,7 +72,18 @@ case "${1:-}" in
     echo "duo is still starting (pid $pid). Watch the log: $log"
     ;;
   trust)
-    exec python3 "$ECX/hooks/tests_before_done.py" --trust "$(pwd)"
+    exec "$PY" "$ECX/hooks/tests_before_done.py" --trust "$(pwd)"
     ;;
-  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  doctor)
+    shift
+    exec "$PY" "$ECX/scripts/doctor.py" "$@"
+    ;;
+  -V|--version|version)
+    echo "ecx $(cat "$ECX/VERSION")"
+    ;;
+  -h|--help|help)
+    usage
+    ;;
+  "") usage; exit 1 ;;
+  *) echo "ecx: unknown command '$1'" >&2; usage >&2; exit 1 ;;
 esac

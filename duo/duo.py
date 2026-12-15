@@ -66,7 +66,8 @@ def allow_rule_warnings(workdir):
     for name in ("settings.json", "settings.local.json"):
         p = os.path.join(workdir, ".claude", name)
         try:
-            allow = (json.load(open(p)).get("permissions") or {}).get("allow") or []
+            with open(p, encoding="utf-8") as f:
+                allow = (json.load(f).get("permissions") or {}).get("allow") or []
         except (OSError, ValueError):
             continue
         if allow:
@@ -79,9 +80,12 @@ def add_exclude(workdir):
     path = git(workdir, "rev-parse", "--git-path", "info/exclude").stdout.strip()
     path = path if os.path.isabs(path) else os.path.join(workdir, path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    lines = open(path).read().splitlines() if os.path.exists(path) else []
+    lines = []
+    if os.path.exists(path):
+        with open(path, encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
     if ".duo/" not in lines:
-        with open(path, "a") as f:
+        with open(path, "a", encoding="utf-8") as f:
             f.write(("\n" if lines and lines[-1] else "") + ".duo/\n")
 
 
@@ -99,13 +103,29 @@ def protected_paths():
     paths = [p for p in os.environ.get("ECX_PROTECTED", "").split(os.pathsep) if p]
     f = os.path.expanduser(PROTECTED_FILE)
     if os.path.isfile(f):
-        paths += [ln.strip() for ln in open(f) if ln.strip() and not ln.strip().startswith("#")]
+        try:
+            with open(f, encoding="utf-8") as fh:
+                paths += [ln.strip() for ln in fh if ln.strip() and not ln.strip().startswith("#")]
+        except UnicodeDecodeError:   # a misread path would protect nothing, so stop instead
+            raise SystemExit(f"{PROTECTED_FILE} isn't UTF-8 text. Save it as UTF-8 so duo reads the paths right.")
     out = []
     for p in paths:
         p = os.path.expanduser(p)
         if p not in out:
             out.append(p)
     return out
+
+
+def stop_on_ctrl_c(loop, stop):
+    """Call stop() on the loop when Ctrl-C is pressed. Returns a function that undoes it.
+    asyncio has no signal handlers on Windows (add_signal_handler raises NotImplementedError),
+    so there it sets a plain SIGINT handler that hands stop() to the loop."""
+    try:
+        loop.add_signal_handler(signal.SIGINT, stop)
+        return lambda: loop.remove_signal_handler(signal.SIGINT)
+    except NotImplementedError:
+        old = signal.signal(signal.SIGINT, lambda *_: loop.call_soon_threadsafe(stop))
+        return lambda: signal.signal(signal.SIGINT, old)
 
 
 def main(argv=None):
@@ -163,13 +183,14 @@ def main(argv=None):
         loop = asyncio.get_running_loop()
         orch.loop = loop
         url, stop = start_server(log, orch, run_dir, a.port)
-        loop.add_signal_handler(signal.SIGINT, lambda: orch.control("stop"))
+        undo_ctrl_c = stop_on_ctrl_c(loop, lambda: orch.control("stop"))
         print(f"duo is running on branch {branch}\nWatch and talk: {url}\nCtrl-C stops both agents.", flush=True)
         if not a.no_open:
             webbrowser.open(url)
         try:
             return await orch.run(a.goal)
         finally:
+            undo_ctrl_c()
             stop()
 
     status = asyncio.run(go())

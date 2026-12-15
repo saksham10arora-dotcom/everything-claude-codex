@@ -46,6 +46,12 @@ class Bridge(unittest.TestCase):
         self.assertIn("for Ada (notes vault: /notes)", ctx)
         self.assertIn("--from agy", ctx)
 
+    def test_header_runs_the_python_that_runs_it_not_python3(self):
+        # python3 only opens the Microsoft Store on Windows; the quoted sys.executable works everywhere.
+        header = self.bridge("--me", "agy", "--format", "text").split("\n")[0]
+        self.assertIn(f'"{sys.executable}" "', header)
+        self.assertNotIn(" python3 ", header)   # the bare command that fails on Windows
+
     def test_mail_is_shown_once(self):
         self.bridge("--me", "agy", "--format", "agy")
         self.assertNotIn("please check the plan", self.bridge("--me", "agy", "--format", "agy"))
