@@ -8,3 +8,5 @@ This plugin gives you two things:
 - **`/ecx:setup`**, which installs the full ECX setup with you: it clones the repository to `~/ecx`, shows a dry run of every file it would write, then runs the installer and the `ecx doctor` health check. The only network requests are the clone from GitHub and, only if you say yes, one request that adds your install to the public install count. Nothing about you is sent.
 
 Full documentation, benchmarks and source: https://github.com/saksham10arora-dotcom/everything-claude-codex
+
+Privacy: https://github.com/saksham10arora-dotcom/everything-claude-codex/blob/main/PRIVACY.md

@@ -7,3 +7,5 @@ This plugin adds one command, `/ecx:setup`, which installs the full ECX setup wi
 The only network requests are the clone from GitHub and, only if you say yes, one request that adds your install to the public install count. Nothing about you is sent.
 
 Full documentation, benchmarks and source: https://github.com/saksham10arora-dotcom/everything-claude-codex
+
+Privacy: https://github.com/saksham10arora-dotcom/everything-claude-codex/blob/main/PRIVACY.md
