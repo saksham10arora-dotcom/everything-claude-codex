@@ -69,7 +69,7 @@ def check_staleness():
         "Update or these lose their value as planning tools.",
     ]
 
-    with open(alert_path, "w") as f:
+    with open(alert_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
 
     print(f"Staleness alert written: {alert_path} ({len(stale)} trackers)")
