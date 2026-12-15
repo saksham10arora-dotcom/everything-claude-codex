@@ -1,0 +1,20 @@
+{
+  "name": "ecx",
+  "interface": {
+    "displayName": "ECX"
+  },
+  "plugins": [
+    {
+      "name": "ecx",
+      "source": {
+        "source": "local",
+        "path": "./plugin"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
