@@ -45,6 +45,22 @@ class WindowsPython(unittest.TestCase):
             self.assertIn("`python3`", text, skill)
             self.assertIn("(`python` on Windows", text, skill)
 
+    def test_docs_with_python3_commands_mention_python_on_windows(self):
+        for page in ("first-handoff.md", "troubleshooting.md"):
+            text = read("docs", page)
+            self.assertIn("python3", text, page)
+            self.assertIn("Windows", text, page)
+            self.assertIn("`python`", text, page)
+
+
+class DocsIndex(unittest.TestCase):
+    def test_every_docs_page_is_linked_in_docs_readme(self):
+        index = read("docs", "README.md")
+        docs_dir = os.path.join(ROOT, "docs")
+        for name in sorted(os.listdir(docs_dir)):
+            if name.endswith(".md") and name != "README.md":
+                self.assertIn(f"({name})", index, f"{name} is missing from docs/README.md")
+
 
 class Troubleshooting(unittest.TestCase):
     def test_every_doctor_line_is_listed(self):

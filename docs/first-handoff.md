@@ -50,6 +50,8 @@ python3 ~/ecx/agent-sync/sync.py send --from claude --to codex "hello from the t
 python3 ~/ecx/agent-sync/sync.py inbox --me codex --peek
 ```
 
+On Windows, use `python` instead of `python3`.
+
 ## If it did not work
 
 | What you saw | Why | Fix |

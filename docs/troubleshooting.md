@@ -3,7 +3,7 @@
 Start with doctor. It checks every part and prints the exact fix for anything that fails:
 
 ```bash
-~/ecx/bin/ecx doctor               # or: python3 ~/ecx/scripts/doctor.py --vault ~/vault
+~/ecx/bin/ecx doctor               # or: python3 ~/ecx/scripts/doctor.py --vault ~/vault  (`python` on Windows)
 ~/ecx/bin/ecx doctor --json        # the same checks as JSON, for scripts
 ```
 
