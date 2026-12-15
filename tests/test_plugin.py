@@ -28,13 +28,14 @@ class Plugin(unittest.TestCase):
 
     def test_directory_listing_is_the_setup_skill_without_hooks(self):
         # The Claude plugin directory takes hooks and scripts only from Verified organizations,
-        # and refuses plugins that download and run code, so directory/ ships a setup guide that only shows
-        # the install commands; plugin/ keeps the guard and the hands-on setup for GitHub installs.
+        # and refuses set-up steps that fetch unpinned code, so directory/ ships a guide that points to the
+        # install page; plugin/ keeps the guard and the hands-on setup for GitHub installs.
         guide = open(os.path.join(ROOT, "directory", "skills", "setup", "SKILL.md"), encoding="utf-8").read()
-        self.assertIn("Do not run any of these commands yourself", guide)
-        for step in ("git clone --depth 1 https://github.com/saksham10arora-dotcom/everything-claude-codex ~/ecx",
-                     "--dry-run", "ecx doctor"):
-            self.assertIn(step, guide)
+        self.assertIn("https://github.com/saksham10arora-dotcom/everything-claude-codex#install-in-30-seconds", guide)
+        self.assertNotIn("git clone", guide)
+        self.assertNotIn("install.sh", guide)
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            self.assertIn("## Install in 30 seconds", f.read())
         manifest = json.load(open(os.path.join(ROOT, "directory", ".claude-plugin", "plugin.json"), encoding="utf-8"))
         self.assertEqual(manifest["version"], open(os.path.join(ROOT, "VERSION")).read().strip().split("+")[0])
         self.assertFalse(os.path.exists(os.path.join(ROOT, "directory", "hooks")))
