@@ -25,3 +25,12 @@ class Plugin(unittest.TestCase):
         self.assertEqual(hook["matcher"], "Bash")
         self.assertIn("${CLAUDE_PLUGIN_ROOT}/hooks/guard_dangerous.py", hook["hooks"][0]["command"])
         self.assertTrue(os.path.isfile(os.path.join(ROOT, "plugin", "skills", "setup", "SKILL.md")))
+
+    def test_directory_listing_is_the_setup_skill_without_hooks(self):
+        # The Claude plugin directory takes hooks and scripts only from Verified organizations,
+        # so directory/ ships the setup skill alone; plugin/ keeps the guard for GitHub installs.
+        self.assertTrue(filecmp.cmp(os.path.join(ROOT, "plugin", "skills", "setup", "SKILL.md"),
+                                    os.path.join(ROOT, "directory", "skills", "setup", "SKILL.md"), shallow=False))
+        manifest = json.load(open(os.path.join(ROOT, "directory", ".claude-plugin", "plugin.json"), encoding="utf-8"))
+        self.assertEqual(manifest["version"], open(os.path.join(ROOT, "VERSION")).read().strip().split("+")[0])
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "directory", "hooks")))
