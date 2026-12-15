@@ -64,6 +64,9 @@ def scan_vault():
 
 
 def main():
+    # Note names are UTF-8; Windows gives pipes cp1252, which can't print them.
+    if hasattr(sys.stdout, "reconfigure"):  # None under pythonw
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     state = load_state()
     current = scan_vault()
 
