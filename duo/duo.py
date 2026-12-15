@@ -29,7 +29,7 @@ NOT_GIT = "This folder is not a git repo."
 
 
 def git(workdir, *args, check=False):
-    r = subprocess.run(["git", "-C", workdir, *args], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", workdir, *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if check and r.returncode:
         raise SystemExit(f"git {' '.join(args)} failed: {r.stderr.strip()}")
     return r

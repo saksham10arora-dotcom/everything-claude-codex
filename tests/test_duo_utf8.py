@@ -54,6 +54,48 @@ class Utf8(unittest.TestCase):
         with open(path, encoding="utf-8") as f:
             self.assertGreaterEqual(f.read().count(TEXT), 2)   # the agents' summary, and the action log
 
+    def make_repo(self):
+        """A repo with one commit, returned with that commit's hash. Git runs with its own identity."""
+        repo = os.path.realpath(tempfile.mkdtemp())
+        subprocess.run(["git", "init", "-q", repo], check=True)
+        self.git = ["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com"]
+        write(os.path.join(repo, "a.txt"), "a")
+        subprocess.run([*self.git, "add", "a.txt"], check=True)
+        subprocess.run([*self.git, "commit", "-q", "-m", "first"], check=True)
+        base = subprocess.run([*self.git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+        return repo, base
+
+    def test_report_shows_a_non_ascii_commit_message(self):
+        # git writes UTF-8: a commit message with "o-macron" and "e-acute" must reach the report as written.
+        repo, base = self.make_repo()
+        write(os.path.join(repo, "b.txt"), "b")
+        subprocess.run([*self.git, "add", "b.txt"], check=True)
+        subprocess.run([*self.git, "commit", "-q", "-m", TEXT], check=True)
+        rd = tempfile.mkdtemp()
+        path = legacy(f"""
+            import json, time
+            from duo import report
+            ev = [{{"seq": 1, "ts": time.time(), "agent": "duo", "kind": "status", "base": {base!r}}}]
+            print(json.dumps(report.write({rd!r}, ev, {repo!r}, "done")))
+        """)
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn(TEXT, text)
+        self.assertIn("café", text)
+        self.assertNotIn("cafÃ©", text)   # e-acute in UTF-8, read as cp1252
+
+    def test_snapshot_lists_a_file_with_a_non_ascii_name(self):
+        # git lists the name as UTF-8 bytes in -z mode, so a file named "Kyo-macron-to.txt" must not stop duo.
+        repo, _ = self.make_repo()
+        name = "Kyōto.txt"
+        write(os.path.join(repo, name), "x")
+        files = legacy(f"""
+            import json
+            from duo import duo
+            print(json.dumps(sorted(duo.snapshot({repo!r}))))
+        """)
+        self.assertIn(os.path.join(repo, name), files)
+
     def test_brief_reads_context_files_as_utf8(self):
         p = os.path.join(tempfile.mkdtemp(), "hot.md")
         write(p, TEXT)
