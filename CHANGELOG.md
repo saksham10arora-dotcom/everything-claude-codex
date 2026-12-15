@@ -18,19 +18,25 @@ Everything merged since 1.1.0. Most of it is what ECX needed to run on Windows 1
 - agent-sync: watchdog pings find the Telegram token on `export` lines, on indented lines and in single quotes [#141] (@zza369111).
 - duo finds the vault's `MEMORY.md` when the vault's path has a space, a dot, `~` or `_` in it [#146].
 - Windows: `ecx duo`, `ecx trust` and `ecx doctor` start `python`, since `python3` opens the Microsoft Store there [#132]. Agents are told to run the right Python for agent-sync, `/catchup` and `/watchdog` [#155] (@jay23606).
+- Windows: after each reply, the remember plugin is asked to save a session summary. The hook that asks ran `python3` too, so it never got that far [#161].
 - Windows: `ecx duo` no longer crashes right after it starts, and Ctrl-C stops it [#133].
+- Windows: the vault-graph and vault-router search servers answer. They used to start and then fail on their first read [#163].
 - Windows: these are read and written as UTF-8 now, not in the system's code page:
-  - duo's report, brief, context files and protected-folders list [#134];
+  - duo's report, brief, context files and protected-folders list [#134], the plan on its live screen and Codex's `config.toml` [#162];
   - the notes loaded when a session starts [#143];
   - the input of update_hot, usage_tracker and tests_before_done [#144];
   - settings files, and the files install creates [#145];
   - the `package.json` and `pyproject.toml` that tests_before_done reads [#149];
   - the video details and transcripts for `/video-notes` [#157] (@ayushdwivedi-stack);
+  - the tracker staleness alert [#164] (@hunkyukang);
+  - the searches vault-rag gets [#163];
+  - what the vault search indexers print, so a Japanese note name doesn't stop them [#168] (@hasitpbhatt);
   - what `/catchup` and the live mail watch print, so an arrow or an emoji in a message doesn't stop them [#147].
 
 ### Docs
 - README: how to install and use ECX on Windows [#120], and who maintains it [#101].
 - [Write your first skill](docs/first-skill.md), a walkthrough with `/standup` as the example [#150] (@952800710).
+- Two pages say to use `python` on Windows, and the docs index lists the first-skill guide [#169] (@ShashankS1011).
 - The 1.1.0 section below lists six PRs it had left out [#140] (@Divyanshgupta2580).
 
 ### Tests and CI
@@ -234,3 +240,9 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#153]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/153
 [#155]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/155
 [#157]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/157
+[#161]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/161
+[#162]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/162
+[#163]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/163
+[#164]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/164
+[#168]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/168
+[#169]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/169
