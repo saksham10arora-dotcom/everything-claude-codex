@@ -160,6 +160,7 @@ def handle(req):
     return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "Method not found"}}
 
 def main():
+    sys.stdin.reconfigure(encoding="utf-8", errors="replace")   # requests are UTF-8; Windows reads a pipe as cp1252
     for line in sys.stdin:
         line = line.strip()
         if not line:

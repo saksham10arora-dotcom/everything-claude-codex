@@ -11,6 +11,7 @@ import json
 import sys
 import os
 import re
+import threading
 import aiohttp
 import numpy as np
 
@@ -195,11 +196,18 @@ async def handle_message(msg):
     }
 
 
+def _read_stdin(loop, reader):
+    """Runs in a thread and passes stdin to the loop: on Windows asyncio can't read the pipe itself (WinError 6)."""
+    fd = sys.stdin.fileno()
+    while chunk := os.read(fd, 4096):
+        loop.call_soon_threadsafe(reader.feed_data, chunk)
+    loop.call_soon_threadsafe(reader.feed_eof)
+
+
 async def run_stdio():
     loop = asyncio.get_event_loop()
     reader = asyncio.StreamReader()
-    proto = asyncio.StreamReaderProtocol(reader)
-    await loop.connect_read_pipe(lambda: proto, sys.stdin)
+    threading.Thread(target=_read_stdin, args=(loop, reader), daemon=True).start()
 
     buffer = b""
     while True:
