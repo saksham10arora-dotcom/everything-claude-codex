@@ -22,7 +22,7 @@ You need git and Python 3.9 or newer. No packages are needed to run the tests.
 
 **Linux and WSL:** `sudo apt install -y git python3` on Ubuntu and Debian. See [docs/linux-wsl.md](docs/linux-wsl.md).
 
-**Windows:** install [Git for Windows](https://git-scm.com/download/win) and Python from [python.org](https://www.python.org/downloads/windows/) with "Add python.exe to PATH" ticked. Run the commands below in Git Bash, and type `python` where they say `python3`: on Windows `python3` opens the Microsoft Store. Some tests still fail on Windows until the fixes in [#69](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/69) are merged, so run the suite on `main` first and compare.
+**Windows:** install [Git for Windows](https://git-scm.com/download/win) and Python from [python.org](https://www.python.org/downloads/windows/) with "Add python.exe to PATH" ticked. Run the commands below in Git Bash, and type `python` where they say `python3`: on Windows `python3` opens the Microsoft Store. Tests that create symlinks need Developer Mode or admin rights on Windows. Without either, they fail on `main` too, so run the suite on `main` first and compare.
 
 Then fork the repo on GitHub and:
 
@@ -63,7 +63,7 @@ shellcheck hooks/*.sh phone-vault/*.sh statusline/statusline.sh install.sh bin/e
 | `skills/<name>/SKILL.md` | Slash commands. Plain markdown, no code needed. |
 | `hooks/` | Scripts Claude Code and Codex run on events. Registered in `scripts/install.py` (`add_hooks(...)`). |
 | `scripts/` | `install.py`, `uninstall.py`, `doctor.py` |
-| `tests/` | `unittest` tests, run on macOS and Linux in CI, Python 3.9 and 3.12 |
+| `tests/` | `unittest` tests, run in CI on macOS and Linux (Python 3.9 and 3.12) and on Windows (Python 3.12) |
 
 ## Rules for a PR
 
@@ -79,6 +79,8 @@ shellcheck hooks/*.sh phone-vault/*.sh statusline/statusline.sh install.sh bin/e
 A maintainer reviews it. A PR is merged once CI passes and a maintainer has approved it. If a review asks for changes, push them to the same branch; there's no need to open a new PR.
 
 ## Add a skill
+
+New to skills? Start with [Write your first skill](docs/first-skill.md), which walks through `/standup` end to end: folder, frontmatter, the description that triggers it, and testing in Claude Code and Codex.
 
 1. Create `skills/<name>/SKILL.md`. Copy the frontmatter from [`skills/boot/SKILL.md`](skills/boot/SKILL.md): a `name`, and a `description` listing the phrases that trigger it.
 2. Write the steps the agent should follow and the exact output format.

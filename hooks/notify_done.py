@@ -110,7 +110,9 @@ def main():
 
 def notify(title, subtitle, body):
     if sys.platform == "darwin":
-        script = f"display notification {json.dumps(body)} with title {json.dumps(title)} subtitle {json.dumps(subtitle)}"
+        def q(s):   # AppleScript strings take \" and \\ but not \uXXXX: a "·" escaped that way won't compile
+            return json.dumps(s, ensure_ascii=False)
+        script = f"display notification {q(body)} with title {q(title)} subtitle {q(subtitle)}"
         subprocess.run(["osascript", "-e", script], timeout=5, capture_output=True)
     elif sys.platform.startswith("linux") and shutil.which("notify-send"):
         subprocess.run(["notify-send", title, f"{subtitle}: {body}"], timeout=5, capture_output=True)

@@ -45,6 +45,10 @@ def follow(path, poll=2.0):
 
 
 def main():
+    # Mail bodies are UTF-8 ("→", emoji). /watchdog reads this through a pipe, which Windows defaults to cp1252.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):  # None under pythonw
+            stream.reconfigure(encoding="utf-8")
     me = sys.argv[sys.argv.index("--me") + 1] if "--me" in sys.argv[:-1] else "claude"
     for line in follow(MAIL):
         try:

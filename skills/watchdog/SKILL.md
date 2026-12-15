@@ -18,7 +18,7 @@ description: Use when the user types "/watchdog", "/watchdog on", "/watchdog off
    ECX="$(cd "$(dirname "$(readlink ~/.claude/skills/watchdog || readlink ~/.agents/skills/watchdog)")/.." && pwd)"
    ```
 
-2. Run the alarm command for what follows `/watchdog`:
+2. Run the alarm command for what follows `/watchdog` with `python3` (`python` on Windows, where `python3` only opens the Microsoft Store):
 
    | Typed | Run |
    |---|---|

@@ -15,8 +15,10 @@ HOT = Path(ECX_VAULT) / ".remember" / "hot.md"
 TMP = Path(ECX_VAULT) / ".remember" / "tmp" / "last-compaction.md"
 TMP.parent.mkdir(parents=True, exist_ok=True)
 
+# Claude Code sends UTF-8. Read bytes: Windows decodes a pipe as cp1252, and the cp1252 text then failed to
+# write back for a summary with characters like "ō" or many emoji.
 try:
-    raw = sys.stdin.read().strip()
+    raw = sys.stdin.buffer.read().decode("utf-8", "replace").strip()
     d = json.loads(raw) if raw else {}
 except Exception:
     d = {}
@@ -25,7 +27,7 @@ summary = d.get("summary", "").strip()
 ts = datetime.now().strftime("%Y-%m-%d %H:%M")
 
 # Always save to last-compaction.md
-TMP.write_text(f"# Compaction {ts}\n\n{summary}\n")
+TMP.write_text(f"# Compaction {ts}\n\n{summary}\n", encoding="utf-8")
 
 if not summary:
     sys.exit(0)
@@ -40,7 +42,7 @@ block = f"\n## LAST SESSION (auto-updated)\n_{ts}_\n\n{snippet}\n\n{END}\n---\n\
 
 if not HOT.exists():
     sys.exit(0)
-content = HOT.read_text()
+content = HOT.read_text(encoding="utf-8", errors="replace")
 
 # Update timestamp line
 # Replacements go through a function, so backslashes in a summary (a Windows path, a regex)
@@ -59,5 +61,5 @@ elif "\n## WHO" in content:
 else:
     content = content.rstrip("\n") + "\n" + block      # no WHO section: add it at the end
 
-HOT.write_text(content)
+HOT.write_text(content, encoding="utf-8")
 print(f"hot.md updated at {ts}")

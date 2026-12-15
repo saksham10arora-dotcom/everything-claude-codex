@@ -20,4 +20,5 @@ $(cat "$R/recent.md")
 $(head -60 "$R/archive.md")
 "
 [ -n "$ctx" ] || exit 0
-"$PY" -c 'import json,sys; print(json.dumps({"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":sys.stdin.read()[:10000]}}))' <<<"$ctx"
+# The notes are UTF-8. Read them as bytes: Python decodes a pipe as cp1252 on Windows, which garbles "—" and "ō".
+"$PY" -c 'import json,sys; t=sys.stdin.buffer.read().decode("utf-8","replace"); print(json.dumps({"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":t[:10000]}}))' <<<"$ctx"
