@@ -9,6 +9,7 @@
   <img src="https://img.shields.io/badge/Claude%20Code-supported-e8835f" alt="Claude Code" />
   <img src="https://img.shields.io/badge/Codex-supported-8f73e6" alt="Codex" />
   <img src="https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white" alt="Python 3.9+" />
+  <img src="https://img.shields.io/badge/running%20daily%20on-Claude%20Code%202.1.346%20%C2%B7%20Codex%200.177.1-2ea44f" alt="Running daily on Claude Code 2.1.346 and Codex 0.177.1" />
 </p>
 
 # ECX: everything claude codex
@@ -123,6 +124,48 @@ Anything else not working on Windows? [Open an issue](https://github.com/saksham
 | Your nightly index stops updating | You find out months later | Your next session opens with a warning and when it last updated |
 | The agent says "done" but the tests fail | You find out later | It can't stop until your tests pass. Claude Code and Codex both get sent back with the failing output |
 | `rm -rf ~` | Most guards read a variable Claude Code never sets, so they block nothing | Blocked. Tested against the real hook payload |
+
+## The best-practice tips, already wired in
+
+The people who build Claude Code and Codex keep sharing the same advice. ECX turns it into hooks and skills that run on their own, so you don't have to remember any of it. Tips are paraphrased; each source link has the original.
+
+| The tip | Source | What ECX does |
+|---|---|---|
+| Use a Stop hook to make Claude verify its work before it finishes | [Boris Cherny](https://x.com/bcherny/status/2021701059253874861), creator of Claude Code | **Tests before done:** Claude Code and Codex can't finish until your tests pass |
+| Have a second agent review the plan, or use a different model for review | [Boris Cherny](https://x.com/bcherny/status/2017742745365057733) | **duo:** Claude and Codex each plan blind, then critique each other's plan before anything is built |
+| Separate context windows find bugs that one agent misses | [Boris Cherny](https://x.com/bcherny/status/2031151689219321886) | **duo** runs two agents from two labs on one goal, in one chat you watch |
+| If you do something more than once a day, make it a skill or command | [Boris Cherny](https://x.com/bcherny/status/2017742748984742078) | **21 skills** for the daily loop: `/boot`, `/daily`, `/ship`, `/catchup` and more |
+| Keep CLAUDE.md short and specific | [Claude Code docs](https://code.claude.com/docs/en/memory) | A 31-line `CLAUDE.md` template. What changes week to week lives in `hot.md`, loaded by a hook |
+| Give Codex its project rules in AGENTS.md | [Codex docs](https://developers.openai.com/codex/guides/agents-md) | An `AGENTS.md` template, so Codex boots knowing what Claude knows |
+
+### Try one hook without installing anything
+
+The danger guard is one standard-library Python file. Download it:
+
+```bash
+mkdir -p ~/.claude/hooks
+curl -fsSL -o ~/.claude/hooks/guard_dangerous.py \
+  https://raw.githubusercontent.com/saksham10arora-dotcom/everything-claude-codex/main/hooks/guard_dangerous.py
+```
+
+Then add this to `~/.claude/settings.json` (merge it into `"hooks"` if you already have one):
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "python3 ~/.claude/hooks/guard_dangerous.py", "timeout": 5 }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Claude Code now refuses `rm -rf ~`, disk formats and fork bombs. Like it? The install above adds the other 20 hooks.
 
 ## Without a system vs. with ECX
 
@@ -247,6 +290,8 @@ duo solved every issue that either agent solved alone; neither alone got all of 
 
 
 ## Works great with
+
+**Learning Claude Code itself?** [claude-code-best-practice](https://github.com/shanraisshan/claude-code-best-practice) collects the tips from the Claude Code team and the community, and [everything-claude-code](https://github.com/affaan-m/ECC) is a big pack of agents, skills and rules. ECX is the layer that connects Claude Code and Codex and runs those tips for you.
 
 ECX plays well with these (not bundled, all worth installing): [superpowers](https://github.com/obra/superpowers) (planning, TDD, debugging workflows), [remember](https://github.com/Digital-Process-Tools/claude-remember) (session summaries; ECX triggers it after every reply), [reference](https://github.com/Kuberwastaken/reference) by Kuber (search each agent's full history), [graphify](https://github.com/Graphify-Labs/graphify) (knowledge graph of a codebase), [claude-video](https://github.com/bradautomates/claude-video) (watch any video).
 
