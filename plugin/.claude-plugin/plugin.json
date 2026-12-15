@@ -17,7 +17,7 @@
     "safety",
     "setup"
   ],
-  "icon": "./icon.png",
+  "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://github.com/saksham10arora-dotcom/everything-claude-codex#readme",
   "supportUrl": "https://github.com/saksham10arora-dotcom/everything-claude-codex/issues"
 }
