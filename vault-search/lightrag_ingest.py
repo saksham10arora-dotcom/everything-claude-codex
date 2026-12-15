@@ -55,6 +55,9 @@ async def _embed(texts, **kwargs):
 
 
 async def main():
+    # Note names are UTF-8; Windows gives pipes cp1252, which can't print them.
+    if hasattr(sys.stdout, "reconfigure"):  # None under pythonw
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--folder",
