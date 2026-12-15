@@ -9,5 +9,15 @@
   "homepage": "https://github.com/saksham10arora-dotcom/everything-claude-codex",
   "repository": "https://github.com/saksham10arora-dotcom/everything-claude-codex",
   "license": "MIT",
-  "keywords": ["claude-code", "codex", "hooks", "memory", "safety", "setup"]
+  "keywords": [
+    "claude-code",
+    "codex",
+    "hooks",
+    "memory",
+    "safety",
+    "setup"
+  ],
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/saksham10arora-dotcom/everything-claude-codex#readme",
+  "supportUrl": "https://github.com/saksham10arora-dotcom/everything-claude-codex/issues"
 }

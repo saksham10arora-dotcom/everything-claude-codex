@@ -5,7 +5,7 @@ description: Install the full ECX setup (one memory shared by Claude Code and Co
 
 # Set up ECX
 
-The plugin already guards Bash commands. This installs the rest from a clone in `~/ecx`.
+This installs the full ECX setup, the danger guard included, from a clone in `~/ecx`.
 
 1. Get the code. If `~/ecx/install.sh` exists, run `git -C ~/ecx pull --ff-only`. Otherwise run
    `git clone --depth 1 https://github.com/saksham10arora-dotcom/everything-claude-codex ~/ecx`.
@@ -21,4 +21,4 @@ The plugin already guards Bash commands. This installs the rest from a clone in 
 5. Run `~/ecx/bin/ecx doctor` and report what passed and the exact fix for anything that failed.
 6. Tell them to restart Claude Code and Codex so the new hooks and skills load, then to try `/boot`.
 
-The full install adds its own copy of the danger guard. Both copies make the same decision, so keeping the plugin installed is harmless.
+If the ECX plugin from GitHub is also installed, its guard and the installed one make the same decision, so keeping both is harmless.
