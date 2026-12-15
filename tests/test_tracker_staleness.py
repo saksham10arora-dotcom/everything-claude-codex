@@ -74,6 +74,15 @@ class CheckStaleness(unittest.TestCase):
         self.assertIn("`%s`" % os.path.join("personal", "networking_tracker.md"), alert)
         self.assertNotIn("Jobs", alert)
 
+    def test_alert_preserves_unicode_tracker_names_as_utf8(self):
+        _make(self.vault, "personal/café_tracker.md", age_days=30)
+        _make(self.vault, "personal/日本語_tracker.md", age_days=30)
+        self._run(_load(self.vault))
+        with open(os.path.join(self.vault, "personal", "tracker-staleness.md"), "rb") as f:
+            alert = f.read().decode("utf-8")
+        self.assertIn("café_tracker.md", alert)
+        self.assertIn("日本語_tracker.md", alert)
+
     def test_all_fresh_writes_no_alert(self):
         _make(self.vault, "personal/networking_tracker.md", age_days=2)
         mod = _load(self.vault)
