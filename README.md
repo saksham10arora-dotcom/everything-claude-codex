@@ -175,7 +175,7 @@ curl -fsSL -o ~/.claude/hooks/guard_dangerous.py \
   https://raw.githubusercontent.com/saksham10arora-dotcom/everything-claude-codex/main/hooks/guard_dangerous.py
 ```
 
-Then add this to `~/.claude/settings.json` (merge it into `"hooks"` if you already have one):
+Then add this to `~/.claude/settings.json` (merge it into `"hooks"` if you already have one). On Windows, write `python` instead of `python3`:
 
 ```json
 {
@@ -184,7 +184,7 @@ Then add this to `~/.claude/settings.json` (merge it into `"hooks"` if you alrea
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "command": "python3 ~/.claude/hooks/guard_dangerous.py", "timeout": 5 }
+          { "type": "command", "command": "python3 \"$HOME/.claude/hooks/guard_dangerous.py\"", "timeout": 5 }
         ]
       }
     ]

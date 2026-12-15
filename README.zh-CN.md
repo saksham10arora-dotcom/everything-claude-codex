@@ -175,7 +175,7 @@ curl -fsSL -o ~/.claude/hooks/guard_dangerous.py \
   https://raw.githubusercontent.com/saksham10arora-dotcom/everything-claude-codex/main/hooks/guard_dangerous.py
 ```
 
-然后将其添加到 `~/.claude/settings.json` 中（如果已有该文件，请合并到 `"hooks"` 字段下）：
+然后将其添加到 `~/.claude/settings.json` 中（如果已有该文件，请合并到 `"hooks"` 字段下）。在 Windows 上，请用 `python` 代替 `python3`：
 
 ```json
 {
@@ -184,7 +184,7 @@ curl -fsSL -o ~/.claude/hooks/guard_dangerous.py \
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "command": "python3 ~/.claude/hooks/guard_dangerous.py", "timeout": 5 }
+          { "type": "command", "command": "python3 \"$HOME/.claude/hooks/guard_dangerous.py\"", "timeout": 5 }
         ]
       }
     ]
