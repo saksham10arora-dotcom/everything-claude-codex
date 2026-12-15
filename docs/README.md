@@ -3,6 +3,7 @@
 | Page | For |
 |---|---|
 | [Your first handoff](first-handoff.md) | Seeing Claude and Codex share a fact, five minutes after install |
+| [Write your first skill](first-skill.md) | Building a `/standup` skill and linking it into Claude Code and Codex |
 | [Troubleshooting](troubleshooting.md) | Every `ecx doctor` line, what it means and the fix |
 | [Linux and WSL](linux-wsl.md) | Prerequisites, cron and services outside macOS |
 | [Windows](../README.md#windows) | Installing ECX on Windows without WSL, and what doesn't work there yet |

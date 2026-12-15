@@ -3,7 +3,11 @@
 # The plugin only saves after tool calls, so fast chats with no tools (IPL
 # auction, 2026-10-11) never got summarized. Its own cooldown (120 s) and
 # min-3-human-messages threshold still apply, so this is cheap.
-sid=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("session_id",""))' 2>/dev/null)
+# On Windows (Git Bash) python3 is usually the Microsoft Store placeholder; python is the real one.
+# Git Bash can report OSTYPE=cygwin too; real Cygwin (no msys-2.0.dll) keeps python3.
+PY=python3
+case $OSTYPE in msys*) PY=python ;; cygwin*) [[ -e /usr/bin/msys-2.0.dll ]] && PY=python ;; esac
+sid=$("$PY" -c 'import json,sys; print(json.load(sys.stdin).get("session_id",""))' 2>/dev/null)
 [ -n "$sid" ] || exit 0
 # Plugin cache folders are plain version numbers; sort -V picks the newest.
 # shellcheck disable=SC2012
