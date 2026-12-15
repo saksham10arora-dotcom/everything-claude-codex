@@ -167,6 +167,31 @@ class Utf8(unittest.TestCase):
         self.assertTrue(any(TEXT + " from claude" in s for s in out["codex_got"]), out["codex_got"])
         self.assertEqual(out["plan"], TEXT)
 
+    def test_codex_mcp_server_names_come_from_a_utf8_config_toml(self):
+        p = os.path.join(tempfile.mkdtemp(), "config.toml")
+        write(p, f'# {TEXT}\n[mcp_servers.alpha]\ncommand = "a"\n\n[mcp_servers."caf\u00e9"]\ncommand = "b"\n')
+        names = legacy(f"""
+            import json
+            from duo.codex_agent import mcp_servers
+            print(json.dumps(mcp_servers({p!r})))
+        """)
+        self.assertEqual(names, ["alpha", "caf\u00e9"])
+
+    def test_live_screen_serves_the_plan_as_utf8(self):
+        rd = tempfile.mkdtemp()
+        write(os.path.join(rd, "plan.md"), TEXT)
+        plan = legacy(f"""
+            import json, urllib.parse, urllib.request
+            from duo.events import EventLog
+            from duo.server import start_server
+            url, stop = start_server(EventLog({os.path.join(rd, "events.jsonl")!r}), None, {rd!r})
+            q = urllib.parse.urlparse(url)
+            with urllib.request.urlopen(f"{{q.scheme}}://{{q.netloc}}/plan?{{q.query}}", timeout=10) as r:
+                print(json.dumps(r.read().decode("utf-8")))
+            stop()
+        """)
+        self.assertEqual(plan, TEXT)
+
 
 if __name__ == "__main__":
     unittest.main()

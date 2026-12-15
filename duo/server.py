@@ -51,10 +51,15 @@ def start_server(log, orch, run_dir, port=0):
             if not secrets.compare_digest(q.get("t", [""])[0], token):
                 return self._deny()
             if u.path == "/":
-                return self._ok(open(WEB, "rb").read(), "text/html; charset=utf-8")
+                with open(WEB, "rb") as f:
+                    page = f.read()
+                return self._ok(page, "text/html; charset=utf-8")
             if u.path == "/plan":
-                p = os.path.join(run_dir, "plan.md")
-                return self._ok(open(p).read() if os.path.exists(p) else "")
+                p, plan = os.path.join(run_dir, "plan.md"), ""
+                if os.path.exists(p):
+                    with open(p, encoding="utf-8", errors="replace") as f:   # as the orchestrator reads it
+                        plan = f.read()
+                return self._ok(plan)
             if u.path == "/events":
                 try:
                     since = int(q.get("since", ["0"])[0])
