@@ -93,6 +93,6 @@ Got a skill or hook from your own setup that others would want? Share it in [Dis
 ECX ships from `main`; tags mark releases. `VERSION` holds the version on `main` (`X.Y.Z+dev` between releases), and `ecx --version` prints it.
 
 1. On a clean `main` with CI green: `python -m unittest discover -s tests` and `ruff check .`.
-2. Set `VERSION` to `X.Y.Z`, and `version` to the same in the three `plugin.json` files under `plugin/` and `directory/`. Move the `Unreleased` items in `CHANGELOG.md` under `## X.Y.Z (YYYY-MM-DD)`. Leave an empty `## Unreleased` above it.
+2. Set `VERSION` to `X.Y.Z`, and `version` to the same in the four `plugin.json` files under `plugin/`, `guard/` and `directory/`. Move the `Unreleased` items in `CHANGELOG.md` under `## X.Y.Z (YYYY-MM-DD)`. Leave an empty `## Unreleased` above it.
 3. Commit, tag `vX.Y.Z`, push the tag, and publish a GitHub release with that changelog section.
 4. Set `VERSION` to `X.Y.Z+dev` for the next cycle.

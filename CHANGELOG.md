@@ -9,9 +9,11 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 Everything merged since 1.1.0. ECX can now also be installed as a plugin, and the danger guard covers many more commands. Most of the fixes are what ECX needed to run on Windows 10 and 11 without WSL [#69].
 
 ### Added
-- ECX as a plugin for Claude Code and Codex. It brings the danger guard, and its setup skill installs the rest with you. The README has the commands [#173] [#175].
-- The danger guard asks before commands that delete cloud or Kubernetes resources, wipe a database, remove Docker volumes, or delete folders the Windows way (`rmdir /s`, `Remove-Item -Recurse`). `bench/guard` measures it on a public set of incidents: it stops 50 of 50 destructive commands, up from 24 [#173].
-- `directory/`: a small plugin for Claude's plugin directory. It explains ECX and links to the install page [#174] [#177] [#178].
+- ECX as a plugin for Claude Code and Codex. It brings the danger guard, and its setup skill installs the rest with you. The README has the commands [#173] [#175] [#180].
+- `ecx-guard`: the danger guard on its own, as a second plugin [#189] [#180].
+- `./install.sh --core`: a small install with the shared memory, agent-sync, the danger guard and `/boot`. Run it again without `--core` to add the rest [#189]. Doctor checks only the parts you have [#182].
+- The danger guard asks before commands that delete cloud or Kubernetes resources, wipe a database, remove Docker volumes, or delete folders the Windows way (`rmdir /s`, `Remove-Item -Recurse`). `bench/guard` measures it on a public set of incidents: it stops 50 of 50 destructive commands, up from 24 [#173] [#179].
+- `directory/`: a small plugin for Claude's plugin directory. It explains ECX and links to the install page [#174] [#177] [#178] [#186]. It's [listed there](https://claude.ai/plugins/id/2c8401dd-9c00-44a9-a6ad-5a3643bd47d3%40anthropic-plugin-directory?via=directory) now [#185].
 - [PRIVACY.md](PRIVACY.md): what stays on your computer, and when ECX uses the network [#176].
 - notify_done: a desktop notification on Windows [#124] (@harshi27-droid).
 - doctor checks that the vault is on `master` when phone sync is set up, and `install --with-phone` warns when it isn't. Phone sync only runs on `master` [#153].
@@ -24,12 +26,15 @@ Everything merged since 1.1.0. ECX can now also be installed as a plugin, and th
 - agent-sync: a message that arrives while others are being shown stays unread. It used to be marked read without being shown [#148].
 - agent-sync: watchdog pings find the Telegram token on `export` lines, on indented lines and in single quotes [#141] (@zza369111).
 - duo finds the vault's `MEMORY.md` when the vault's path has a space, a dot, `~` or `_` in it [#146].
+- `/catchup` and the image note search close the files they open [#184] (@Mugunth007).
+- Windows: the Python hooks that the installer sets up start now, among them the danger guard, tests before done and agent-sync. Their commands had Python's path without quotes, and Git Bash dropped its backslashes. Doctor now notices a hook that can't start. If you already have ECX on Windows, run the installer once more after updating [#182].
 - Windows: `ecx duo`, `ecx trust` and `ecx doctor` start `python`, since `python3` opens the Microsoft Store there [#132]. Agents are told to run the right Python for agent-sync, `/catchup` and `/watchdog` [#155] (@jay23606).
 - Windows: after each reply, the remember plugin is asked to save a session summary. The hook that asks ran `python3` too, so it never got that far [#161].
 - Windows: `ecx duo` no longer crashes right after it starts, and Ctrl-C stops it [#133].
 - Windows: the vault-graph and vault-router search servers answer. They used to start and then fail on their first read [#163].
 - Windows: these are read and written as UTF-8 now, not in the system's code page:
   - duo's report, brief, context files and protected-folders list [#134], the plan on its live screen and Codex's `config.toml` [#162];
+  - the file names and commit messages duo gets from git [#172] (@jay23606);
   - the notes loaded when a session starts [#143];
   - the input of update_hot, usage_tracker and tests_before_done [#144];
   - settings files, and the files install creates [#145];
@@ -42,7 +47,7 @@ Everything merged since 1.1.0. ECX can now also be installed as a plugin, and th
 
 ### Docs
 - README: how to install and use ECX on Windows [#120], and who maintains it [#101].
-- README: which advice from the makers of both tools ECX builds in, and how to try a single hook [#171]. A Chinese version, a short demo, and the measured results with the scripts behind them [#173].
+- README: which advice from the makers of both tools ECX builds in, and how to try a single hook [#171]. A Chinese version, a short demo, and the measured results with the scripts behind them [#173]. The agents ECX works with, and the demo at the top [#187] [#188].
 - [Write your first skill](docs/first-skill.md), a walkthrough with `/standup` as the example [#150] (@952800710).
 - Two pages say to use `python` on Windows, and the docs index lists the first-skill guide [#169] (@ShashankS1011).
 - The 1.1.0 section below lists six PRs it had left out [#140] (@Divyanshgupta2580).
@@ -256,9 +261,19 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#168]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/168
 [#169]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/169
 [#171]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/171
+[#172]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/172
 [#173]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/173
 [#174]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/174
 [#175]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/175
 [#176]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/176
 [#177]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/177
 [#178]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/178
+[#179]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/179
+[#180]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/180
+[#182]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/182
+[#184]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/184
+[#185]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/185
+[#186]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/186
+[#187]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/187
+[#188]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/188
+[#189]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/189
