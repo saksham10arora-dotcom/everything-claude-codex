@@ -22,7 +22,7 @@ You need git and Python 3.9 or newer. No packages are needed to run the tests.
 
 **Linux and WSL:** `sudo apt install -y git python3` on Ubuntu and Debian. See [docs/linux-wsl.md](docs/linux-wsl.md).
 
-**Windows:** install [Git for Windows](https://git-scm.com/download/win) and Python from [python.org](https://www.python.org/downloads/windows/) with "Add python.exe to PATH" ticked. Run the commands below in Git Bash, and type `python` where they say `python3`: on Windows `python3` opens the Microsoft Store. Tests that create symlinks need Developer Mode or admin rights on Windows. Without either, they fail on `main` too, so run the suite on `main` first and compare.
+**Windows:** install [Git for Windows](https://git-scm.com/download/win) and Python from [python.org](https://www.python.org/downloads/windows/) with "Add python.exe to PATH" ticked. Run the commands below in Git Bash, and type `python` where they say `python3`: on Windows `python3` opens the Microsoft Store. Tests that need a POSIX shell or symlinks are skipped on Windows. The others pass without Developer Mode or admin rights.
 
 Then fork the repo on GitHub and:
 

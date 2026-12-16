@@ -5,7 +5,7 @@
 
 ## SWE-bench Verified, hard subset (2026-11-10)
 
-Six of the 45 issues that SWE-bench Verified rates "1-4 hours" for a human, from Django, SymPy and pytest. Each
+Six of the 42 issues that SWE-bench Verified rates "1-4 hours" for a human, from Django, SymPy and pytest. Each
 contestant got a fresh checkout at the issue's commit and the issue text. Fixes were graded by the official
 `swebench` harness (v5.0.2) in its Docker images; the harness resolved all six official fixes first, as a check.
 Models: Claude Code on Sonnet, Codex on its default model, duo on both. One run per task and contestant.

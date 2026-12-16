@@ -1,6 +1,6 @@
 # Cross-model review: let a second lab's model check your agent
 
-Asking the same agent "are you sure?" rarely finds its mistakes, because it reviews with the same blind spots it wrote with. A model from another lab, given the same diff, is much more likely to see them. The Claude Code team gives the same advice: have a second agent review the plan, or use a different model for review.
+Asking the same agent "are you sure?" rarely finds its mistakes, because it reviews with the same blind spots it wrote with. A model from another lab, given the same diff, is much more likely to see them. The Claude Code team gives [the same advice](https://x.com/bcherny/status/2017742745365057733): have a second agent review the plan, or use a different model for review.
 
 This guide covers three ways to do it, from zero setup to fully automatic.
 
