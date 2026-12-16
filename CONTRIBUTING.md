@@ -92,6 +92,12 @@ Got a skill or hook from your own setup that others would want? Share it in [Dis
 
 ECX ships from `main`; tags mark releases. `VERSION` holds the version on `main` (`X.Y.Z+dev` between releases), and `ecx --version` prints it.
 
+**When:** every two weeks, if something users would notice has been merged since the last release. Otherwise the date moves to the next one. A fix for a crash or a security problem doesn't wait.
+
+**Which number:** only fixes make it `X.Y.Z+1`. Something new makes it `X.Y+1.0`. Taking out or changing something people use makes it `X+1.0.0`, and the changelog then starts with what was removed and what to use instead.
+
+**Who:** [@aksbhaskar](https://github.com/aksbhaskar) prepares the release PR and the notes. [@saksham10arora-dotcom](https://github.com/saksham10arora-dotcom) approves it. Open PRs that should be in it are listed in the release PR.
+
 1. On a clean `main` with CI green: `python -m unittest discover -s tests` and `ruff check .`.
 2. Set `VERSION` to `X.Y.Z` and move the `Unreleased` items in `CHANGELOG.md` under `## X.Y.Z (YYYY-MM-DD)`. Leave an empty `## Unreleased` above it.
 3. Commit, tag `vX.Y.Z`, push the tag, and publish a GitHub release with that changelog section.
