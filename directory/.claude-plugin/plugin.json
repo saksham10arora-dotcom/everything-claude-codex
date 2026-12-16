@@ -1,7 +1,7 @@
 {
   "name": "ecx",
   "displayName": "ECX",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Set up ECX with /ecx:setup: one memory shared by Claude Code and Codex, a danger guard on every Bash command, skills, hooks and notes search.",
   "author": {
     "name": "Saksham Arora",

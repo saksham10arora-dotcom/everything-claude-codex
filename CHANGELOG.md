@@ -6,11 +6,18 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 
 ## 1.2.0 (2026-12-18)
 
-Everything merged since 1.1.0. Most of it is what ECX needed to run on Windows 10 and 11 without WSL [#69].
+Everything merged since 1.1.0. ECX can now also be installed as a plugin, and the danger guard covers many more commands. Most of the fixes are what ECX needed to run on Windows 10 and 11 without WSL [#69].
 
 ### Added
+- ECX as a plugin for Claude Code and Codex. It brings the danger guard, and its setup skill installs the rest with you. The README has the commands [#173] [#175].
+- The danger guard asks before commands that delete cloud or Kubernetes resources, wipe a database, remove Docker volumes, or delete folders the Windows way (`rmdir /s`, `Remove-Item -Recurse`). `bench/guard` measures it on a public set of incidents: it stops 50 of 50 destructive commands, up from 24 [#173].
+- `directory/`: a small plugin for Claude's plugin directory. It explains ECX and links to the install page [#174] [#177] [#178].
+- [PRIVACY.md](PRIVACY.md): what stays on your computer, and when ECX uses the network [#176].
 - notify_done: a desktop notification on Windows [#124] (@harshi27-droid).
 - doctor checks that the vault is on `master` when phone sync is set up, and `install --with-phone` warns when it isn't. Phone sync only runs on `master` [#153].
+
+### Changed
+- The danger guard asks before `git reset --hard` and `git clean -fd` only when there are uncommitted changes, or when it can't tell. With uncommitted changes it now asks before `git checkout .` and `git restore .` too [#173].
 
 ### Fixed
 - notify_done: the notification shows on macOS. Its title was escaped in a way AppleScript doesn't accept [#152].
@@ -35,6 +42,7 @@ Everything merged since 1.1.0. Most of it is what ECX needed to run on Windows 1
 
 ### Docs
 - README: how to install and use ECX on Windows [#120], and who maintains it [#101].
+- README: which advice from the makers of both tools ECX builds in, and how to try a single hook [#171]. A Chinese version, a short demo, and the measured results with the scripts behind them [#173].
 - [Write your first skill](docs/first-skill.md), a walkthrough with `/standup` as the example [#150] (@952800710).
 - Two pages say to use `python` on Windows, and the docs index lists the first-skill guide [#169] (@ShashankS1011).
 - The 1.1.0 section below lists six PRs it had left out [#140] (@Divyanshgupta2580).
@@ -42,6 +50,7 @@ Everything merged since 1.1.0. Most of it is what ECX needed to run on Windows 1
 ### Tests and CI
 - CI runs the tests on Windows too, with Python 3.12 [#119].
 - Three more test files close the files they open [#126] (@lb1192176991-lab).
+- Text files are checked out with LF line endings on every system [#174].
 - `test_index_dir` uses a directory junction when Windows refuses a symlink ([97a70fb](https://github.com/saksham10arora-dotcom/everything-claude-codex/commit/97a70fb), Yash Gupta).
 
 ## 1.1.0 (2026-12-12)
@@ -246,3 +255,10 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#164]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/164
 [#168]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/168
 [#169]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/169
+[#171]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/171
+[#173]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/173
+[#174]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/174
+[#175]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/175
+[#176]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/176
+[#177]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/177
+[#178]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/178

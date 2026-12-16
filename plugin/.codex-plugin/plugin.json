@@ -1,6 +1,6 @@
 {
   "name": "ecx",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Install ECX from Codex: one memory shared by Codex and Claude Code, skills, hooks and notes search.",
   "author": {
     "name": "Saksham Arora",
