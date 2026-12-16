@@ -457,7 +457,7 @@ def personal_os_links():
         for name in sorted(os.listdir(d)):
             path = os.path.join(d, name)
             try:
-                if is_link(path) and PERSONAL_OS in link_target(path):
+                if is_link(path) and {PERSONAL_OS, PERSONAL_OS + "-main"} & set(link_target(path).split(os.sep)):   # -main: GitHub's ZIP
                     out.append(path)
             except OSError:
                 continue

@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AGENTS = ["gemini", "copilot", "amp"] + (["cline"] if os.name != "nt" else [])   # Cline's bridge needs a POSIX shell
@@ -77,6 +78,19 @@ class PythonUpdate(unittest.TestCase):
         self.assertEqual(self.contents(), before)
         self.script("uninstall.py", "--vault", self.vault)
         self.assertTrue(os.path.exists(self.files["copilot"]) and os.path.exists(self.files["amp"]))
+
+    def test_only_links_into_ecx_personal_os_are_listed(self):
+        sys.path.insert(0, ROOT)
+        self.addCleanup(sys.path.remove, ROOT)
+        from scripts import install, uninstall
+        skills = os.path.join(self.home, "skills")
+        os.makedirs(skills)
+        for name, checkout in (("daily", "ecx-personal-os"), ("weekly", "ecx-personal-os-main"), ("mine", "my-ecx-personal-os-notes")):
+            target = os.path.join(self.home, checkout, "skills", name)
+            os.makedirs(target)
+            install.link_dir(target, os.path.join(skills, name))
+        with mock.patch.object(uninstall, "SKILL_DIRS", [skills]):
+            self.assertEqual([os.path.basename(p) for p in uninstall.personal_os_links()], ["daily", "weekly"])
 
 
 if __name__ == "__main__":
