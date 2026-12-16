@@ -15,6 +15,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -104,7 +105,7 @@ def mcp_strip(cfg, reg):
 # Codex: ~/.codex/config.toml. ECX appends its own block and only ever removes that block.
 
 def _toml_str(s):
-    return json.dumps(s)   # a JSON string is a valid TOML basic string
+    return json.dumps(s, ensure_ascii=False)   # a JSON string is a valid TOML basic string; TOML has no \u surrogate pairs
 
 
 def codex_block(reg):
@@ -182,8 +183,17 @@ def running(home, vault):
     return True
 
 
+def graph_possible(vault):
+    """True when Ollama runs and has the embedding model, so the knowledge graph can be built."""
+    if not shutil.which("ollama"):
+        return False
+    shared.load_settings(vault)
+    return shared.has_model(shared.ollama_models(), shared.EMBED_MODEL)
+
+
 def start_index(home, vault, images, force=False):
-    """Start an index run in the background unless nothing changed or one is already running.
+    """Start an index run in the background unless nothing changed or one is already running. A graph
+    that an earlier run could not build is tried again as soon as Ollama is ready.
     Returns "started", "unchanged", "running" or "no-venv"."""
     py = venv_python(home)
     if not os.path.isfile(py):
@@ -191,7 +201,8 @@ def start_index(home, vault, images, force=False):
     if running(home, vault):
         return "running"
     fp = shared.fingerprint(vault, images)
-    if not force and shared.load_json(stamp_path(home, vault)).get("fingerprint") == fp:
+    stamp = shared.load_json(stamp_path(home, vault))
+    if not force and stamp.get("fingerprint") == fp and (stamp.get("graph") or not graph_possible(vault)):
         return "unchanged"
     os.makedirs(index_dir(home, vault), exist_ok=True)
     log = index_log(home)
@@ -217,7 +228,8 @@ def start_index(home, vault, images, force=False):
 def run_index(home, vault, images, fingerprint, force=False):
     """The background run itself, inside the venv: semantic index, then the graph (when Ollama
     answers), then images. The stamp is written when the semantic index succeeded, so the next
-    session start is a no-op until a note changes."""
+    session start is a no-op until a note changes. It also says whether the graph was built."""
+    shared.load_settings(vault)
     env = {**os.environ, "ECX_VAULT": vault}
     extra = ["--force"] if force else []
     print(f"\n== {datetime.datetime.now().isoformat(timespec='seconds')} index {vault}", flush=True)
@@ -229,14 +241,16 @@ def run_index(home, vault, images, fingerprint, force=False):
             print(f"Knowledge graph skipped: Ollama is not reachable at {shared.OLLAMA_HOST}", flush=True)
         if images:
             steps.append(("multimodal_ingest.py", False))
-        ok = True
+        ok, graph = True, False
         for script, required in steps:
             code = subprocess.call([sys.executable, os.path.join(ADV, script)] + extra, env=env)
             if code != 0:
                 print(f"{script} exited with {code}", flush=True)
                 ok = ok and not required
+            elif script == "lightrag_ingest.py":
+                graph = True
         if ok:
-            shared.save_json(stamp_path(home, vault), {"fingerprint": fingerprint,
+            shared.save_json(stamp_path(home, vault), {"fingerprint": fingerprint, "graph": graph,
                                                        "at": datetime.datetime.now().isoformat(timespec="seconds")})
         return 0 if ok else 1
     finally:

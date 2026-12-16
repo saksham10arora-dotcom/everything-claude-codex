@@ -23,6 +23,8 @@ This policy covers the ECX repository, the ECX plugin for Claude Code and Codex,
 | Advanced search | Only with `--with-search advanced` | pip downloads the Python packages from PyPI, and the first index downloads an embedding model. If Ollama is installed, the knowledge graph is built with the model in `ECX_LLM_MODEL`; the default is an Ollama cloud model, so note text is sent to Ollama's cloud under your Ollama account. Set `ECX_LLM_MODEL` to a local model to keep it on your computer. |
 | Watchdog alerts | Only if you add your own Telegram bot | A short alert that an agent owes a reply, sent to your bot through Telegram's API. |
 
+Searching the knowledge graph of advanced search uses the same model as building it. With the default model, your question and the notes found for it go to Ollama's cloud too. ECX remembers the `ECX_LLM_MODEL` that was set when you ran the installer.
+
 Claude Code and Codex themselves send your conversations to Anthropic and OpenAI under your own accounts and their own privacy policies. ECX adds nothing to what they send, beyond the files it asks them to read.
 
 ## Third parties
