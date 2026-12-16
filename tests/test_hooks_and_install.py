@@ -697,7 +697,7 @@ class DoctorJson(unittest.TestCase):
 
     def test_human_output_suppressed(self):
         result = self._run_json()
-        # stdout must be pure JSON — no "ECX doctor ·" header
+        # stdout must be pure JSON, no "ECX doctor ·" header
         self.assertNotIn("ECX doctor", result.stdout)
 
 
