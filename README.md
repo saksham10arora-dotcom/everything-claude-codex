@@ -6,6 +6,7 @@
   <a href="https://github.com/saksham10arora-dotcom/everything-claude-codex/stargazers"><img src="https://img.shields.io/github/stars/saksham10arora-dotcom/everything-claude-codex?style=flat&color=c2a4ff" alt="Stars" /></a>
   <a href="https://github.com/saksham10arora-dotcom/everything-claude-codex/actions/workflows/test.yml"><img src="https://github.com/saksham10arora-dotcom/everything-claude-codex/actions/workflows/test.yml/badge.svg" alt="Tests" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT" /></a>
+  <a href="https://claude.ai/customize/plugins/id/2c8401dd-9c00-44a9-a6ad-5a3643bd47d3%40anthropic-plugin-directory?via=directory"><img src="https://img.shields.io/badge/Claude%20plugin%20directory-listed-e8835f" alt="Listed in the Claude plugin directory" /></a>
   <img src="https://img.shields.io/badge/Claude%20Code-supported-e8835f" alt="Claude Code" />
   <img src="https://img.shields.io/badge/Codex-supported-8f73e6" alt="Codex" />
   <img src="https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white" alt="Python 3.9+" />
@@ -64,6 +65,8 @@ codex plugin add ecx@ecx
 ```
 
 Then ask Codex to "set up ECX".
+
+Also listed in the [Claude plugin directory](https://claude.ai/customize/plugins/id/2c8401dd-9c00-44a9-a6ad-5a3643bd47d3%40anthropic-plugin-directory?via=directory), where `/ecx:setup` points you to these steps.
 
 **Or from a terminal:**
 
