@@ -79,7 +79,8 @@ def audit(events, workdir):
 
 def _git(workdir, *args):
     try:
-        return subprocess.run(["git", "-C", workdir, *args], capture_output=True, text=True, timeout=10).stdout.strip()
+        return subprocess.run(["git", "-C", workdir, *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=10).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         return ""
 
