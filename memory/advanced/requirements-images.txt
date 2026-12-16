@@ -1,0 +1,7 @@
+# Optional image and PDF search (CLIP), added by --with-advanced-images.
+# torch is the big one: about 400 MB on disk on macOS, and about 2 GB or more on Linux, where
+# the default torch wheel brings CUDA libraries. The CLIP model (about 350 MB) downloads at first index.
+torch>=2.4
+open_clip_torch>=3.0
+pymupdf>=1.24
+pillow>=10

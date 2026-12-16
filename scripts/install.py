@@ -5,6 +5,7 @@ files, and backs up every settings file it changes (*.ecx-bak).
     python3 scripts/install.py --vault ~/vault --name "Ada"
     python3 scripts/install.py --vault ~/vault --name "Ada" --with-phone --with-mcp
     python3 scripts/install.py --vault ~/vault --name "Ada" --with-search smart   (or keyword)
+    python3 scripts/install.py --vault ~/vault --name "Ada" --with-search advanced [--with-advanced-images]
     python3 scripts/install.py --vault ~/vault --name "Ada" --with-agy --with-cursor --with-opencode
     python3 scripts/install.py --vault ~/vault --name "Ada" --dry-run     (print the plan, change nothing)
 """
@@ -21,8 +22,9 @@ import sys
 import urllib.request
 
 if __package__:
-    from . import ecx_legacy, ecx_mcp, ecx_qmd
+    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_qmd
 else:
+    import ecx_advanced
     import ecx_legacy
     import ecx_mcp
     import ecx_qmd
@@ -287,16 +289,22 @@ def migrate(vault, settings_paths, mcp_path):
 
 def setup_search(level, vault, mcp_path):
     """--with-search keyword|smart: qmd, the ecx-vault collection, and qmd's MCP server for
-    Claude Code and Codex. Anything that can't be done is said and skipped; it never stops the install."""
+    Claude Code and Codex (advanced sets up keyword search here too). Anything that can't be done
+    is said and skipped; it never stops the install. Returns whether ECX added qmd to the vault's
+    .mcp.json, or None when qmd could not be set up."""
     print("Search")
-    say("i", f"qmd, {level} search" + (" (keyword search plus vector search and reranking)" if level == "smart" else ""))
+    if level == "advanced":
+        level = "keyword"
+        say("i", "qmd keyword search, part of advanced search")
+    else:
+        say("i", f"qmd, {level} search" + (" (keyword search plus vector search and reranking)" if level == "smart" else ""))
     qmd = shutil.which("qmd")
     if not qmd:
         cmd = ecx_qmd.installer()
         if not cmd:
             say("!", "qmd is not installed, and installing it needs Node.js (npm) or Bun. Install one of them, "
                      f"then re-run with --with-search {level}. Search was skipped; everything else is installed.")
-            return
+            return None
         shown = " ".join([os.path.basename(cmd[0]).split(".")[0]] + cmd[1:])
         if DRY:
             say("+", f"would install qmd: {shown}")
@@ -308,7 +316,7 @@ def setup_search(level, vault, mcp_path):
                 why = (r.stderr or r.stdout).strip().splitlines()[-1:] or ["qmd is not on PATH after the install"]
                 say("!", f"could not install qmd ({why[0][:160]}). Search was skipped; install it with "
                          f"`{shown}`, then re-run with --with-search {level}.")
-                return
+                return None
 
     if DRY:
         say("+", f"would add the vault to qmd as the collection {ecx_qmd.COLLECTION} (unless it is there)")
@@ -360,14 +368,7 @@ def setup_search(level, vault, mcp_path):
     elif DRY:
         say("~" if text else "+", "would add [mcp_servers.qmd] to ~/.codex/config.toml (nothing else in it changes)")
     else:
-        os.makedirs(os.path.dirname(tpath), exist_ok=True)
-        if (os.path.exists(tpath) and not os.path.exists(tpath + ".ecx-bak")
-                and not os.path.exists(tpath + ".ecx-new")):
-            shutil.copy(tpath, tpath + ".ecx-bak")
-        elif not os.path.exists(tpath) and not os.path.exists(tpath + ".ecx-new"):
-            open(tpath + ".ecx-new", "w").close()   # marks a file ECX created, so uninstall removes it
-        with open(tpath, "w", encoding="utf-8") as f:
-            f.write(ecx_qmd.codex_add(text))
+        write_codex_toml(tpath, ecx_qmd.codex_add(text))
         say("+", "qmd MCP server registered for Codex in ~/.codex/config.toml")
 
     if level == "smart":
@@ -378,8 +379,152 @@ def setup_search(level, vault, mcp_path):
             ecx_qmd.embed_in_background(qmd, log)
             say("+", "started `qmd embed` in the background: the first run downloads 300 MB or more of models. "
                      f"Keyword search works now, smart search once it finishes (log: {log.replace(HOME, '~')})")
-    if not DRY:
-        ecx_qmd.save_state(HOME, vault, {"level": level, "mcp_json": added_mcp})
+    return added_mcp
+
+
+def write_codex_toml(tpath, text):
+    os.makedirs(os.path.dirname(tpath), exist_ok=True)
+    if (os.path.exists(tpath) and not os.path.exists(tpath + ".ecx-bak")
+            and not os.path.exists(tpath + ".ecx-new")):
+        shutil.copy(tpath, tpath + ".ecx-bak")
+    elif not os.path.exists(tpath) and not os.path.exists(tpath + ".ecx-new"):
+        open(tpath + ".ecx-new", "w").close()   # marks a file ECX created, so uninstall removes it
+    with open(tpath, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def setup_advanced(vault, mcp_path, vpath, images, env_prefix):
+    """--with-search advanced: ~/.ecx/venv with ChromaDB and LightRAG (and CLIP with images),
+    Ollama's embedding model, the smart router MCP server for Claude Code and Codex, a re-index
+    on session start, and the first index in the background. Returns the state to record, or
+    None when nothing was set up. Never stops the install."""
+    print("Advanced search")
+    say("i", "semantic search (ChromaDB) and a knowledge graph (LightRAG through Ollama)"
+             + (", plus image and PDF search (CLIP)" if images else ""))
+    prev = (ecx_qmd.vault_state(HOME, vault) or {}).get("advanced") or {}
+    vdir, vpy = ecx_advanced.venv_dir(HOME), ecx_advanced.venv_python(HOME)
+    created = bool(prev.get("venv_created"))
+    if os.path.isfile(vpy):
+        say("=", f"{vdir.replace(HOME, '~')} exists, reused")
+    else:
+        creator = os.environ.get("ECX_VENV_PYTHON") or PY
+        if DRY:
+            say("+", f"would create the Python environment {vdir.replace(HOME, '~')} (needs Python 3.10+)")
+        else:
+            version = ecx_advanced.python_version(creator)
+            if version is None or version < ecx_advanced.MIN_PYTHON:
+                say("!", f"advanced search needs Python 3.10 or newer to create {vdir.replace(HOME, '~')} "
+                         f"({creator} is {'.'.join(map(str, version)) if version else 'not runnable'}). Point "
+                         "ECX_VENV_PYTHON at a newer Python (for example python3.12), then re-run with "
+                         "--with-search advanced. Advanced search was skipped.")
+                return None
+            r = subprocess.run([creator, "-m", "venv", vdir], capture_output=True, text=True,
+                               encoding="utf-8", errors="replace")
+            if r.returncode != 0 or not os.path.isfile(vpy):
+                why = (r.stderr or r.stdout).strip().splitlines()[-1:] or ["no python in it afterwards"]
+                say("!", f"could not create {vdir.replace(HOME, '~')} ({why[0][:160]}). Advanced search was skipped.")
+                return None
+            created = True
+            say("+", f"created the Python environment {vdir.replace(HOME, '~')}")
+
+    state = {"venv_created": created, "mcp_json": bool(prev.get("mcp_json"))}
+    reqs = [ecx_advanced.REQUIREMENTS] + ([ecx_advanced.IMAGE_REQUIREMENTS] if images else [])
+    cmd = [vpy, "-m", "pip", "install"] + [x for r in reqs for x in ("-r", r)]
+    sizes = ecx_advanced.SIZE_BASE + ("; " + ecx_advanced.SIZE_IMAGES if images else "")
+    log = ecx_advanced.install_log(HOME)
+    if DRY:
+        say("+", f"would install the packages into {vdir.replace(HOME, '~')}: {sizes}")
+    else:
+        say("+", f"installing the packages into {vdir.replace(HOME, '~')}, which takes a few minutes: {sizes} "
+                 f"(log: {log.replace(HOME, '~')})")
+        os.makedirs(os.path.dirname(log), exist_ok=True)
+        with open(log, "ab") as out:
+            code = subprocess.call(cmd, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        if code != 0:
+            say("!", f"pip could not install the packages (exit {code}; see {log.replace(HOME, '~')}). Fix that, "
+                     "then re-run with --with-search advanced. The search server was not registered.")
+            return state
+
+    # Ollama: the knowledge graph needs it; semantic search does not
+    ollama = shutil.which("ollama")
+    if not ollama:
+        say("!", "Ollama is not installed, so the knowledge graph (LightRAG) is off. Semantic search works "
+                 "without it. Get Ollama at https://ollama.com/download, then re-run with --with-search advanced.")
+    elif DRY:
+        say("+", f"would run `ollama pull nomic-embed-text` ({ecx_advanced.SIZE_OLLAMA})")
+    else:
+        say("+", f"pulling Ollama's embedding model: ollama pull nomic-embed-text ({ecx_advanced.SIZE_OLLAMA})")
+        with open(log, "ab") as out:
+            code = subprocess.call([ollama, "pull", "nomic-embed-text"], stdout=out, stderr=subprocess.STDOUT,
+                                   stdin=subprocess.DEVNULL)
+        if code != 0:
+            say("!", "ollama pull failed: is Ollama running? Open the app or run `ollama serve`, then "
+                     "`ollama pull nomic-embed-text`. The graph is built at the next session start after that.")
+    if ollama:
+        say("i", f"the graph's LLM is {ecx_advanced.shared.LLM_MODEL}, a free Ollama cloud model: run `ollama signin` "
+                 "once. Note text goes to Ollama's cloud to build the graph; set ECX_LLM_MODEL to a local model "
+                 "to keep it on this machine")
+
+    # Claude Code: the vault's .mcp.json, merged (other servers stay)
+    reg = ecx_advanced.registration(HOME, vault, ECX)
+    try:
+        m = load_json(mcp_path)
+    except ValueError:
+        m = None
+    if not isinstance(m, dict) or not isinstance(m.get("mcpServers", {}), dict):
+        say("!", f"{mcp_path.replace(HOME, '~')} isn't a JSON object ECX can merge into, so the advanced search "
+                 "server was not registered for Claude Code")
+    else:
+        result = ecx_advanced.mcp_add(m, reg)
+        if result == "added":
+            save_json(mcp_path, m)
+            state["mcp_json"] = True
+            say("+", f"{ecx_advanced.SERVER} MCP server {'would be ' if DRY else ''}registered for Claude Code "
+                     f"in {mcp_path.replace(HOME, '~')}")
+        elif result == "present":
+            say("=", f"{ecx_advanced.SERVER} MCP server already registered for Claude Code")
+        else:
+            say("i", f"{mcp_path.replace(HOME, '~')} already has a different {ecx_advanced.SERVER} server, left as is")
+
+    # Codex: append [mcp_servers.ecx-vault-search] to ~/.codex/config.toml only if it isn't there
+    tpath = os.path.join(HOME, ".codex", "config.toml")
+    text = ""
+    if os.path.exists(tpath):
+        with open(tpath, encoding="utf-8") as f:
+            text = f.read()
+    has = ecx_advanced.codex_has(text)
+    if has is None:
+        say("!", "~/.codex/config.toml isn't valid TOML, so the advanced search server was not registered for Codex")
+    elif has:
+        say("=", f"{ecx_advanced.SERVER} MCP server already in ~/.codex/config.toml, left as is")
+    elif DRY:
+        say("~" if text else "+", f"would add [mcp_servers.{ecx_advanced.SERVER}] to ~/.codex/config.toml "
+                                  "(nothing else in it changes)")
+    else:
+        write_codex_toml(tpath, ecx_advanced.codex_add(text, reg))
+        say("+", f"{ecx_advanced.SERVER} MCP server registered for Codex in ~/.codex/config.toml")
+
+    # Re-index at session start: detached, and a no-op when no note changed
+    v = load_json(vpath)
+    if add_hooks(v, "SessionStart", f"{env_prefix} {PY} {q(ECX + '/scripts/ecx_advanced.py')} reindex --vault {q(vault)}",
+                 "startup", 10):
+        save_json(vpath, v)
+        say("+", "re-index at session start (in the background, only when notes changed) "
+                 f"{'would be ' if DRY else ''}added to {vpath.replace(HOME, '~')}")
+
+    if DRY:
+        say("+", f"would start the first index in the background ({ecx_advanced.SIZE_MODELS}; "
+                 f"log: {ecx_advanced.index_log(HOME).replace(HOME, '~')})")
+    else:
+        # the stamp and the run read this, so record it before starting
+        ecx_qmd.save_state(HOME, vault, {**(ecx_qmd.vault_state(HOME, vault) or {}), "advanced": state, "images": images})
+        result = ecx_advanced.start_index(HOME, vault, images, force=True)
+        if result == "running":
+            say("=", "an index run is already in progress")
+        else:
+            say("+", f"started the first index in the background ({ecx_advanced.SIZE_MODELS}). Search works once it "
+                     f"finishes (log: {ecx_advanced.index_log(HOME).replace(HOME, '~')})")
+    return state
 
 
 def main():
@@ -388,8 +533,11 @@ def main():
     ap.add_argument("--name", default=os.environ.get("USER", "me"))
     ap.add_argument("--with-mcp", action="store_true", help="register the local ecx-memory server for Claude Desktop, Cursor and Windsurf")
     ap.add_argument("--with-phone", action="store_true", help="sync the vault to its GitHub remote after every reply")
-    ap.add_argument("--with-search", nargs="?", const="keyword", choices=ecx_qmd.LEVELS,
-                    help="search the vault with qmd: keyword (the default) or smart (also downloads models, in the background)")
+    ap.add_argument("--with-search", nargs="?", const="keyword", choices=ecx_qmd.LEVELS + ("advanced",),
+                    help="search the vault with qmd: keyword (the default) or smart (also downloads models, in the "
+                         "background); advanced adds ChromaDB semantic search and a LightRAG knowledge graph")
+    ap.add_argument("--with-advanced-images", action="store_true",
+                    help="with advanced search: add image and PDF search (CLIP; torch is about 2 GB on Linux)")
     ap.add_argument("--with-agy", action="store_true", help="Antigravity: newest Claude/Codex turns and agent mail at session start")
     ap.add_argument("--with-cursor", action="store_true", help="Cursor: newest Claude/Codex turns and agent mail at session start")
     ap.add_argument("--with-opencode", action="store_true", help="OpenCode: newest Claude/Codex turns and agent mail before every message")
@@ -405,6 +553,8 @@ def main():
         else:
             argv.append(arg)
     a = ap.parse_args(argv)
+    if a.with_advanced_images:
+        a.with_search = "advanced"
     global DRY
     DRY = a.dry_run
 
@@ -567,6 +717,8 @@ def main():
                 path.chmod(0o700)
         if not DRY:
             say("+", f"{agent} context bridge registered in {path}")
+        if agent == "cline":
+            ecx_bridges.remove_old_cline(HOME, bridge_specs[agent], DRY, say)
 
     if a.with_agy or a.with_cursor or a.with_opencode:
         print("Other agents")
@@ -613,7 +765,22 @@ def main():
         say("+", f"ecx-memory {'would be registered' if DRY else 'registered'} in {path.replace(HOME, '~')}")
 
     if a.with_search:
-        setup_search(a.with_search, vault, mpath)
+        prev = ecx_qmd.vault_state(HOME, vault) or {}
+        qmd_added = setup_search(a.with_search, vault, mpath)
+        entry = {k: v for k, v in prev.items() if k in ("advanced", "images")}   # advanced parts stay until uninstall
+        if qmd_added is not None:
+            entry["mcp_json"] = qmd_added
+        if a.with_search == "advanced":
+            images = a.with_advanced_images or bool(prev.get("images"))
+            if prev.get("images") and not a.with_advanced_images:
+                say("i", "image search stays on from your earlier install")
+            adv = setup_advanced(vault, mpath, vpath, images, E)
+            if adv is not None:
+                entry.update({"advanced": adv, "images": images})
+            entry["qmd"] = qmd_added is not None
+        if not DRY and (qmd_added is not None or "advanced" in entry):
+            entry["level"] = a.with_search if a.with_search != "advanced" or "advanced" in entry else "keyword"
+            ecx_qmd.save_state(HOME, vault, entry)
 
     # agent mail renders to a markdown file you can read
     mkdir(os.path.join(HOME, ".agent-sync"))
