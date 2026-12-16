@@ -298,6 +298,13 @@ A message that asks for a reply stays owed until the other agent answers on its 
 | `--with-cline` | [Cline](https://cline.bot/blog/cline-v3-36-hooks) | Prompt submit, on macOS and Linux |
 | `--with-amp` | [Amp](https://ampcode.com/docs/customize/plugins) | Agent start on the local machine |
 
+Gemini CLI runs the `SessionStart` hook at startup, on resume, and after
+`/clear`. The bridge uses `hookSpecificOutput.additionalContext` to add its
+output to the session. `hooksConfig.enabled` defaults to `true`, and ECX leaves
+your hook settings intact. If hooks are off, use **Enable Hooks** in
+`/settings` and restart Gemini CLI. If the individual hook is disabled, use
+`/hooks enable ecx-context`. [Gemini CLI settings](https://geminicli.com/docs/reference/configuration/#hooksconfig)
+
 These options add recent Claude and Codex turns and agent mail to that client's
 context. Enable only for clients you trust with that information. Windsurf's
 [hooks](https://docs.windsurf.com/windsurf/cascade/hooks) can display stdout in

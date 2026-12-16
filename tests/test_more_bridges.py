@@ -50,3 +50,27 @@ class MoreBridges(unittest.TestCase):
         self.assertFalse(copilot.exists())
         self.assertFalse(cline.exists())
         self.assertFalse(amp.exists())
+
+    def test_gemini_reports_opt_outs_and_preserves_them_after_uninstall(self):
+        inst = test_install_flow.InstallFlow()
+        inst.setUp()
+        self.addCleanup(inst.doCleanups)
+        settings = inst.home / ".gemini/settings.json"
+        settings.parent.mkdir()
+        original = {
+            "hooksConfig": {
+                "enabled": False,
+                "disabled": ["ecx-context", "another-hook"],
+            },
+        }
+        settings.write_text(json.dumps(original), encoding="utf-8")
+
+        result = inst.install("--with-gemini")
+        self.assertIn("disabled in hooksConfig.enabled", result.stdout)
+        self.assertIn("disabled in hooksConfig.disabled", result.stdout)
+        installed = json.loads(settings.read_text(encoding="utf-8"))
+        self.assertEqual(installed["hooksConfig"], original["hooksConfig"])
+        self.assertEqual(len(installed["hooks"]["SessionStart"]), 1)
+
+        inst.invoke("--uninstall", "--vault", inst.vault)
+        self.assertEqual(json.loads(settings.read_text(encoding="utf-8")), original)

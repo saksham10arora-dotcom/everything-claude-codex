@@ -416,6 +416,13 @@ def main():
         path = bridge_paths[agent]
         if agent == "gemini":
             save_json(str(path), gemini)
+            settings = gemini.get("hooksConfig", {})
+            if isinstance(settings, dict):
+                if settings.get("enabled") is False:
+                    say("!", "Gemini CLI hooks are disabled in hooksConfig.enabled. Enable Hooks in /settings and restart Gemini CLI to use ECX.")
+                disabled = settings.get("disabled", [])
+                if isinstance(disabled, list) and "ecx-context" in disabled:
+                    say("!", "Gemini CLI's ecx-context hook is disabled in hooksConfig.disabled. Use /hooks enable ecx-context to enable it.")
         elif DRY:
             say("+", f"would register {agent} in {path}")
         elif not path.exists():
