@@ -34,6 +34,20 @@ Start with doctor. It checks every part and prints the exact fix for anything th
 | `qmd on PATH (vault search)` | Search is on for this vault, but the `qmd` command is missing | Install it with `npm install -g @tobilu/qmd` (or `bun install -g @tobilu/qmd`), then re-run `./install.sh --vault <same vault> --with-search` |
 | `qmd collection ecx-vault` | qmd has no `ecx-vault` collection, so agents have nothing to search | Re-run `./install.sh --vault <same vault> --with-search keyword` (or `smart`) |
 | `qmd did not list its collections` | `qmd collection list` failed or took too long | Run `qmd collection list` yourself and read the error |
+| `qmd keyword search is not set up` | Advanced search is on, but qmd could not be installed (no npm or Bun), so keyword search is off | Install Node.js or Bun, then re-run `./install.sh --vault <same vault> --with-search advanced` |
+
+## Advanced search (only when installed with `--with-search advanced`)
+
+| Doctor line | Meaning | Fix |
+|---|---|---|
+| `advanced search venv (~/.ecx/venv)` | The Python environment for advanced search is missing | Re-run `./install.sh --vault <same vault> --with-search advanced`. It needs Python 3.10+; point `ECX_VENV_PYTHON` at one if your default is older |
+| `advanced search packages import in the venv` | chromadb or lightrag (and torch and open_clip with images) are not installed in `~/.ecx/venv` | Re-run the install; pip's output is in `~/.ecx/advanced-install.log` |
+| `advanced search index` | This vault has no semantic index yet | Run `python3 ~/ecx/scripts/ecx_advanced.py reindex --vault <vault> --force` (`python` on Windows) and read `~/.ecx/advanced-index.log` |
+| `advanced search index is still being built` | The first index (or a re-index) is running in the background | Wait; search works when it finishes. Progress is in `~/.ecx/advanced-index.log` |
+| `advanced search server registered for Claude Code` | The `ecx-vault-search` entry ECX added to the vault's `.mcp.json` is gone | Re-run `./install.sh --vault <same vault> --with-search advanced` |
+| `Ollama not installed` | No `ollama` command, so the knowledge graph is off; semantic search still works | Optional: get Ollama at https://ollama.com/download, then re-run the install |
+| `Ollama not reachable` | Ollama is installed but not running | Open the Ollama app or run `ollama serve` |
+| `Ollama has no embedding model` | `nomic-embed-text` (or your `ECX_EMBED_MODEL`) is not pulled | Run `ollama pull nomic-embed-text` |
 
 ## Retired parts
 

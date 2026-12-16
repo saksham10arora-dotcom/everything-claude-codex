@@ -5,7 +5,7 @@
       Which coding agents are installed. Checks only that a command, config folder or app exists;
       it reads no files.
   ecx_setup.py plan --vault PATH --mode new|open --agents claude,codex,agy [--phone] [--mcp]
-                    [--search none|keyword|smart]
+                    [--search none|keyword|smart|advanced] [--images]
       Checks the choice and does a dry run: every file the install would create, link or merge,
       and (with --phone) the git and GitHub steps it would take. Nothing is run or changed.
   ecx_setup.py run  --vault PATH --mode new|open --agents claude,codex,agy [same options]
@@ -23,6 +23,10 @@
       only with the full uninstall (./install.sh --uninstall).
 
 --search keyword|smart: vault search with qmd (smart also downloads models, in the background).
+--search advanced: qmd keyword search plus ChromaDB semantic search and a LightRAG knowledge graph
+(through Ollama) in ~/.ecx/venv: about 480 MB of packages, then models in the background. --images
+adds CLIP image and PDF search (torch: about 600 MB on macOS, 2 GB or more on Linux). The plan's
+changes list the sizes.
 --phone: prepares the vault repo first. Not a git repo yet: git init (branch master, where phone
 sync runs), a .gitignore for local clutter and secrets, and a first commit. No origin: creates a
 PRIVATE GitHub repo with gh and pushes. An origin that is not private stops phone setup. Events
@@ -340,12 +344,11 @@ def agent_registered(aid, vault):
     path = ecx_bridges.paths(h)[aid]
     if not path.is_file() or path.is_symlink():
         return False
-    spec = ecx_bridges.specs(ECX, sys.executable, vault)[aid]
     if aid == "gemini":
         hooks = load_json(str(path)).get("hooks")
         starts = hooks.get("SessionStart") if isinstance(hooks, dict) else None
-        return isinstance(starts, list) and spec in starts
-    return path.read_text(encoding="utf-8", errors="replace") == spec
+        return isinstance(starts, list) and any(ecx_bridges.is_ours(aid, e, ECX, vault) for e in starts)
+    return ecx_bridges.is_ours(aid, path.read_text(encoding="utf-8", errors="replace"), ECX, vault)
 
 
 def remote_name(url):
@@ -396,11 +399,14 @@ def status(vault):
 
     state = ecx_qmd.vault_state(h, vault)
     level = state.get("level", "keyword") if state else "none"
-    if level not in ecx_qmd.LEVELS:
+    if level not in ecx_qmd.LEVELS + ("advanced",):
         level = "keyword"
     qmd = shutil.which("qmd") is not None
     if not state:
         detail = "off"
+    elif level == "advanced":
+        detail = ("advanced search (ChromaDB, LightRAG" + (", CLIP images" if state.get("images") else "") + ")"
+                  + ("" if state.get("qmd") is False else " and qmd keyword search"))
     else:
         detail = f"{level} search with qmd" + ("" if qmd else ", but qmd is not on PATH")
     part("search", PART_NAMES["search"], state, detail, True, level=level if state else "none")
@@ -414,8 +420,7 @@ def status(vault):
         detail = "off" + (f" (the vault's remote is {remote})" if remote else "")
     part("phone", PART_NAMES["phone"], phone, detail, True)
 
-    expected = ecx_mcp.registration(ECX, sys.executable, vault)
-    clients = [client_name(p) for p in ecx_mcp.client_paths(h) if ecx_mcp.server(load_json(p)) == expected]
+    clients = [client_name(p) for p in ecx_mcp.client_paths(h) if ecx_mcp.is_ours(ecx_mcp.server(load_json(p)), ECX, vault)]
     part("mcp", PART_NAMES["mcp"], clients, "registered in " + ", ".join(clients) if clients else "not registered", True)
 
     links = uninstall.personal_os_links()
@@ -494,8 +499,10 @@ def main(argv=None):
         p.add_argument("--core", action="store_true")
         p.add_argument("--phone", action="store_true", help="sync the vault to its GitHub remote after every reply")
         p.add_argument("--mcp", action="store_true", help="register the memory server for Claude Desktop, Cursor and Windsurf")
-        p.add_argument("--search", choices=["none", "keyword", "smart"], default="none",
-                       help="search the vault with qmd: keyword, or smart (also downloads models in the background)")
+        p.add_argument("--search", choices=["none", "keyword", "smart", "advanced"], default="none",
+                       help="search the vault with qmd: keyword, or smart (also downloads models in the background); "
+                            "advanced adds ChromaDB and LightRAG")
+        p.add_argument("--images", action="store_true", help="with --search advanced: add CLIP image and PDF search")
     a = ap.parse_args(argv)
 
     if a.cmd == "detect":
@@ -528,6 +535,8 @@ def main(argv=None):
         args.append("--with-mcp")
     if a.search != "none":
         args += ["--with-search", a.search]
+    if a.images and a.search == "advanced":
+        args.append("--with-advanced-images")
 
     if a.cmd == "plan":
         cmd = [sys.executable, INSTALL] + args + (["--with-phone"] if a.phone else [])
