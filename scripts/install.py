@@ -7,6 +7,7 @@ files, and backs up every settings file it changes (*.ecx-bak).
     python3 scripts/install.py --vault ~/vault --name "Ada" --with-search smart   (or keyword)
     python3 scripts/install.py --vault ~/vault --name "Ada" --with-search advanced [--with-advanced-images]
     python3 scripts/install.py --vault ~/vault --name "Ada" --with-agy --with-cursor --with-opencode
+    python3 scripts/install.py --vault ~/vault --name "Ada" --with-packs default   (or superpowers,anthropic,...)
     python3 scripts/install.py --vault ~/vault --name "Ada" --dry-run     (print the plan, change nothing)
 """
 import argparse
@@ -22,11 +23,12 @@ import sys
 import urllib.request
 
 if __package__:
-    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_qmd
+    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_qmd
 else:
     import ecx_advanced
     import ecx_legacy
     import ecx_mcp
+    import ecx_packs
     import ecx_qmd
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -541,6 +543,9 @@ def main():
     ap.add_argument("--with-agy", action="store_true", help="Antigravity: newest Claude/Codex turns and agent mail at session start")
     ap.add_argument("--with-cursor", action="store_true", help="Cursor: newest Claude/Codex turns and agent mail at session start")
     ap.add_argument("--with-opencode", action="store_true", help="OpenCode: newest Claude/Codex turns and agent mail before every message")
+    ap.add_argument("--with-packs", metavar="IDS",
+                    help="curated skill packs, each pinned to one commit: default, or ids from "
+                         + ", ".join(ecx_packs.BY_ID) + " (comma separated)")
     ap.add_argument("--core", action="store_true", help="start small: shared memory, agent-sync, the danger guard and /boot only; re-run without --core to add the rest")
     ap.add_argument("--dry-run", action="store_true", help="print every file it would write, link or merge, and change nothing")
     ap.add_argument("--count-install", action="store_true", help="add this install to the public install count (one request to GitHub, no data sent)")
@@ -557,6 +562,10 @@ def main():
         a.with_search = "advanced"
     global DRY
     DRY = a.dry_run
+    try:
+        packs = ecx_packs.resolve(a.with_packs, codex=True)   # install always sets up Codex
+    except ValueError as e:
+        ap.error(str(e))
 
     vault = os.path.realpath(os.path.expanduser(a.vault))
     data = os.path.join(HOME, ".ecx", "index")   # ECX_DATA: unused now, kept so hooks from older installs still match
@@ -644,6 +653,11 @@ def main():
                 link_dir(os.path.join(src_dir, name), dst)
             added += 1
         say("+", f"{added} skills {'would be ' if DRY else ''}linked into {target.replace(HOME, '~')}")
+
+    # 2b. Curated skill packs: fetched at their pinned commit, linked, never run
+    if packs:
+        print("Skill packs")
+        ecx_packs.install(packs, HOME, DRY, say)
 
     # 3. Global hooks: work in every project
     print("Hooks")

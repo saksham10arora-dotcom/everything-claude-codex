@@ -5,7 +5,7 @@
       Which coding agents are installed. Checks only that a command, config folder or app exists;
       it reads no files.
   ecx_setup.py plan --vault PATH --mode new|open --agents claude,codex,agy [--phone] [--mcp]
-                    [--search none|keyword|smart|advanced] [--images]
+                    [--search none|keyword|smart|advanced] [--images] [--packs ID,...|default|none]
       Checks the choice and does a dry run: every file the install would create, link or merge,
       and (with --phone) the git and GitHub steps it would take. Nothing is run or changed.
   ecx_setup.py run  --vault PATH --mode new|open --agents claude,codex,agy [same options]
@@ -14,11 +14,13 @@
       what is missing, so everything already installed stays as it is.
   ecx_setup.py status --vault PATH
       What is installed for this vault, as one JSON object {"vault", "parts": [{"id", "name",
-      "installed", "detail", "removable"}]} (search also has "level"). Read-only: it changes
-      nothing and goes over no network.
+      "installed", "detail", "removable"}]} (search also has "level"; each skill pack, id
+      pack:<id>, also has "repo", "license" and "default"). Read-only: it changes nothing and goes
+      over no network.
   ecx_setup.py remove --vault PATH --part ID [--dry-run]
       Removes one optional part and streams the same events as run, ending with step "done".
-      Parts: agy, opencode, cursor, gemini, copilot, cline, amp, search, phone, mcp, personal_os.
+      Parts: agy, opencode, cursor, gemini, copilot, cline, amp, search, phone, mcp, personal_os,
+      and pack:<id> for each skill pack.
       Only what ECX added goes (the same rules as the full uninstall). claude, codex and core go
       only with the full uninstall (./install.sh --uninstall).
 
@@ -27,6 +29,10 @@
 (through Ollama) in ~/.ecx/venv: about 480 MB of packages, then models in the background. --images
 adds CLIP image and PDF search (torch: about 600 MB on macOS, 2 GB or more on Linux). The plan's
 changes list the sizes.
+--packs: the Optimize step. Curated third-party skill packs (superpowers, mattpocock, anthropic,
+openai, wshobson, trailofbits), each fetched with git at one pinned commit into ~/.ecx/packs and
+linked into the skills folders; nothing from a pack is run. default means superpowers, mattpocock,
+anthropic and openai (openai because Codex is always set up). none, the default, adds no pack.
 --phone: prepares the vault repo first. Not a git repo yet: git init (branch master, where phone
 sync runs), a .gitignore for local clutter and secrets, and a first commit. No origin: creates a
 PRIVATE GitHub repo with gh and pushes. An origin that is not private stops phone setup. Events
@@ -51,10 +57,11 @@ import subprocess
 import sys
 
 if __package__:
-    from . import ecx_bridges, ecx_mcp, ecx_qmd, uninstall
+    from . import ecx_bridges, ecx_mcp, ecx_packs, ecx_qmd, uninstall
 else:
     import ecx_bridges
     import ecx_mcp
+    import ecx_packs
     import ecx_qmd
     import uninstall
 
@@ -427,6 +434,8 @@ def status(vault):
     part("personal_os", PART_NAMES["personal_os"], links,
          f"{len(links)} skill link{'s' if len(links) != 1 else ''} into an ecx-personal-os checkout" if links
          else "no skill links into an ecx-personal-os checkout", True)
+
+    parts.extend(ecx_packs.status_parts(h))
     return {"vault": vault, "parts": parts}
 
 
@@ -441,7 +450,8 @@ def client_name(path):
 
 def remove(vault, part, dry):
     """Take one optional part out, streaming an event for every change. Returns the exit code."""
-    names = {**{a: v[0] for a, v in AGENTS.items()}, **PART_NAMES}
+    names = {**{a: v[0] for a, v in AGENTS.items()}, **PART_NAMES,
+             **{f"pack:{p['id']}": f"the {p['name']} skill pack" for p in ecx_packs.PACKS}}
     if part not in uninstall.PARTS:
         if part in names:
             emit("check", "error", f"{names[part]} can't be removed on its own: everything else is built on it. "
@@ -503,6 +513,9 @@ def main(argv=None):
                        help="search the vault with qmd: keyword, or smart (also downloads models in the background); "
                             "advanced adds ChromaDB and LightRAG")
         p.add_argument("--images", action="store_true", help="with --search advanced: add CLIP image and PDF search")
+        p.add_argument("--packs", default="none",
+                       help="curated skill packs pinned to commits: ids from " + ", ".join(ecx_packs.BY_ID)
+                            + " (comma separated), default, or none")
     a = ap.parse_args(argv)
 
     if a.cmd == "detect":
@@ -521,6 +534,7 @@ def main(argv=None):
             agents.insert(0, r)
     try:
         vault, args = check(a.vault, a.mode, agents)
+        packs = ecx_packs.resolve(a.packs, codex="codex" in agents)
     except ValueError as e:
         if a.cmd == "plan":
             print(json.dumps({"ok": False, "error": str(e)}))
@@ -537,6 +551,8 @@ def main(argv=None):
         args += ["--with-search", a.search]
     if a.images and a.search == "advanced":
         args.append("--with-advanced-images")
+    if packs:
+        args += ["--with-packs", ",".join(packs)]
 
     if a.cmd == "plan":
         cmd = [sys.executable, INSTALL] + args + (["--with-phone"] if a.phone else [])
@@ -544,7 +560,7 @@ def main(argv=None):
         phone = phone_plan(vault) if a.phone else []
         changes = phone + [ln.strip() for ln in r.stdout.splitlines() if ln.startswith("  ") and ln.strip()]
         print(json.dumps({"ok": r.returncode == 0, "vault": vault, "mode": a.mode, "agents": agents,
-                          "search": a.search, "phone": phone, "changes": changes, "error": r.stderr.strip() or None}))
+                          "search": a.search, "packs": packs, "phone": phone, "changes": changes, "error": r.stderr.strip() or None}))
         return 0 if r.returncode == 0 else 1
 
     emit("check", "done", f"{'Creating' if a.mode == 'new' else 'Opening'} {vault}")
