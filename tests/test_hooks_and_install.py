@@ -458,6 +458,33 @@ class Install(unittest.TestCase):
             self.assertIn("doctor.py", json.dumps(json.load(f)["hooks"]["SessionStart"]))
 
 
+class InstallCore(unittest.TestCase):
+    def test_core_installs_memory_guard_and_boot_only_then_full_adds_the_rest(self):
+        home = tempfile.mkdtemp()
+        vault = os.path.join(home, "my vault")
+        env = {**os.environ, "HOME": home, "USERPROFILE": home}
+        run = lambda *extra: subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "install.py"),
+                                             "--vault", vault, "--name", "Ada", *extra],
+                                            env=env, check=True, capture_output=True)
+        run("--core")
+        with open(os.path.join(home, ".claude", "settings.json")) as f:
+            g = f.read()
+        self.assertIn("guard_dangerous.py", g)
+        self.assertNotIn("mcp_health.py", g)
+        self.assertNotIn("statusLine", g)
+        with open(os.path.join(vault, ".claude", "settings.json")) as f:
+            v = f.read()
+        self.assertIn("session_context.sh", v)
+        self.assertIn("sync.py", v)
+        self.assertNotIn("ai_tell_guard.sh", v)
+        self.assertEqual(sorted(os.listdir(os.path.join(home, ".claude", "skills"))), ["boot"])
+        self.assertFalse(os.path.exists(os.path.join(home, ".codex", "hooks.json")))
+        run()   # the full install on top adds everything else
+        with open(os.path.join(home, ".claude", "settings.json")) as f:
+            self.assertIn("mcp_health.py", f.read())
+        self.assertGreater(len(os.listdir(os.path.join(home, ".claude", "skills"))), 1)
+
+
 class InstallDryRun(unittest.TestCase):
     def snapshot(self, home):
         return sorted(os.path.join(d, n) for d, dirs, files in os.walk(home) for n in dirs + files)
