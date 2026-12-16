@@ -8,6 +8,10 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 
 Everything merged since 1.1.0. ECX is now the engine only: shared memory for every coding agent, the danger guard, agent mail, bridges to other agents, the memory server, phone sync and ten skills. duo and the personal skills moved out, which is why this is 2.0.0 and not 1.2.0. Run `./install.sh` once after updating: it removes what older versions installed and this one no longer has.
 
+### Security
+- The danger guard reads its input as UTF-8. On Windows set to Japanese or Chinese it could miss a dangerous command [#212].
+- Windows: the Stop hook, the danger guard and doctor start programs only from `PATH`. A `git.exe` in the project folder could run instead of git [#212].
+
 ### Removed
 - duo and `ecx duo`. It moves into the ECX desktop app, which isn't out yet. `ecx duo` prints where it went, and the benchmark results stay in `bench/duo/RESULTS.md` [#197].
 - The skills `/daily`, `/weekly`, `/standup`, `/inbox`, `/wiki`, `/wiki-health`, `/summary`, `/project`, `/tldr` and `/video-notes`, and the career and content skills (`/opps`, `/outreach`, `/email`, `/content`, `/brand`, `/resume` and `/money`). They live in [ecx-personal-os](https://github.com/saksham10arora-dotcom/ecx-personal-os) now [#192] [#197].
@@ -299,3 +303,4 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#199]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/199
 [#200]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/200
 [#208]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/208
+[#212]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/212
