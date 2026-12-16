@@ -19,10 +19,11 @@ import subprocess
 import sys
 
 if __package__:
-    from . import ecx_legacy, ecx_mcp
+    from . import ecx_legacy, ecx_mcp, ecx_qmd
 else:
     import ecx_legacy
     import ecx_mcp
+    import ecx_qmd
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
@@ -146,6 +147,20 @@ def run(vault, quick=False):
     check("--me codex" in c, "Codex: agent-sync", "run scripts/install.py, then in Codex: /hooks, press t")
     cg = " ".join(commands(load(os.path.join(HOME, ".codex", "hooks.json"))))
     check("tests_before_done.py" in cg, "Codex: tests before done", "run scripts/install.py, then in Codex: /hooks, press t")
+
+    search = ecx_qmd.vault_state(HOME, vault)
+    if search:
+        print("Search")
+        qmd = shutil.which("qmd")
+        check(qmd is not None, "qmd on PATH (vault search)",
+              f"install it with: npm install -g {ecx_qmd.PACKAGE}, then re-run ./install.sh --with-search")
+        if qmd:
+            present = ecx_qmd.has_collection(qmd, timeout=8)
+            if present is None:
+                warn("qmd did not list its collections", "run: qmd collection list")
+            else:
+                check(present, f"qmd collection {ecx_qmd.COLLECTION}",
+                      f"re-run ./install.sh --vault {json.dumps(vault)} --with-search {search.get('level', 'keyword')}")
 
     print("Retired parts")
     settings = [os.path.join(HOME, ".claude", "settings.json"), os.path.join(vault, ".claude", "settings.json"),

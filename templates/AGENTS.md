@@ -15,7 +15,7 @@ That is exactly what Claude loads. **When sources disagree, the newer one wins.*
 
 ## 2. Same tools Claude uses
 
-- Search the vault with the shell (`rg`, `grep -ri`).
+- Search the vault with the qmd MCP tool when it is available (installed with `--with-search`), otherwise grep (`rg`, `grep -ri`).
 - Claude's skills live in `.claude/skills/<name>/SKILL.md` (`boot`, `catchup`, `ship`, ...). If {{NAME}} asks for "/boot", read that file and follow it yourself.
 
 ## 3. Voice mode

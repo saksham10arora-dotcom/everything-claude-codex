@@ -4,6 +4,7 @@ files, and backs up every settings file it changes (*.ecx-bak).
 
     python3 scripts/install.py --vault ~/vault --name "Ada"
     python3 scripts/install.py --vault ~/vault --name "Ada" --with-phone --with-mcp
+    python3 scripts/install.py --vault ~/vault --name "Ada" --with-search smart   (or keyword)
     python3 scripts/install.py --vault ~/vault --name "Ada" --with-agy --with-cursor --with-opencode
     python3 scripts/install.py --vault ~/vault --name "Ada" --dry-run     (print the plan, change nothing)
 """
@@ -20,10 +21,11 @@ import sys
 import urllib.request
 
 if __package__:
-    from . import ecx_legacy, ecx_mcp
+    from . import ecx_legacy, ecx_mcp, ecx_qmd
 else:
     import ecx_legacy
     import ecx_mcp
+    import ecx_qmd
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Opt-in install count: one download of a tiny file from a GitHub release. GitHub's own
@@ -42,8 +44,8 @@ else:
 
 
 # Flags older versions had. They are ignored with a note, so old install commands keep working.
+# (--with-search is back: it now sets up qmd search, and a bare --with-search means keyword.)
 RETIRED_FLAGS = {
-    "--with-search": "vault search was retired",
     "--with-cron": "the nightly jobs were retired with vault search",
     "--with-personal-os": "the personal OS pack moved to github.com/saksham10arora-dotcom/ecx-personal-os",
 }
@@ -283,12 +285,110 @@ def migrate(vault, settings_paths, mcp_path):
         say("=", "nothing retired to clean up")
 
 
+def setup_search(level, vault, mcp_path):
+    """--with-search keyword|smart: qmd, the ecx-vault collection, and qmd's MCP server for
+    Claude Code and Codex. Anything that can't be done is said and skipped; it never stops the install."""
+    print("Search")
+    say("i", f"qmd, {level} search" + (" (keyword search plus vector search and reranking)" if level == "smart" else ""))
+    qmd = shutil.which("qmd")
+    if not qmd:
+        cmd = ecx_qmd.installer()
+        if not cmd:
+            say("!", "qmd is not installed, and installing it needs Node.js (npm) or Bun. Install one of them, "
+                     f"then re-run with --with-search {level}. Search was skipped; everything else is installed.")
+            return
+        shown = " ".join([os.path.basename(cmd[0]).split(".")[0]] + cmd[1:])
+        if DRY:
+            say("+", f"would install qmd: {shown}")
+        else:
+            say("+", f"installing qmd: {shown}")
+            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            qmd = shutil.which("qmd")
+            if r.returncode != 0 or not qmd:
+                why = (r.stderr or r.stdout).strip().splitlines()[-1:] or ["qmd is not on PATH after the install"]
+                say("!", f"could not install qmd ({why[0][:160]}). Search was skipped; install it with "
+                         f"`{shown}`, then re-run with --with-search {level}.")
+                return
+
+    if DRY:
+        say("+", f"would add the vault to qmd as the collection {ecx_qmd.COLLECTION} (unless it is there)")
+    else:
+        present = ecx_qmd.has_collection(qmd)
+        if present:
+            say("=", f"qmd collection {ecx_qmd.COLLECTION} exists, left as is")
+        else:
+            r = subprocess.run([qmd, "collection", "add", vault, "--name", ecx_qmd.COLLECTION],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if r.returncode == 0:
+                say("+", f"vault added to qmd as the collection {ecx_qmd.COLLECTION}")
+            else:
+                say("!", f"qmd could not add the vault ({(r.stderr or r.stdout).strip()[:160]}). "
+                         f"Try: qmd collection add {q(vault)} --name {ecx_qmd.COLLECTION}")
+
+    # Claude Code: the vault's .mcp.json, merged (other servers stay)
+    state = ecx_qmd.vault_state(HOME, vault) or {}
+    added_mcp = bool(state.get("mcp_json"))
+    try:
+        m = load_json(mcp_path)
+    except ValueError:
+        m = None
+    if not isinstance(m, dict) or not isinstance(m.get("mcpServers", {}), dict):
+        say("!", f"{mcp_path.replace(HOME, '~')} isn't a JSON object ECX can merge into, so qmd was not registered for Claude Code")
+    else:
+        result = ecx_qmd.mcp_add(m)
+        if result == "added":
+            save_json(mcp_path, m)
+            added_mcp = True
+            say("+", f"qmd MCP server {'would be ' if DRY else ''}registered for Claude Code in {mcp_path.replace(HOME, '~')}")
+        elif result == "present":
+            say("=", "qmd MCP server already registered for Claude Code")
+        else:
+            say("i", f"{mcp_path.replace(HOME, '~')} already has a different qmd server, left as is")
+
+    # Codex: append [mcp_servers.qmd] to ~/.codex/config.toml only if it isn't defined there
+    tpath = os.path.join(HOME, ".codex", "config.toml")
+    text = ""
+    if os.path.exists(tpath):
+        with open(tpath, encoding="utf-8") as f:
+            text = f.read()
+    has = ecx_qmd.codex_has_qmd(text)
+    if has is None:
+        say("!", "~/.codex/config.toml isn't valid TOML, so qmd was not registered for Codex. "
+                 "Fix the file, then re-run with --with-search")
+    elif has:
+        say("=", "qmd MCP server already in ~/.codex/config.toml, left as is")
+    elif DRY:
+        say("~" if text else "+", "would add [mcp_servers.qmd] to ~/.codex/config.toml (nothing else in it changes)")
+    else:
+        os.makedirs(os.path.dirname(tpath), exist_ok=True)
+        if os.path.exists(tpath) and not os.path.exists(tpath + ".ecx-bak"):
+            shutil.copy(tpath, tpath + ".ecx-bak")
+        elif not os.path.exists(tpath) and not os.path.exists(tpath + ".ecx-new"):
+            open(tpath + ".ecx-new", "w").close()   # marks a file ECX created, so uninstall removes it
+        with open(tpath, "w", encoding="utf-8") as f:
+            f.write(ecx_qmd.codex_add(text))
+        say("+", "qmd MCP server registered for Codex in ~/.codex/config.toml")
+
+    if level == "smart":
+        log = os.path.join(HOME, ".ecx", "qmd-embed.log")
+        if DRY:
+            say("+", "would start `qmd embed` in the background (the first run downloads 300 MB or more of models)")
+        else:
+            ecx_qmd.embed_in_background(qmd, log)
+            say("+", "started `qmd embed` in the background: the first run downloads 300 MB or more of models. "
+                     f"Keyword search works now, smart search once it finishes (log: {log.replace(HOME, '~')})")
+    if not DRY:
+        ecx_qmd.save_state(HOME, vault, {"level": level, "mcp_json": added_mcp})
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--vault", default=os.path.join(HOME, "vault"))
     ap.add_argument("--name", default=os.environ.get("USER", "me"))
     ap.add_argument("--with-mcp", action="store_true", help="register the local ecx-memory server for Claude Desktop, Cursor and Windsurf")
     ap.add_argument("--with-phone", action="store_true", help="sync the vault to its GitHub remote after every reply")
+    ap.add_argument("--with-search", nargs="?", const="keyword", choices=ecx_qmd.LEVELS,
+                    help="search the vault with qmd: keyword (the default) or smart (also downloads models, in the background)")
     ap.add_argument("--with-agy", action="store_true", help="Antigravity: newest Claude/Codex turns and agent mail at session start")
     ap.add_argument("--with-cursor", action="store_true", help="Cursor: newest Claude/Codex turns and agent mail at session start")
     ap.add_argument("--with-opencode", action="store_true", help="OpenCode: newest Claude/Codex turns and agent mail before every message")
@@ -505,6 +605,9 @@ def main():
         if ecx_mcp.server(load_json(path)) != mcp_registration:
             save_json(path, cfg)
         say("+", f"ecx-memory {'would be registered' if DRY else 'registered'} in {path.replace(HOME, '~')}")
+
+    if a.with_search:
+        setup_search(a.with_search, vault, mpath)
 
     # agent mail renders to a markdown file you can read
     mkdir(os.path.join(HOME, ".agent-sync"))

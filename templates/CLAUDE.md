@@ -6,6 +6,7 @@
 ## Context loading (every session, including after /compact)
 - `.remember/hot.md` is the source of truth for right now: deadlines, live projects, hard rules. It is injected at session start by the `session_context` hook.
 - Starting a session: `/boot`. Before ending one, update `.remember/hot.md` with anything that changed.
+- Finding notes: search the vault with the qmd MCP tool when it is available, otherwise grep (`rg`, `grep -ri`).
 - Running in the cloud (Claude app / Claude Code on the web, laptop off)? Follow `AGENTS.md` section 7: boot from `context/`, save anything new as one note in `inbox/`.
 
 ## Vault structure

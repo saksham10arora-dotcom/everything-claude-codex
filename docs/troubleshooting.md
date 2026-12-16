@@ -27,6 +27,14 @@ Start with doctor. It checks every part and prints the exact fix for anything th
 | `Codex: agent-sync` | The Codex hook is missing from the vault's `.codex/hooks.json` | Re-run `./install.sh`, then in Codex type `/hooks` and press `t`. Codex does not run new hooks until you trust them |
 | `Codex: tests before done` | Missing from `~/.codex/hooks.json` | Same as above |
 
+## Search (only when installed with `--with-search`)
+
+| Doctor line | Meaning | Fix |
+|---|---|---|
+| `qmd on PATH (vault search)` | Search is on for this vault, but the `qmd` command is missing | Install it with `npm install -g @tobilu/qmd` (or `bun install -g @tobilu/qmd`), then re-run `./install.sh --vault <same vault> --with-search` |
+| `qmd collection ecx-vault` | qmd has no `ecx-vault` collection, so agents have nothing to search | Re-run `./install.sh --vault <same vault> --with-search keyword` (or `smart`) |
+| `qmd did not list its collections` | `qmd collection list` failed or took too long | Run `qmd collection list` yourself and read the error |
+
 ## Retired parts
 
 | Doctor line | Meaning | Fix |
