@@ -4,7 +4,7 @@
   ecx_setup.py detect
       Which coding agents are installed. Checks only that a command, config folder or app exists;
       it reads no files.
-  ecx_setup.py plan --vault PATH --mode new|open --agents claude,codex,agy
+  ecx_setup.py plan --vault PATH --mode new|open --agents claude,codex,agy [--phone] [--mcp]
       Checks the choice and does a dry run: every file the install would create, link or merge.
   ecx_setup.py run  --vault PATH --mode new|open --agents claude,codex,agy
       Runs the install and streams one JSON line per event: {"step", "status", "message"}.
@@ -107,6 +107,8 @@ def main(argv=None):
         p.add_argument("--agents", default=",".join(REQUIRED))
         p.add_argument("--name")
         p.add_argument("--core", action="store_true")
+        p.add_argument("--phone", action="store_true", help="sync the vault to its GitHub remote after every reply")
+        p.add_argument("--mcp", action="store_true", help="register the memory server for Claude Desktop, Cursor and Windsurf")
     a = ap.parse_args(argv)
 
     if a.cmd == "detect":
@@ -129,6 +131,10 @@ def main(argv=None):
         args += ["--name", a.name]
     if a.core:
         args.append("--core")
+    if a.phone:
+        args.append("--with-phone")
+    if a.mcp:
+        args.append("--with-mcp")
     cmd = [sys.executable, INSTALL] + args
 
     if a.cmd == "plan":

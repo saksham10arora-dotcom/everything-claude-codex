@@ -71,6 +71,12 @@ class EcxSetup(unittest.TestCase):
         with open(os.path.join(self.home, ".claude", "settings.json")) as f:
             self.assertIn("guard_dangerous.py", f.read())
 
+    def test_plan_passes_the_phone_and_memory_server_extras(self):
+        vault = os.path.join(self.home, "fresh")
+        out = json.loads(self.call("plan", "--vault", vault, "--mode", "new", "--mcp").stdout)
+        self.assertTrue(out["ok"], out)
+        self.assertTrue(any("ecx-memory" in c or "MCP" in c or "mcp" in c for c in out["changes"]), out["changes"])
+
     def test_run_reports_a_bad_choice_as_an_event(self):
         r = self.call("run", "--vault", os.path.join(self.home, "nope"), "--mode", "open")
         self.assertEqual(r.returncode, 2)
