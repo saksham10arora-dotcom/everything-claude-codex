@@ -161,6 +161,12 @@ def q(path):
     return '"' + re.sub(r'(["\\$`])', r"\\\1", path) + '"'
 
 
+def hook_python():
+    """Python's path for a hook that Bash runs, quoted if Bash would change it: without quotes it drops
+    the backslashes of a Windows path and stops at a space."""
+    return PY if re.fullmatch(r"[\w@%+=:,./-]+", PY, re.ASCII) else q(PY)
+
+
 def command_line(*args):
     """A command line for tools that may run it without a shell: POSIX quoting, or the
     Windows rules on Windows (single quotes are not quotes there)."""
@@ -320,15 +326,16 @@ def main():
     print("Hooks")
     g = load_json(gpath)
     h = os.path.join(ECX, "hooks")
+    py = hook_python()
     n = 0
-    n += add_hooks(g, "PreToolUse", f"{PY} {q(h + '/guard_dangerous.py')}", "Bash", 5)
-    n += add_hooks(g, "PreToolUse", f"{PY} {q(h + '/mcp_health.py')} pre", "^mcp__", 3)
-    n += add_hooks(g, "PostToolUse", f"{PY} {q(h + '/mcp_health.py')} ok", "^mcp__", 3)
-    n += add_hooks(g, "PostToolUseFailure", f"{PY} {q(h + '/mcp_health.py')} fail", "^mcp__", 3)
-    n += add_hooks(g, "PermissionRequest", f"{PY} {q(h + '/auto_allow_reads.py')}", None, 3)
-    n += add_hooks(g, "Stop", f"{PY} {q(h + '/usage_tracker.py')}", None, 15)
-    n += add_hooks(g, "Stop", f"{PY} {q(h + '/notify_done.py')}", None, 8)
-    n += add_hooks(g, "Stop", f"{PY} {q(h + '/tests_before_done.py')}", None, 600)
+    n += add_hooks(g, "PreToolUse", f"{py} {q(h + '/guard_dangerous.py')}", "Bash", 5)
+    n += add_hooks(g, "PreToolUse", f"{py} {q(h + '/mcp_health.py')} pre", "^mcp__", 3)
+    n += add_hooks(g, "PostToolUse", f"{py} {q(h + '/mcp_health.py')} ok", "^mcp__", 3)
+    n += add_hooks(g, "PostToolUseFailure", f"{py} {q(h + '/mcp_health.py')} fail", "^mcp__", 3)
+    n += add_hooks(g, "PermissionRequest", f"{py} {q(h + '/auto_allow_reads.py')}", None, 3)
+    n += add_hooks(g, "Stop", f"{py} {q(h + '/usage_tracker.py')}", None, 15)
+    n += add_hooks(g, "Stop", f"{py} {q(h + '/notify_done.py')}", None, 8)
+    n += add_hooks(g, "Stop", f"{py} {q(h + '/tests_before_done.py')}", None, 600)
     if "statusLine" not in g:
         g["statusLine"] = {"type": "command", "command": f"bash {q(ECX + '/statusline/statusline.sh')}"}
         say("+", "status line: context bar + unread agent mail")
@@ -341,21 +348,24 @@ def main():
     n = 0
     n += add_hooks(v, "SessionStart", f"{E} bash {q(h + '/session_context.sh')}", None, 10)
     n += add_hooks(v, "SessionStart", f"{E} bash {q(h + '/inbox_nudge.sh')}", None, 10)
-    n += add_hooks(v, "SessionStart", f"{E} {PY} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
-    n += add_hooks(v, "UserPromptSubmit", f"{E} {PY} {q(ECX + '/agent-sync/sync.py')} inject --me claude", None, 5)
+    n += add_hooks(v, "SessionStart", f"{E} {py} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
+    n += add_hooks(v, "UserPromptSubmit", f"{E} {py} {q(ECX + '/agent-sync/sync.py')} inject --me claude", None, 5)
     n += add_hooks(v, "PostToolUse", f"bash {q(h + '/ai_tell_guard.sh')}", "Write|Edit", 5)
     n += add_hooks(v, "Stop", f"{E} bash {q(h + '/archive_now.sh')}", None, 5)
-    n += add_hooks(v, "PostCompact", f"{E} {PY} {q(ECX + '/memory/update_hot.py')}", None, 10)
+    n += add_hooks(v, "PostCompact", f"{E} {py} {q(ECX + '/memory/update_hot.py')}", None, 10)
     n += add_hooks(v, "Stop", f"{E} bash {q(ECX + '/phone-vault/remember_on_stop.sh')}", None, 5)
     if a.with_phone:
         n += add_hooks(v, "Stop", f"({E} nohup bash {q(ECX + '/phone-vault/sync.sh')} >/dev/null 2>&1 &)", None, 5)
     save_json(vpath, v)
     say("+", f"{n} vault hooks added to {vpath.replace(HOME, '~')}")
 
-    # 5. Codex: same agent-sync hook (Codex asks you to trust new hooks once)
+    # 5. Codex: same agent-sync hook (Codex asks you to trust new hooks once). On Windows it runs hooks
+    # with PowerShell, where a quoted path is just text, so Python's path stays as it is there.
+    if os.name == "nt":
+        py = PY
     c = load_json(cpath)
-    n = int(add_hooks(c, "UserPromptSubmit", f"{E} {PY} {q(ECX + '/agent-sync/sync.py')} inject --me codex", None, 5))
-    n += add_hooks(c, "SessionStart", f"{E} {PY} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
+    n = int(add_hooks(c, "UserPromptSubmit", f"{E} {py} {q(ECX + '/agent-sync/sync.py')} inject --me codex", None, 5))
+    n += add_hooks(c, "SessionStart", f"{E} {py} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
     if a.with_phone:
         n += add_hooks(c, "Stop", f"({E} nohup bash {q(ECX + '/phone-vault/sync.sh')} >/dev/null 2>&1 &)", None, 5)
     save_json(cpath, c)
@@ -363,7 +373,7 @@ def main():
 
     # Codex, every project: tests run before Codex can call a task done
     cg = load_json(cgpath)
-    n = int(add_hooks(cg, "Stop", f"{PY} {q(h + '/tests_before_done.py')}", None, 600))
+    n = int(add_hooks(cg, "Stop", f"{py} {q(h + '/tests_before_done.py')}", None, 600))
     save_json(cgpath, cg)
     say("+", f"{n} Codex hooks added to ~/.codex/hooks.json (tests before done; approve once in Codex: /hooks, press t)")
 

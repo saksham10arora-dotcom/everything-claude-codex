@@ -15,6 +15,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import socket
 import subprocess
@@ -57,6 +58,23 @@ def load(path):
 
 def commands(cfg):
     return [h.get("command", "") for groups in cfg.get("hooks", {}).values() for g in groups for h in g.get("hooks", [])]
+
+
+def hook_runs(cmds, script):
+    """Whether this script has a hook, and the Python in front of it can start. Bash reads the command, so a
+    Python path it would change (a space or backslashes without quotes) is as good as no hook."""
+    for command in cmds:
+        if script not in command:
+            continue
+        if ".py" not in command:
+            return True
+        try:
+            words = shlex.split(command)
+        except ValueError:   # a quote is never closed
+            continue
+        if shutil.which(next((w for w in words if not re.match(r"\w+=", w)), "")):   # NAME=value comes first
+            return True
+    return False
 
 
 def port_open(port):
@@ -146,15 +164,15 @@ def run(vault, quick=False):
     check(len(linked) == len(skills), f"skills linked for Claude ({len(linked)}/{len(skills)})", "run scripts/install.py")
 
     print("Hooks")
-    g = " ".join(commands(load(os.path.join(HOME, ".claude", "settings.json"))))
+    g = commands(load(os.path.join(HOME, ".claude", "settings.json")))
     for script in ("guard_dangerous.py", "mcp_health.py", "usage_tracker.py", "notify_done.py", "auto_allow_reads.py",
                    "tests_before_done.py"):
-        check(script in g, f"global: {script}", "run scripts/install.py")
-    v = " ".join(commands(load(os.path.join(vault, ".claude", "settings.json"))))
+        check(hook_runs(g, script), f"global: {script}", "run scripts/install.py")
+    v = commands(load(os.path.join(vault, ".claude", "settings.json")))
     for script, label in (("session_context.sh", "session context"), ("inbox_nudge.sh", "inbox nudge"), ("inject --me claude", "agent-sync"),
                           ("archive_now.sh", "session archive"), ("update_hot.py", "hot.md refresh after /compact"),
                           ("doctor.py", "session-start doctor")):
-        check(script in v, f"vault: {label}", "run scripts/install.py")
+        check(hook_runs(v, script), f"vault: {label}", "run scripts/install.py")
     c = " ".join(commands(load(os.path.join(vault, ".codex", "hooks.json"))))
     check("--me codex" in c, "Codex: agent-sync", "run scripts/install.py, then in Codex: /hooks, press t")
     cg = " ".join(commands(load(os.path.join(HOME, ".codex", "hooks.json"))))
@@ -218,7 +236,8 @@ def run(vault, quick=False):
         if gh and not quick:
             out = subprocess.run([gh, "repo", "view", remote, "--json", "isPrivate", "-q", ".isPrivate"], capture_output=True, text=True).stdout.strip()
             check(out == "true", "vault repo is private", "make the vault repo private: it holds your notes")
-        if "phone-vault/sync.sh" in v + " " + c and os.environ.get("ECX_ALLOW_PUBLIC_VAULT") != "1":
+        phone_sync = "phone-vault/sync.sh" in " ".join(v + [c])
+        if phone_sync and os.environ.get("ECX_ALLOW_PUBLIC_VAULT") != "1":
             # sync.sh confirms the repo is private through gh before every push, and skips the push if it can't
             signed_in = bool(gh) and subprocess.run([gh, "auth", "token"], capture_output=True).returncode == 0
             check(signed_in, "GitHub CLI signed in (sync checks the repo is private before each push)",
@@ -228,7 +247,7 @@ def run(vault, quick=False):
             last = open(log, errors="replace").read().strip().splitlines()[-1:] or [""]
             bad = ("CONFLICT", "failed", "skipped", "REFUSED")
             check(not any(w in last[0] for w in bad), f"last sync: {last[0][:60]}", f"read {log}")
-        if "phone-vault/sync.sh" in v + " " + c:
+        if phone_sync:
             # sync.sh only runs on master. On any other branch it logs "skip: not on master" and never syncs.
             branch = subprocess.run(["git", "-C", vault, "symbolic-ref", "--short", "HEAD"],
                                     capture_output=True, text=True).stdout.strip()

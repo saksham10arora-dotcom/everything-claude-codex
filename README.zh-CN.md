@@ -135,7 +135,7 @@ cd ~/ecx && ./install.sh
 - watchdog 的 `launchd` 服务仅支持 macOS（[#107](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/107)）。
 - duo 会通过软链接将 Codex 的 `auth.json` 链接到其专属的 Codex home 目录下，这在 Windows 上需要开发者模式或管理员权限（[#108](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/108)）。
 - 手机同步（`--with-phone`）使用 `rsync` 将你的会话总结和 Claude 的记忆同步到 vault 仓库中，而 Git for Windows 不包含 `rsync`。若缺少该命令，你的笔记依然会同步，但这两个文件夹不会同步。
-- Hooks 在每次调用时都会启动 Git Bash 和 Python，在 Windows 上大约需要 0.1 秒。
+- Hooks 在每次调用时都会启动 Git Bash 和 Python，在 Windows 上大约需要 0.25 秒。
 
 如果在 Windows 上遇到其他未正常工作的问题？欢迎[提交 Issue](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/new/choose)。
 

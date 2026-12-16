@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -882,19 +883,58 @@ class InstallReruns(unittest.TestCase):
             cfg = json.load(f)
         return [h["command"] for groups in cfg["hooks"].values() for g in groups for h in g["hooks"]]
 
+    def use_python(self, path, python):
+        """Make the hooks in a settings file start another Python, as if ECX had been installed with it."""
+        with open(path) as f:
+            cfg = json.load(f)
+        for h in (h for groups in cfg["hooks"].values() for g in groups for h in g["hooks"]):
+            h["command"] = re.sub(r'("[^"]*"|\S+)(?= "[^"]*\.py")', lambda m: python, h["command"])
+        with open(path, "w") as f:
+            json.dump(cfg, f)
+
+    def doctor(self):
+        out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "doctor.py"), "--vault", self.vault, "--json"],
+                             env=self.env, capture_output=True, text=True, encoding="utf-8")
+        return {c["name"]: c["ok"] for c in json.loads(out.stdout)["checks"]}
+
     def test_python_upgrade_updates_hooks_instead_of_duplicating_them(self):
         self.install()
         settings = os.path.join(self.home, ".claude", "settings.json")
-        with open(settings) as f:
-            text = f.read()
-        with open(settings, "w") as f:                      # as if installed with another Python before
-            f.write(text.replace(json.dumps(sys.executable)[1:-1], "/old/python3.9"))
-        out = self.install().stdout
-        self.assertIn("0 global hooks added", out)
-        cmds = self.commands(settings)
-        self.assertEqual(sum("guard_dangerous.py" in c for c in cmds), 1)
-        self.assertEqual(sum("tests_before_done.py" in c for c in cmds), 1)
-        self.assertFalse(any("/old/python3.9" in c for c in cmds))
+        new = self.commands(settings)
+        for old in ("/old/python3.9", sys.executable):      # the second: ECX 1.1 didn't quote Python's path
+            self.use_python(settings, old)
+            self.assertTrue(all(c.startswith(old + " ") for c in self.commands(settings)))
+            self.assertIn("0 global hooks added", self.install().stdout)
+            self.assertEqual(self.commands(settings), new)
+
+    def test_bash_finds_the_python_in_every_hook(self):
+        self.install()
+        for path in (os.path.join(self.home, ".claude", "settings.json"), os.path.join(self.vault, ".claude", "settings.json")):
+            cmds = [c for c in self.commands(path) if ".py" in c]
+            self.assertTrue(cmds)
+            for c in cmds:
+                words = subprocess.run([BASH, "-c", "printf '%s\\n' " + c], capture_output=True, text=True).stdout.splitlines()
+                self.assertEqual(next(w for w in words if not re.match(r"\w+=", w)), sys.executable, c)
+
+    def test_installed_guard_blocks_when_bash_runs_it(self):
+        self.install()
+        guard = next(c for c in self.commands(os.path.join(self.home, ".claude", "settings.json")) if "guard_dangerous.py" in c)
+        out = subprocess.run([BASH, "-c", guard], input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "rm -rf ~"}}),
+                             env=self.env, capture_output=True, text=True)
+        self.assertIn('"deny"', out.stdout, out.stderr)
+
+    def test_doctor_fails_a_hook_whose_python_is_gone(self):
+        self.install()
+        hooks = ((os.path.join(self.home, ".claude", "settings.json"), "global: guard_dangerous.py"),
+                 (os.path.join(self.vault, ".claude", "settings.json"), "vault: agent-sync"))
+        before = self.doctor()
+        for path, name in hooks:
+            self.assertIs(before[name], True)
+            self.use_python(path, "/old/python3.9")
+        after = self.doctor()
+        for _, name in hooks:
+            self.assertIs(after[name], False)
+        self.assertIs(after["vault: session context"], True)   # a Bash hook, no Python needed
 
     def test_moved_ecx_leaves_no_broken_skill_links(self):
         skills = os.path.join(self.home, ".claude", "skills")
