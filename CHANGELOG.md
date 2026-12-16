@@ -6,7 +6,7 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 
 ## 1.2.0 (2026-12-18)
 
-Everything merged since 1.1.0. ECX can now also be installed as a plugin, and the danger guard covers many more commands. Most of the fixes are what ECX needed to run on Windows 10 and 11 without WSL [#69].
+Everything merged since 1.1.0. ECX can now also be installed as a plugin, or in a small version with `--core`, and the danger guard covers many more commands. Most of the fixes are what ECX needed to run on Windows 10 and 11 without WSL [#69].
 
 ### Added
 - ECX as a plugin for Claude Code and Codex. It brings the danger guard, and its setup skill installs the rest with you. The README has the commands [#173] [#175] [#180].
