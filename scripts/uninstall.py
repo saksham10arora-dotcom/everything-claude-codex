@@ -37,6 +37,11 @@ SCRIPT_DIRS = ("hooks", "scripts", "agent-sync", "memory", "phone-vault", "statu
 ENV_KEYS = ("ECX_VAULT", "ECX_DATA", "AGENT_SYNC_USER")
 DRY = False   # set by --dry-run: report every change, make none
 
+if __package__:
+    from . import ecx_bridges
+else:
+    import ecx_bridges
+
 
 def say(sym, msg):
     print(f"  {sym} {msg}")
@@ -314,6 +319,31 @@ def main():
     # 2. Antigravity, Cursor and OpenCode bridges
     clean_file(os.path.join(HOME, ".gemini", "config", "hooks.json"), strip_agy)
     clean_file(os.path.join(HOME, ".cursor", "hooks.json"), strip_cursor)
+    for agent, path in ecx_bridges.paths(HOME).items():
+        if not path.is_file() or path.is_symlink():
+            continue
+        spec = ecx_bridges.specs(ECX, install.PY, vault)[agent]
+        if agent == "gemini":
+            def strip_gemini(cfg):
+                hooks = cfg.get("hooks")
+                starts = hooks.get("SessionStart") if isinstance(hooks, dict) else None
+                if not isinstance(starts, list) or spec not in starts:
+                    return []
+                starts.remove(spec)
+                if not starts:
+                    del hooks["SessionStart"]
+                if not hooks:
+                    del cfg["hooks"]
+                return ["ECX Gemini context hook"]
+
+            clean_file(str(path), strip_gemini)
+        elif path.read_text(encoding="utf-8", errors="replace") == spec:
+            if DRY:
+                say("-", f"would remove {path}")
+            else:
+                path.unlink()
+                say("-", f"removed {path}")
+
     plugin = os.path.join(HOME, ".config", "opencode", "plugin", "ecx.js")
     if os.path.isfile(plugin) and "ECX for OpenCode" in open(plugin, errors="replace").read():
         if DRY:
