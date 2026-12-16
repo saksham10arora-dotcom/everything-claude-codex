@@ -4,6 +4,8 @@ git is a thin wrapper around the real git, so repos are real but nothing is push
 
 Behaviour is set with environment variables:
   FAKE_GH_AUTH=1          gh auth status succeeds (otherwise it fails)
+  FAKE_GH_STALE_OTHER=1   another account has a stale token: plain gh auth status fails, --active passes
+  FAKE_GH_OLD=1           gh older than 2.40: gh auth status --active is an unknown flag
   FAKE_GH_PRIVATE=1       gh repo view --json isPrivate says private (otherwise public)
   FAKE_GH_TAKEN=a,b       repo names gh repo view finds (taken)
   FAKE_INSTALL_FAILS=1    npm / bun install fails
@@ -45,6 +47,12 @@ elif name == "qmd":
     json.dump(cols, open(path, "w"))
 elif name == "gh":
     if args[:2] == ["auth", "status"]:
+        active = "--active" in args[2:]
+        if active and os.environ.get("FAKE_GH_OLD") == "1":
+            sys.stderr.write("unknown flag: --active\n")
+            sys.exit(1)
+        if os.environ.get("FAKE_GH_STALE_OTHER") == "1":
+            sys.exit(0 if active else 1)
         sys.exit(0 if os.environ.get("FAKE_GH_AUTH") == "1" else 1)
     if args[:2] == ["repo", "view"]:
         if args[2].startswith("-"):
@@ -84,7 +92,7 @@ class FakeTools:
         env = {**base, "PATH": self.bin, "FAKE_STATE": self.state,
                "GIT_AUTHOR_NAME": "Ada", "GIT_AUTHOR_EMAIL": "ada@example.com",
                "GIT_COMMITTER_NAME": "Ada", "GIT_COMMITTER_EMAIL": "ada@example.com"}
-        for k in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "GH_TOKEN", "GITHUB_TOKEN", "FAKE_GH_AUTH", "FAKE_GH_PRIVATE",
+        for k in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "GH_TOKEN", "GITHUB_TOKEN", "FAKE_GH_AUTH", "FAKE_GH_STALE_OTHER", "FAKE_GH_OLD", "FAKE_GH_PRIVATE",
                   "FAKE_GH_TAKEN", "FAKE_INSTALL_FAILS", "ECX_VAULT", "ECX_DATA", "AGENT_SYNC_USER", "AGENT_SYNC_DIR",
                   "CLAUDE_CONFIG_DIR", "CODEX_HOME", "ECX_ALLOW_PUBLIC_VAULT"):
             env.pop(k, None)

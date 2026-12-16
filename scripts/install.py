@@ -136,8 +136,8 @@ def save_json(path, data):
         say("~" if os.path.exists(path) else "+", f"would {'merge into' if os.path.exists(path) else 'write'} {path.replace(HOME, '~')}")
         return
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    if os.path.exists(path) and not os.path.exists(path + ".ecx-bak"):
-        shutil.copy(path, path + ".ecx-bak")
+    if os.path.exists(path) and not os.path.exists(path + ".ecx-bak") and not os.path.exists(path + ".ecx-new"):
+        shutil.copy(path, path + ".ecx-bak")   # your settings from before ECX (a file ECX created has none)
     elif not os.path.exists(path) and not os.path.exists(path + ".ecx-new"):
         open(path + ".ecx-new", "w").close()   # marks a file ECX created, so uninstall removes it
     with open(path, "w", encoding="utf-8") as f:
@@ -361,7 +361,8 @@ def setup_search(level, vault, mcp_path):
         say("~" if text else "+", "would add [mcp_servers.qmd] to ~/.codex/config.toml (nothing else in it changes)")
     else:
         os.makedirs(os.path.dirname(tpath), exist_ok=True)
-        if os.path.exists(tpath) and not os.path.exists(tpath + ".ecx-bak"):
+        if (os.path.exists(tpath) and not os.path.exists(tpath + ".ecx-bak")
+                and not os.path.exists(tpath + ".ecx-new")):
             shutil.copy(tpath, tpath + ".ecx-bak")
         elif not os.path.exists(tpath) and not os.path.exists(tpath + ".ecx-new"):
             open(tpath + ".ecx-new", "w").close()   # marks a file ECX created, so uninstall removes it

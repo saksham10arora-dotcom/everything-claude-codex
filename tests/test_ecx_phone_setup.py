@@ -83,6 +83,21 @@ class PhoneSetup(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(self.vault, "AGENTS.md")))
         self.assertEqual(events[-1]["message"], "ECX is set up.")
 
+    def test_a_stale_token_on_another_account_does_not_block_phone(self):
+        self.env["FAKE_GH_STALE_OTHER"] = "1"   # plain gh auth status fails, the active account is fine
+        _events, phone = self.run_setup()
+        self.assertEqual(phone[-1]["status"], "done", phone)
+        auth = [c for c in self.fake.calls("gh") if c[1:3] == ["auth", "status"]]
+        self.assertEqual(auth, [["gh", "auth", "status", "--active"]])
+        self.assertTrue(self.phone_installed())
+
+    def test_gh_without_the_active_flag_falls_back_to_plain_status(self):
+        self.env.update({"FAKE_GH_OLD": "1", "FAKE_GH_AUTH": "1"})
+        _events, phone = self.run_setup()
+        self.assertEqual(phone[-1]["status"], "done", phone)
+        auth = [c for c in self.fake.calls("gh") if c[1:3] == ["auth", "status"]]
+        self.assertEqual(auth, [["gh", "auth", "status", "--active"], ["gh", "auth", "status"]])
+
     def test_without_gh_phone_is_skipped(self):
         self.fake.remove("gh")
         _events, phone = self.run_setup()
