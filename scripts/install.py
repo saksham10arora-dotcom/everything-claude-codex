@@ -512,7 +512,7 @@ def setup_advanced(vault, mcp_path, vpath, images, env_prefix):
 
     # Re-index at session start: detached, and a no-op when no note changed
     v = load_json(vpath)
-    if add_hooks(v, "SessionStart", f"{env_prefix} {PY} {q(ECX + '/scripts/ecx_advanced.py')} reindex --vault {q(vault)}",
+    if add_hooks(v, "SessionStart", f"{env_prefix} {hook_python()} {q(ECX + '/scripts/ecx_advanced.py')} reindex --vault {q(vault)}",
                  "startup", 10):
         save_json(vpath, v)
         say("+", "re-index at session start (in the background, only when notes changed) "
