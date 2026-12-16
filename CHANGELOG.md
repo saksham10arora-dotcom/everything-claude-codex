@@ -20,6 +20,7 @@ Everything merged since 1.1.0. ECX can now also be installed as a plugin, or in 
 
 ### Changed
 - The danger guard asks before `git reset --hard` and `git clean -fd` only when there are uncommitted changes, or when it can't tell. With uncommitted changes it now asks before `git checkout .` and `git restore .` too [#173].
+- The career and content skills (`/opps`, `/outreach`, `/email`, `/content`, `/brand`, `/resume` and `/money`) are an optional pack now. To add or keep them, run the installer with `--with-personal-os` [#192].
 
 ### Fixed
 - notify_done: the notification shows on macOS. Its title was escaped in a way AppleScript doesn't accept [#152].
@@ -48,6 +49,7 @@ Everything merged since 1.1.0. ECX can now also be installed as a plugin, or in 
 ### Docs
 - README: how to install and use ECX on Windows [#120], and who maintains it [#101].
 - README: which advice from the makers of both tools ECX builds in, and how to try a single hook [#171]. A Chinese version, a short demo, and the measured results with the scripts behind them [#173]. The agents ECX works with, and the demo at the top [#187] [#188].
+- Two guides: what six hard issues showed about using both agents on one task, and how to have one agent review the other's work [#192].
 - [Write your first skill](docs/first-skill.md), a walkthrough with `/standup` as the example [#150] (@952800710).
 - Two pages say to use `python` on Windows, and the docs index lists the first-skill guide [#169] (@ShashankS1011).
 - The 1.1.0 section below lists six PRs it had left out [#140] (@Divyanshgupta2580).
@@ -277,3 +279,4 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#187]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/187
 [#188]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/188
 [#189]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/189
+[#192]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/192
