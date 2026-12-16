@@ -169,10 +169,20 @@ def phone_plan(vault):
     if origin(vault, git):
         steps.append("would check with gh repo view that origin is a PRIVATE repo, and refuse phone sync if it is not")
     else:
-        steps.append("would check gh auth status (sign in with gh auth login if it fails)")
+        steps.append("would check gh auth status --active (sign in with gh auth login if it fails)")
         steps.append(f"would create the PRIVATE GitHub repo {repo_name(vault)} (with a number added if the name is taken) "
                      "with gh repo create --private --source <vault> --push")
     return steps
+
+
+def gh_signed_in(gh):
+    """Whether gh's active account is signed in. Plain `gh auth status` fails when ANY account it knows
+    has a stale token, even if the active one is fine; --active checks only that one. gh before 2.40
+    has no --active, so then the plain check is the fallback."""
+    r = run_tool([gh, "auth", "status", "--active"])
+    if r.returncode != 0 and "unknown flag" in (r.stderr or "") + (r.stdout or ""):
+        r = run_tool([gh, "auth", "status"])
+    return r.returncode == 0
 
 
 def prepare_phone(vault):
@@ -221,7 +231,7 @@ def prepare_phone(vault):
              substep="login")
         return False
     url = origin(vault, git)
-    if run_tool([gh, "auth", "status"]).returncode != 0:
+    if not gh_signed_in(gh):
         emit("phone", "needs_login", "Sign in to GitHub: run gh auth login", substep="login")
         return False
     emit("phone", "progress", "GitHub CLI is signed in", substep="login")
@@ -261,6 +271,10 @@ def prepare_phone(vault):
     return True
 
 
+# install.py's closing lines: progress of the step "finish", not section titles of their own
+FINISH = ("Done.", "Check everything", "Dry run finished")
+
+
 def stream(cmd):
     """Run install.py and turn its output into events: section titles are steps, indented lines are progress."""
     step = "start"
@@ -269,7 +283,10 @@ def stream(cmd):
         line = raw.rstrip("\n")
         if not line.strip():
             continue
-        if not line.startswith(" ") and not line.startswith("ECX:"):
+        if line.startswith(FINISH):
+            step = "finish"
+            emit(step, "progress", line.strip())
+        elif not line.startswith(" ") and not line.startswith("ECX:"):
             step = line.strip().lower()
             emit(step, "started", line.strip())
         else:

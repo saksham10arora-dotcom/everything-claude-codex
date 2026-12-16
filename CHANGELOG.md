@@ -25,6 +25,7 @@ ECX is now a clean engine: shared memory for every coding agent, the danger guar
 - `--with-cron` and `--with-personal-os` are ignored with a note instead of failing, so old install commands keep working. (`--with-search` is live again, now for qmd search.)
 - Uninstall still removes all of the retired pieces from older installs.
 - A re-run of install no longer saves a `*.ecx-bak` copy of a settings file ECX created itself, so running the same install twice leaves every file as it was.
+- `ecx_setup.py --phone` checks sign-in with `gh auth status --active`, so a stale token on another GitHub account no longer blocks phone setup (gh older than 2.40 falls back to plain `gh auth status`). `ecx_setup.py run` reports install's closing lines as progress of a step named `finish` instead of as steps of their own.
 - doctor drops the search, nightly job, inbox nudge, session archive and read auto-allow checks, and warns while retired hooks or links remain ("re-run install to clean up").
 - README rewritten around the engine, with a table of what the repo does on its own and what the desktop app adds.
 
