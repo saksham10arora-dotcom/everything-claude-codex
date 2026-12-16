@@ -8,9 +8,7 @@
 | [Write your first skill](first-skill.md) | Building a `/standup` skill and linking it into Claude Code and Codex |
 | [Troubleshooting](troubleshooting.md) | Every `ecx doctor` line, what it means and the fix |
 | [Linux and WSL](linux-wsl.md) | Prerequisites, cron and services outside macOS |
+| [Guard benchmark](../bench/guard/RESULTS.md) | The danger guard on 50 destructive commands and on six months of real use |
 | [Windows](../README.md#windows) | Installing ECX on Windows without WSL, and what doesn't work there yet |
-| [duo protocol](../duo/PROTOCOL.md) | How `ecx duo` talks to Claude Code and Codex |
-| [duo benchmark](../bench/duo/RESULTS.md) | SWE-bench Verified method and results |
+| [duo benchmark](../bench/duo/RESULTS.md) | SWE-bench Verified method and results for the multi-agent room |
 | [Releasing](../CONTRIBUTING.md#releasing) | How a version is cut |
-
-`superpowers/` holds the original design spec and build plan for duo (2026-11-10), kept for history.
