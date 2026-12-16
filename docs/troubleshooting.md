@@ -22,31 +22,25 @@ Start with doctor. It checks every part and prints the exact fix for anything th
 
 | Doctor line | Meaning | Fix |
 |---|---|---|
-| `global: guard_dangerous.py`, `mcp_health.py`, `usage_tracker.py`, `notify_done.py`, `auto_allow_reads.py`, `tests_before_done.py` | That global hook is missing from `~/.claude/settings.json` | Re-run `./install.sh`. A settings file that is not valid JSON stops the install and names the file: fix the JSON first |
-| `vault: session context`, `inbox nudge`, `agent-sync`, `session archive`, `hot.md refresh after /compact`, `session-start doctor` | That hook is missing from the vault's `.claude/settings.json` | Re-run `./install.sh` with the same `--vault`. Open Claude Code in the vault folder, not a subfolder |
+| `global: guard_dangerous.py`, `mcp_health.py`, `usage_tracker.py`, `notify_done.py`, `tests_before_done.py` | That global hook is missing from `~/.claude/settings.json` | Re-run `./install.sh`. A settings file that is not valid JSON stops the install and names the file: fix the JSON first |
+| `vault: session context`, `agent-sync`, `hot.md refresh after /compact`, `session-start doctor` | That hook is missing from the vault's `.claude/settings.json` | Re-run `./install.sh` with the same `--vault`. Open Claude Code in the vault folder, not a subfolder |
 | `Codex: agent-sync` | The Codex hook is missing from the vault's `.codex/hooks.json` | Re-run `./install.sh`, then in Codex type `/hooks` and press `t`. Codex does not run new hooks until you trust them |
 | `Codex: tests before done` | Missing from `~/.codex/hooks.json` | Same as above |
 
-## Vault search (optional)
+## Search (only when installed with `--with-search`)
 
 | Doctor line | Meaning | Fix |
 |---|---|---|
-| `search stack not installed for this vault` | You have not installed search. Everything else works | `./install.sh --vault <vault> --with-search` when you want it |
-| `MCP servers registered` | Search servers are missing or point at a Python without the search packages | Re-run with `--with-search`: it installs into `~/.ecx/venv` and points ECX's servers there. Servers you edited by hand are left alone |
-| `meaning index (ChromaDB), never built` or `updated n days ago` | The index has not run, or not in the last 2 days | Run `vault-search/ingest.py` with the venv Python; read `ingest.log` in the index folder the fix line names (`~/.ecx/indexes/<vault>-<id>/`) |
-| `relationship graph (LightRAG)` | Same, for the graph | Run `vault-search/lightrag_ingest.py`; read `lightrag.log` in the same folder |
-| `old shared index kept at ~/.ecx/index` | Before 1.1 every vault shared one index. Each vault now has its own under `~/.ecx/indexes/`, and the old one is kept, never deleted | Nothing is required: the next ingest rebuilds this vault's index (the graph re-runs the Ollama model, which can take hours). If the old index only ever held this vault, you can move it instead, once, before the first ingest: `mv -n ~/.ecx/index ~/.ecx/indexes/<vault>-<id>` (the folder named in the index fix line; it must not exist yet). Delete `~/.ecx/index` yourself once you no longer need it |
-| `Ollama running (needed by the graph)` | Nothing listens on port 11434 | Open the Ollama app, or `ollama serve` |
-| `embedding model pulled` | Ollama lacks `nomic-embed-text` | `ollama pull nomic-embed-text` |
-| `could not list Ollama models` | Ollama answered but the model list could not be read | `ollama list` |
+| `qmd on PATH (vault search)` | Search is on for this vault, but the `qmd` command is missing | Install it with `npm install -g @tobilu/qmd` (or `bun install -g @tobilu/qmd`), then re-run `./install.sh --vault <same vault> --with-search` |
+| `qmd collection ecx-vault` | qmd has no `ecx-vault` collection, so agents have nothing to search | Re-run `./install.sh --vault <same vault> --with-search keyword` (or `smart`) |
+| `qmd did not list its collections` | `qmd collection list` failed or took too long | Run `qmd collection list` yourself and read the error |
 
-## Nightly jobs (optional)
+## Retired parts
 
 | Doctor line | Meaning | Fix |
 |---|---|---|
-| `crontab not installed, so no nightly jobs` | No `crontab` command | Install cron (`apt install cron`), or skip nightly indexing |
-| `nightly re-index scheduled` / `nightly re-index not scheduled` | Whether the evening re-index is in your crontab | `./install.sh --vault <vault> --with-cron` |
-| `ingest.log: last run clean`, `lightrag.log: last run clean` | The last nightly run logged an error (permission, traceback, failed docs, unauthorized) | Read the log named in the fix. On macOS, `Operation not permitted` means cron needs Full Disk Access |
+| `no retired hooks or links left from older versions` | Nothing from an older ECX is left behind | Nothing to do |
+| `retired hooks or links from an older ECX remain` | An older install added hooks, vault search servers or skill links for parts ECX no longer ships (vault search, nightly jobs, the AI-tell guard, inbox nudge, session archive, read auto-allow, the personal OS pack), and they still point at files that are gone | Re-run `./install.sh --vault <same vault>`. Every install takes them out and prints each removal; nothing else is changed |
 
 ## Phone vault (optional)
 
@@ -70,3 +64,9 @@ Start with doctor. It checks every part and prints the exact fix for anything th
 | You want ECX gone | `./install.sh --uninstall --vault <vault>` (add `--dry-run` to see the plan) |
 
 Still stuck? Open an [issue](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/new/choose) with the output of `ecx doctor --json`.
+
+## Shared memory over MCP
+
+| Doctor line | Meaning | Fix |
+|---|---|---|
+| `ecx-memory registered in <path>` | The configured interpreter and local memory server must be present | Run `./install.sh --with-mcp --vault <same vault>` |

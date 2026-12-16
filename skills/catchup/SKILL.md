@@ -53,6 +53,6 @@ Output a short recap of the other session(s):
 ## Rules
 - Full fidelity by default. If the user wants everything, use `all` and accept the cost.
 - If the other session SENT an email or pushed code but never logged it to
-  `personal/outreach/sent_log.md` or `.remember/hot.md`, flag that gap and offer to log it.
+  `.remember/hot.md`, flag that gap and offer to log it.
 - Never invent what happened in the other session: only report what the transcript shows.
 - If no other session exists yet, say so plainly.
