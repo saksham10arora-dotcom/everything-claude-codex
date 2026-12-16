@@ -318,10 +318,11 @@ def main():
     for target in (os.path.join(HOME, ".claude", "skills"), os.path.join(HOME, ".agents", "skills")):
         mkdir(target)
         added = 0
-        sources = [os.path.join(ECX, "skills")] + ([PERSONAL_OS] if a.with_personal_os else [])
-        for src_dir, name in [(d, n) for d in sources for n in sorted(os.listdir(d))]:
-            if a.core and name not in CORE_SKILLS:
-                continue
+        core = os.path.join(ECX, "skills")
+        skills = [(core, n) for n in sorted(os.listdir(core)) if not a.core or n in CORE_SKILLS]
+        # a pack skill that is linked already was installed before the pack existed: keep it
+        skills += [(PERSONAL_OS, n) for n in sorted(os.listdir(PERSONAL_OS)) if a.with_personal_os or is_link(os.path.join(target, n))]
+        for src_dir, name in skills:
             dst = os.path.join(target, name)
             if is_link(dst) and not os.path.exists(dst):
                 # a link left by an ECX that was moved or deleted: point it here instead of crashing

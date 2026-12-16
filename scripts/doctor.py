@@ -168,6 +168,10 @@ def run(vault, quick=False):
         warn("small install (--core), without the other skills and hooks", "optional: run scripts/install.py to add them")
     else:
         check(len(linked) == len(skills), f"skills linked for Claude ({len(linked)}/{len(skills)})", "run scripts/install.py")
+    pack = {s: os.path.join(HOME, ".claude", "skills", s) for s in sorted(os.listdir(os.path.join(ECX, "packs", "personal-os", "skills")))}
+    moved = [s for s, link in pack.items() if os.path.lexists(link) and not os.path.exists(link)]   # linked while they were in skills/
+    if moved:
+        check(False, f"skills that moved to packs/personal-os ({', '.join(moved)})", "run scripts/install.py")
 
     print("Hooks")
     g = commands(load(os.path.join(HOME, ".claude", "settings.json")))

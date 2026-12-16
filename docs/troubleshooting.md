@@ -18,6 +18,7 @@ Start with doctor. It checks every part and prints the exact fix for anything th
 | `hot.md (who you are, right now)` | `.remember/hot.md` is missing from the vault | Re-run `./install.sh --vault <same vault>`; it writes only missing files |
 | `skills linked for Claude (n/m)` | Some skills are not linked into `~/.claude/skills` | Re-run `./install.sh`. If you moved the ECX folder, the re-run repoints the links |
 | `small install (--core), without the other skills and hooks` | You installed with `--core`: the shared memory, agent-sync, the danger guard and `/boot` | Nothing is required. Run `./install.sh` without `--core` to add the rest |
+| `skills that moved to packs/personal-os (names)` | You installed them before they moved out of `skills/`, so their links lead nowhere | Re-run `./install.sh`. It links them to the new place |
 
 ## Hooks
 

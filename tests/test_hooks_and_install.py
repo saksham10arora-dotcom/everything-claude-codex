@@ -504,6 +504,7 @@ class InstallPersonalOs(unittest.TestCase):
         self.assertNotIn("boot", os.listdir(skills))
 
 
+
 class InstallDryRun(unittest.TestCase):
     def snapshot(self, home):
         return sorted(os.path.join(d, n) for d, dirs, files in os.walk(home) for n in dirs + files)
@@ -1009,6 +1010,23 @@ class InstallReruns(unittest.TestCase):
         self.install()
         self.assertTrue(os.path.exists(os.path.join(skills, "boot", "SKILL.md")))
         self.assertTrue(os.path.isdir(mine))
+
+    def test_update_keeps_the_skills_that_moved_to_the_pack(self):
+        from scripts.install import link_dir
+        self.install()
+        moved = sorted(os.listdir(os.path.join(ROOT, "packs", "personal-os", "skills")))
+        links = [os.path.join(self.home, folder, "skills", name) for folder in (".claude", ".agents") for name in moved]
+        for link in links:                          # linked before the move: after the update, its target is gone
+            old = os.path.join(self.home, "old", os.path.basename(link))
+            os.makedirs(old)
+            link_dir(old, link)
+            os.rmdir(old)
+        line = f"skills that moved to packs/personal-os ({', '.join(moved)})"
+        self.assertEqual([name for name, ok in self.doctor().items() if ok is False], [line])
+        self.install()
+        for link in links:
+            self.assertTrue(os.path.isfile(os.path.join(link, "SKILL.md")), link)
+        self.assertEqual([name for name, ok in self.doctor().items() if ok is False], [])
 
     def test_invalid_settings_json_stops_before_anything_changes(self):
         settings = os.path.join(self.home, ".claude", "settings.json")
