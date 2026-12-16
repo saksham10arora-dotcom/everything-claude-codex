@@ -33,7 +33,7 @@ you talk to either agent  ->  both remember  ->  your notes answer  ->  your pho
 
 | 包含内容 | 数量 | 能为你带来什么 |
 |---|---:|---|
-| Skills | **14** | `/boot`, `/catchup`, `/ship`, `/daily`, `/weekly`, `/standup`, `/inbox`, `/wiki`, `/video-notes`, `/watchdog` 等，另有可选的[个人 OS 扩展包](packs/personal-os/)（7 个） |
+| Skills | **20** | `/boot`, `/catchup`, `/ship`, `/daily`, `/weekly`, `/standup`, `/inbox`, `/wiki`, `/video-notes`, `/watchdog`, `/handoff`, `/review-before-push`, `/explain-diff`, `/pr-description`, `/debug-loop`, `/changelog` 等，另有可选的[个人 OS 扩展包](packs/personal-os/)（7 个） |
 | Hooks | **21** | 记忆加载、完成前测试、每次会话启动时的健康检查、有效的高危命令防护、MCP 健康检查、AI 味防护 |
 | 搜索引擎 | **3** | 语义检索（ChromaDB）、关系图谱检索（LightRAG graph）、图像检索（基于 CLIP 对幻灯片和截图检索） |
 | 两个 Agent，共享记忆 | **2** | Claude Code 与 Codex 读取同一份记忆并查看彼此的最新消息 |
@@ -172,7 +172,7 @@ cd ~/ecx && ./install.sh
 | 使用 Stop hook 强制 Claude 在结束前验证其工作结果 | [Boris Cherny](https://x.com/bcherny/status/2021701059253874861)，Claude Code 创造者 | **完成前测试：** 在测试全部通过之前，Claude Code 和 Codex 均无法结束任务 |
 | 让第二个 Agent 审查方案，或使用不同的模型进行审查 | [Boris Cherny](https://x.com/bcherny/status/2017742745365057733) | **duo：** Claude 和 Codex 分别独立盲审制定计划，并在编写任何代码前互相评审对方的方案 |
 | 独立的上下文窗口能发现单一 Agent 遗漏的 bug | [Boris Cherny](https://x.com/bcherny/status/2031151689219321886) | **duo** 让来自两家实验室的两个 Agent 针对同一目标协作，呈现在同一个可供你实时观察的对话中 |
-| 如果某件事你每天要做不止一次，就把它做成 skill 或命令 | [Boris Cherny](https://x.com/bcherny/status/2017742748984742078) | **14 个 skills** 覆盖每日循环流程：`/boot`、`/daily`、`/ship`、`/catchup` 等 |
+| 如果某件事你每天要做不止一次，就把它做成 skill 或命令 | [Boris Cherny](https://x.com/bcherny/status/2017742748984742078) | **20 个 skills** 覆盖每日循环流程：`/boot`、`/daily`、`/ship`、`/catchup` 等 |
 | 保持 CLAUDE.md 简短且具体 | [Claude Code 官方文档](https://code.claude.com/docs/en/memory) | 提供一份 31 行的 `CLAUDE.md` 模板。每周变动的内容存放在 `hot.md` 中，由 hook 动态加载 |
 | 在 AGENTS.md 中为 Codex 提供项目规则 | [Codex 官方文档](https://developers.openai.com/codex/guides/agents-md) | 提供 `AGENTS.md` 模板，使 Codex 启动时便能获知 Claude 所知的一切 |
 
@@ -223,8 +223,9 @@ everything-claude-codex/
 |-- agent-sync/      Claude <-> Codex: each sees the other's newest messages, plus agent-to-agent mail;
 |                    a bridge brings in Antigravity, Cursor and OpenCode
 |-- duo/             Claude Code and Codex on one goal: blind plans, evidence rules, a live page you watch
-|-- skills/          14 skills: boot, daily, weekly, catchup, standup, inbox, project, summary, ship, tldr,
-|                    wiki, wiki-health, video-notes, watchdog
+|-- skills/          20 skills: boot, daily, weekly, catchup, standup, inbox, project, summary, ship, tldr,
+|                    wiki, wiki-health, video-notes, watchdog,
+|                    handoff, review-before-push, explain-diff, pr-description, debug-loop, changelog
 |-- packs/           optional personal OS pack (opps, outreach, email, content, brand, resume, money)
 |-- hooks/           tests before done, guard, MCP health, session memory, inbox, archive, AI-tell guard, usage
 |-- vault-search/    3 MCP servers (meaning, graph, router) + image search + nightly indexers
@@ -319,6 +320,8 @@ Claude app（Web 端的 Claude Code）会自动读取仓库中的 CLAUDE.md，�
 
 ### 7. 贯穿一周工作的 Skills
 `/boot` 为你提供 30 秒快速简报。`/daily` 开启新的一天。`/standup` 从每日笔记中提取并输出“昨日进展、今日计划、阻碍事项”。`/inbox` 逐一检查 `inbox/` 中的文件，为每个文件推荐归档目录，仅在你同意时才执行移动，绝不删除任何内容。`/catchup` 延续另一个窗口的对话。`/ship` 负责提交代码、推送并提供验证结果。
+
+`/handoff`, `/review-before-push`, `/explain-diff`, `/pr-description`, `/debug-loop`, `/changelog` 分别用于任务交接、基于证据的审查、解释变更、编写 PR 草稿、调试和整理发布说明。交接和跨模型审查可通过 agent mail 完成。
 
 作者本人的求职与内容类 skills（`/opps`、`/outreach`、`/email`、`/content`、`/brand`、`/resume`、`/money`）放在可选的[个人 OS 扩展包](packs/personal-os/)中：用 `--with-personal-os` 安装，或复制其中一个，改写成适合你自己的版本。
 

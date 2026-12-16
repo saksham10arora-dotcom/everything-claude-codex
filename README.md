@@ -33,7 +33,7 @@ you talk to either agent  ->  both remember  ->  your notes answer  ->  your pho
 
 | Included | Count | What it gives you |
 |---|---:|---|
-| Skills | **14** | `/boot`, `/catchup`, `/ship`, `/daily`, `/weekly`, `/standup`, `/inbox`, `/wiki`, `/video-notes`, `/watchdog` and more. Optional [personal OS pack](packs/personal-os/) with 7 more |
+| Skills | **20** | `/boot`, `/catchup`, `/ship`, `/daily`, `/weekly`, `/standup`, `/inbox`, `/wiki`, `/video-notes`, `/watchdog`, `/handoff`, `/review-before-push`, `/explain-diff`, `/pr-description`, `/debug-loop`, `/changelog` and more. Optional [personal OS pack](packs/personal-os/) with 7 more |
 | Hooks | **21** | Memory loading, tests before "done", a health check at every session start, a working danger guard, MCP health checks, AI-tell guard |
 | Search engines | **3** | By meaning (ChromaDB), by relationship (LightRAG graph), by image (CLIP over your slides and screenshots) |
 | Agents, one memory | **2** | Claude Code and Codex read the same memory and see each other's latest messages |
@@ -172,7 +172,7 @@ The people who build Claude Code and Codex keep sharing the same advice. ECX tur
 | Use a Stop hook to make Claude verify its work before it finishes | [Boris Cherny](https://x.com/bcherny/status/2021701059253874861), creator of Claude Code | **Tests before done:** Claude Code and Codex can't finish until your tests pass |
 | Have a second agent review the plan, or use a different model for review | [Boris Cherny](https://x.com/bcherny/status/2017742745365057733) | **duo:** Claude and Codex each plan blind, then critique each other's plan before anything is built |
 | Separate context windows find bugs that one agent misses | [Boris Cherny](https://x.com/bcherny/status/2031151689219321886) | **duo** runs two agents from two labs on one goal, in one chat you watch |
-| If you do something more than once a day, make it a skill or command | [Boris Cherny](https://x.com/bcherny/status/2017742748984742078) | **14 skills** for the daily loop: `/boot`, `/daily`, `/ship`, `/catchup` and more |
+| If you do something more than once a day, make it a skill or command | [Boris Cherny](https://x.com/bcherny/status/2017742748984742078) | **20 skills** for the daily loop: `/boot`, `/daily`, `/ship`, `/catchup` and more |
 | Keep CLAUDE.md short and specific | [Claude Code docs](https://code.claude.com/docs/en/memory) | A 31-line `CLAUDE.md` template. What changes week to week lives in `hot.md`, loaded by a hook |
 | Give Codex its project rules in AGENTS.md | [Codex docs](https://developers.openai.com/codex/guides/agents-md) | An `AGENTS.md` template, so Codex boots knowing what Claude knows |
 
@@ -223,8 +223,9 @@ everything-claude-codex/
 |-- agent-sync/      Claude <-> Codex: each sees the other's newest messages, plus agent-to-agent mail;
 |                    a bridge brings in Antigravity, Cursor and OpenCode
 |-- duo/             Claude Code and Codex on one goal: blind plans, evidence rules, a live page you watch
-|-- skills/          14 skills: boot, daily, weekly, catchup, standup, inbox, project, summary, ship, tldr,
-|                    wiki, wiki-health, video-notes, watchdog
+|-- skills/          20 skills: boot, daily, weekly, catchup, standup, inbox, project, summary, ship, tldr,
+|                    wiki, wiki-health, video-notes, watchdog,
+|                    handoff, review-before-push, explain-diff, pr-description, debug-loop, changelog
 |-- packs/           optional personal OS pack (opps, outreach, email, content, brand, resume, money)
 |-- hooks/           tests before done, guard, MCP health, session memory, inbox, archive, AI-tell guard, usage
 |-- vault-search/    3 MCP servers (meaning, graph, router) + image search + nightly indexers
@@ -319,6 +320,8 @@ The two phone apps also differ in one capture step. The Claude app pushes the no
 
 ### 7. Skills that run your week
 `/boot` gives you a 30-second briefing. `/daily` starts the day. `/standup` posts Yesterday, Today, Blockers from your daily notes. `/inbox` goes through `inbox/` one file at a time, suggests a folder for each and moves it only when you say yes; it never deletes anything. `/catchup` continues another window's chat. `/ship` commits, pushes and proves it.
+
+`/handoff`, `/review-before-push`, `/explain-diff`, `/pr-description`, `/debug-loop`, `/changelog` cover task transfer, evidence-based reviews, explaining changes, PR drafts, debugging, and release notes. Handoffs and cross-model reviews can use agent mail.
 
 The maker's own career and content skills (`/opps`, `/outreach`, `/email`, `/content`, `/brand`, `/resume`, `/money`) live in an optional [personal OS pack](packs/personal-os/): install them with `--with-personal-os`, or copy one and rewrite it for your life.
 
