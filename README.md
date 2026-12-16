@@ -19,7 +19,7 @@
 
 <p align="center"><img src="assets/demo.gif" alt="A 28-second tour: a codeword passes from Codex to Claude, duo plans blind and beats either agent alone, and the guard blocks rm -rf ~" width="100%" /></p>
 
-<sub><b>Real, unedited.</b> A codeword told to Codex by voice. A minute later Claude knows it, without reading a single file.</sub>
+<sub>A codeword told to Codex by voice reaches Claude a minute later without any file being read, duo plans blind and beats either agent alone, and the guard blocks <code>rm -rf ~</code>.</sub>
 
 **Claude Code and Codex, working as one team.** Two agents from two different labs share one memory and see each other's latest messages, so you can start a task in one and finish it in the other without explaining anything twice. Around that team: every session starts already knowing you, your notes are searchable by meaning, the setup checks its own tools before they break, and it keeps working from your phone with your laptop shut.
 

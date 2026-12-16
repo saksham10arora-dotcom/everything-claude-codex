@@ -19,7 +19,7 @@
 
 <p align="center"><img src="assets/demo.gif" alt="28 秒演示：暗号从 Codex 传递到 Claude，duo 进行盲审规划且表现超越单一 Agent，防护拦截 rm -rf ~" width="100%" /></p>
 
-<sub><b>真实录制，未经剪辑。</b>通过语音告诉 Codex 一个暗号。一分钟后 Claude 无需读取任何文件便能知晓。</sub>
+<sub>通过语音告诉 Codex 的暗号，一分钟后 Claude 无需读取任何文件便能知晓；duo 盲审规划，表现超越单一 Agent；防护拦截 <code>rm -rf ~</code>。</sub>
 
 **Claude Code 与 Codex，像一个团队般协同工作。** 来自两家不同实验室的两个 Agent 共享同一份记忆，并能查看彼此的最新消息。你可以在其中一个 Agent 中开启任务，并在另一个中完成，无需重复解释任何内容。围绕这个团队：每次会话启动时都已对你有所了解，你的笔记支持语义搜索，系统会在工具损坏前自行检查，合上笔记本后依然可以在手机端继续工作。
 
