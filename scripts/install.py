@@ -35,6 +35,9 @@ DRY = False   # set by --dry-run: report every change, make none
 VAULT_DIRS = ["inbox", "daily", "projects", "personal", "research", "wiki", "content", "archive", ".remember", "agents"]
 
 
+# Optional pack: the maker's own career and content skills, linked only with --with-personal-os
+PERSONAL_OS = os.path.join(ECX, "packs", "personal-os", "skills")
+
 # --core: the three things to try first (shared memory, the guard, /boot)
 CORE_SKILLS = {"boot"}
 
@@ -269,6 +272,7 @@ def main():
     ap.add_argument("--with-agy", action="store_true", help="Antigravity: newest Claude/Codex turns and agent mail at session start")
     ap.add_argument("--with-cursor", action="store_true", help="Cursor: newest Claude/Codex turns and agent mail at session start")
     ap.add_argument("--with-opencode", action="store_true", help="OpenCode: newest Claude/Codex turns and agent mail before every message")
+    ap.add_argument("--with-personal-os", action="store_true", help="also link the optional personal OS pack (opps, outreach, email, content, brand, resume, money): the maker's own skills, shared as examples")
     ap.add_argument("--core", action="store_true", help="start small: shared memory, agent-sync, the danger guard and /boot only; re-run without --core to add the rest")
     ap.add_argument("--dry-run", action="store_true", help="print every file it would write, link or merge, and change nothing")
     ap.add_argument("--count-install", action="store_true", help="add this install to the public install count (one request to GitHub, no data sent)")
@@ -314,7 +318,8 @@ def main():
     for target in (os.path.join(HOME, ".claude", "skills"), os.path.join(HOME, ".agents", "skills")):
         mkdir(target)
         added = 0
-        for name in sorted(os.listdir(os.path.join(ECX, "skills"))):
+        sources = [os.path.join(ECX, "skills")] + ([PERSONAL_OS] if a.with_personal_os else [])
+        for src_dir, name in [(d, n) for d in sources for n in sorted(os.listdir(d))]:
             if a.core and name not in CORE_SKILLS:
                 continue
             dst = os.path.join(target, name)
@@ -325,7 +330,7 @@ def main():
             elif os.path.lexists(dst):
                 continue                           # your own skill, or already linked: left alone
             if not DRY:
-                link_dir(os.path.join(ECX, "skills", name), dst)
+                link_dir(os.path.join(src_dir, name), dst)
             added += 1
         say("+", f"{added} skills {'would be ' if DRY else ''}linked into {target.replace(HOME, '~')}")
 

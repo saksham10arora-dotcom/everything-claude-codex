@@ -23,7 +23,7 @@
 
 <sub>通过语音告诉 Codex 的暗号，一分钟后 Claude 无需读取任何文件便能知晓；duo 盲审规划，表现超越单一 Agent；防护拦截 <code>rm -rf ~</code>。</sub>
 
-**让你使用的每一个编程 Agent 共享同一份记忆。** Claude Code 与 Codex 共享同一份记忆，并能查看彼此的最新消息，你可以在其中一个中开启任务，在另一个中完成，无需重复解释。Cursor、Antigravity 和 OpenCode 通过桥接加入。每次会话启动时都已了解你和你的项目，高危命令防护会在破坏性命令执行前将其拦截，你的笔记支持语义搜索，合上笔记本后依然可以在手机端继续工作。
+**让你使用的每一个编程 Agent 共享同一份记忆，两个 Agent 胜过一个。** Claude Code 与 Codex 共享同一份记忆，并能查看彼此的最新消息，你可以在其中一个中开启任务，在另一个中完成，无需重复解释。用 `ecx duo` 让两者同做一个任务：它们先各自盲写计划，再互相检查工作，在 6 个高难度 SWE-bench issue 中解决了 3 个，而各自单独只解决 2 个。Cursor、Antigravity 和 OpenCode 通过桥接加入。每次会话启动时都已了解你和你的项目，高危命令防护会在破坏性命令执行前将其拦截，你的笔记支持语义搜索，合上笔记本后依然可以在手机端继续工作。
 
 这不是一个单纯的 skills pack。它可以与 Superpowers 等扩展包协同运行，而不是取而代之。30 秒即可完成安装。
 
@@ -33,7 +33,7 @@ you talk to either agent  ->  both remember  ->  your notes answer  ->  your pho
 
 | 包含内容 | 数量 | 能为你带来什么 |
 |---|---:|---|
-| Skills | **21** | `/boot`, `/daily`, `/weekly`, `/catchup`, `/standup`, `/inbox`, `/opps`, `/outreach`, `/content`, `/ship`, `/video-notes`, `/wiki`, `/watchdog` 等 |
+| Skills | **14** | `/boot`, `/catchup`, `/ship`, `/daily`, `/weekly`, `/standup`, `/inbox`, `/wiki`, `/video-notes`, `/watchdog` 等，另有可选的[个人 OS 扩展包](packs/personal-os/)（7 个） |
 | Hooks | **21** | 记忆加载、完成前测试、每次会话启动时的健康检查、有效的高危命令防护、MCP 健康检查、AI 味防护 |
 | 搜索引擎 | **3** | 语义检索（ChromaDB）、关系图谱检索（LightRAG graph）、图像检索（基于 CLIP 对幻灯片和截图检索） |
 | 两个 Agent，共享记忆 | **2** | Claude Code 与 Codex 读取同一份记忆并查看彼此的最新消息 |
@@ -43,9 +43,9 @@ you talk to either agent  ->  both remember  ->  your notes answer  ->  your pho
 
 ## 实测表现
 
+- **duo 解决了 SWE-bench Verified 中难度最高的 6 个 issue 中的 3 个**，经由官方评测环境评分，Claude Code 单独解决了 2 个，Codex 单独解决了 2 个。两者各自解决的是不同的两个，duo 两个都保住了。（[详情](bench/duo/RESULTS.md)，[解读](docs/two-models-fail-differently.md)）
 - **高危命令防护成功拦截了全部 50 条破坏性命令（50/50）**，此前为 24 条。这些测试用例基于公开报道中 Coding Agent 抹除数据（家目录、Windows 驱动盘、强推代码、删库、删除存储桶）的真实事件构建。该测试集来自 [gstack 的公开评测](https://github.com/garrytan/gstack-evals)，gstack 自带的防护拦截了 49 条。（[详情](bench/guard/RESULTS.md)）
 - **在日常工作中很少打扰你：** 回放日常使用 6 个月以来的 21,583 条命令，仅对 2.7% 的命令弹出确认，97.2% 的命令无需任何提示直接放行。运行 `python3 bench/guard/history.py` 可回放你自己的历史命令。
-- **duo 解决了 SWE-bench Verified 中难度最高的 6 个 issue 中的 3 个**，经由官方评测环境评分，Claude Code 单独解决了 2 个，Codex 单独解决了 2 个。（[详情](bench/duo/RESULTS.md)）
 
 ## 30 秒安装
 
@@ -82,6 +82,8 @@ cd ~/ecx && ./install.sh
 它会询问三个问题（你的笔记存放在何处、你的名字、以及是否将你的安装加入公开统计），随后自动连接所有组件。脚本支持安全地重复运行，绝不会覆盖你的文件，并会对涉及的每个配置文件进行备份。
 
 想从小处开始？`./install.sh --core` 只安装共享记忆、agent-sync、高危命令防护和 `/boot`。之后再次运行 `./install.sh` 即可添加其余部分。
+
+**只用 Claude Code？** 不需要 Codex。单用 Claude Code 也能获得高危命令防护、测试通过才算完成、每次会话启动时加载记忆、`/boot`、`/ship`、`/catchup`、笔记搜索和手机访问。Codex 额外带来 Agent 之间的共享记忆和 duo。
 
 想要安装完整全栈功能？
 
@@ -171,7 +173,7 @@ cd ~/ecx && ./install.sh
 | 使用 Stop hook 强制 Claude 在结束前验证其工作结果 | [Boris Cherny](https://x.com/bcherny/status/2021701059253874861)，Claude Code 创造者 | **完成前测试：** 在测试全部通过之前，Claude Code 和 Codex 均无法结束任务 |
 | 让第二个 Agent 审查方案，或使用不同的模型进行审查 | [Boris Cherny](https://x.com/bcherny/status/2017742745365057733) | **duo：** Claude 和 Codex 分别独立盲审制定计划，并在编写任何代码前互相评审对方的方案 |
 | 独立的上下文窗口能发现单一 Agent 遗漏的 bug | [Boris Cherny](https://x.com/bcherny/status/2031151689219321886) | **duo** 让来自两家实验室的两个 Agent 针对同一目标协作，呈现在同一个可供你实时观察的对话中 |
-| 如果某件事你每天要做不止一次，就把它做成 skill 或命令 | [Boris Cherny](https://x.com/bcherny/status/2017742748984742078) | **21 个 skills** 覆盖每日循环流程：`/boot`、`/daily`、`/ship`、`/catchup` 等 |
+| 如果某件事你每天要做不止一次，就把它做成 skill 或命令 | [Boris Cherny](https://x.com/bcherny/status/2017742748984742078) | **14 个 skills** 覆盖每日循环流程：`/boot`、`/daily`、`/ship`、`/catchup` 等 |
 | 保持 CLAUDE.md 简短且具体 | [Claude Code 官方文档](https://code.claude.com/docs/en/memory) | 提供一份 31 行的 `CLAUDE.md` 模板。每周变动的内容存放在 `hot.md` 中，由 hook 动态加载 |
 | 在 AGENTS.md 中为 Codex 提供项目规则 | [Codex 官方文档](https://developers.openai.com/codex/guides/agents-md) | 提供 `AGENTS.md` 模板，使 Codex 启动时便能获知 Claude 所知的一切 |
 
@@ -221,8 +223,10 @@ curl -fsSL -o ~/.claude/hooks/guard_dangerous.py \
 everything-claude-codex/
 |-- agent-sync/      Claude <-> Codex: each sees the other's newest messages, plus agent-to-agent mail;
 |                    a bridge brings in Antigravity, Cursor and OpenCode
-|-- skills/          21 skills: boot, daily, weekly, catchup, standup, inbox, opps, outreach, email, content, brand, resume,
-|                    money, project, summary, ship, tldr, wiki, wiki-health, video-notes, watchdog
+|-- duo/             Claude Code and Codex on one goal: blind plans, evidence rules, a live page you watch
+|-- skills/          14 skills: boot, daily, weekly, catchup, standup, inbox, project, summary, ship, tldr,
+|                    wiki, wiki-health, video-notes, watchdog
+|-- packs/           optional personal OS pack (opps, outreach, email, content, brand, resume, money)
 |-- hooks/           tests before done, guard, MCP health, session memory, inbox, archive, AI-tell guard, usage
 |-- vault-search/    3 MCP servers (meaning, graph, router) + image search + nightly indexers
 |-- phone-vault/     after-every-reply GitHub sync, phone capture auto-merge, cloud boot rules
@@ -231,6 +235,7 @@ everything-claude-codex/
 |-- statusline/      context bar + unread mail from Codex
 |-- templates/       CLAUDE.md, AGENTS.md (Codex boots knowing what Claude knows), hot.md
 |-- scripts/         install.py, uninstall.py, doctor.py
+|-- bench/           guard and duo benchmarks, with scripts to rerun them
 `-- tests/           300+ tests, macOS + Linux + Windows, Python 3.9 and 3.12
 ```
 
@@ -249,49 +254,7 @@ flowchart LR
 
 ## 各功能模块
 
-### 1. 懂你的记忆系统
-`hot.md` 保存当前最新的事实信息：截止日期、进行中的项目、硬性规则。在你的首条消息发送前，一个 hook 会加载该文件及最近的历史会话。在每次 `/compact` 之后，它会自动刷新。Codex 通过 `AGENTS.md` 读取完全相同的文件，因此它与 Claude 拥有相同的上下文。
-
-### 2. agent-sync：两个 Agent，同一段对话
-在每条消息发送前，一个 hook 会把对方最新的聊天记录传递给当前 Agent，其中也包含 Codex 的语音转写内容。纯本地运行，仅一个 Python 文件，完全依赖标准库。它们还可以直接互相收发邮件（`sync.py send`），并且你可以在 `agents/AGENT_CHAT.md` 中查看易读的对话日志。
-
-要求回复的消息在对方 Agent 于对应线程回复之前会始终保持待处理状态，因此已读标记绝不会将其吞掉：`sync.py pending --me codex` 会列出待处理内容，且待处理邮件在得到回复前会在每一轮对话中持续提醒。`agent-sync/watch.py` 实时追踪邮箱，适用于往复协作的任务。`/watchdog` 会同时开启两项功能：Agent 的实时邮件监听（数秒内回复），以及一项后台检查（macOS），当回复超时 20 分钟以上时通过系统通知提醒你，如果配置了 Bot 还会通过 Telegram 提醒。在你希望保持监听的每个 Agent 中运行它即可；重启后保持关闭状态，直到你再次运行。
-
-**Antigravity、Cursor 和 OpenCode 也能加入。** 它们没有按消息触发的 hook，因此通过一个桥接器（`agent-sync/ecx_bridge.py`）将 Claude Code 和 Codex 的最新对话轮次以及各自的 Agent 邮件传递给它们：Antigravity 和 Cursor 在会话开始时获取，OpenCode 在每条消息前获取。它们在 `sync.py` 中分别以 `agy`、`cursor` 和 `opencode` 为名收发邮件。在安装时即可开启它们：
-
-```bash
-./install.sh --vault ~/vault --name Ada --with-agy --with-cursor --with-opencode
-```
-
-### 3. Vault 搜索的三种方式
-- **按语义检索：** 搜索 “关于延迟的笔记”，即使笔记中从未出现该词也能准确找出。
-- **按关系检索：** 提问 “我的引擎与竞争策略之间有何关联”，它会遍历知识图谱。
-- **按图像检索：** 搜索 “带有架构图的幻灯片”，它会检索你的幻灯片、截图和 PDF 页面，并告诉你每张图片属于哪篇笔记。
-
-路由器会自动选择最合适的搜索方式。所有索引都会在每晚自动重建。
-
-### 4. 手机 Vault：笔记本合上，依然可用
-每次回复之后，你的笔记与记忆副本都会同步到你的 GitHub 私有仓库中。在手机端，Claude（Claude app）和 Codex（ChatGPT app）可以在云端基于该仓库工作。比如你说一句 “我见到了 Adi，他在 X 公司”：一条笔记便会落入 `inbox/`，GitHub Action 自动完成合并，下次打开笔记本电脑时 Claude 就会将其归档。
-
-**ChatGPT app 中的 Codex 需要进行一次性配置**，该操作需在你的 ChatGPT 账户中完成，安装程序无法代劳：
-1. 安装 **ChatGPT Codex Connector** GitHub app，并仅授予其访问你的 vault 仓库的权限。
-2. 在 ChatGPT 中，打开 Settings > Codex Cloud > Create environment，选择 vault 仓库，安装脚本留空，关闭网络访问权限，然后点击 Save draft 并 Publish。
-3. 每次开始 Codex 对话时，先输入 `Read AGENTS.md first and follow section 7.`。Codex Cloud 不会自动打开 AGENTS.md，如果不输入这行指令，它可能会从 Gmail 等连接的应用中读取信息来回答，而不是使用你的笔记。建议把这行文字在手机上设为文本替换快捷键。
-
-Claude app（Web 端的 Claude Code）会自动读取仓库中的 CLAUDE.md，因此不需要额外输入这行指令。
-
-这两款手机应用在记录步骤上也有一处不同。Claude app 会自动推送笔记。而 ChatGPT app 中的 Codex 会先在其云端副本中提交，并在触碰你的真实仓库前向你确认：回复 `yes, publish it to master`（或者 `open a PR with only that file`），随后的自动合并流程便会接管处理。
-
-### 5. 自我修复的 Hooks
-- **完成前测试：** 当 Claude Code 或 Codex 尝试完成任务时，会先运行测试。若测试失败，Agent 会被退回并附带失败的输出，必须将其修复。它只在文件发生变动时运行，能自动识别 npm、pytest、unittest、cargo、go 以及 make 测试，并在尝试 3 次后放弃而非陷入死循环。可在各个仓库的 `.ecx/test-command` 中自定义命令（或设为 `off`）。在你对某个仓库执行一次 `ecx trust` 之前，它绝不会运行该仓库的测试；如果命令发生变更，它还会再次确认，避免克隆来的仓库诱导 Agent 执行恶意代码。
-- **高危命令防护：** 拦截 `rm -rf ~`、磁盘格式化与 fork 炸弹；在执行强推、`reset --hard` 和 `DROP TABLE` 前主动询问确认。
-- **AI 味防护：** 在你向 `content/` 或 `personal/` 写入内容后，对破折号以及 `hooks/ai_tells.txt` 中的常见 AI 腔调词汇（如 `delve`、`tapestry`、“it's not just…”）发出告警。短语采用全词匹配，忽略大小写和弯引号；常见短语在人类写出的文本中仍可能触发，遇到此类情况可精简词表。可以直接编辑该列表，或者通过 `ECX_AI_TELLS=/path/to/file` 指定你自己的文件。该功能仅作警告，绝不拦截阻断。
-- **MCP 健康检查：** 当服务器依赖出现故障时，拒绝发起调用（并给出修复方法），而不是任由其返回空结果。
-- **doctor：** 涵盖 hooks、索引、任务和同步的 16+ 项检查。随时可以通过 `ecx doctor` 运行（脚本使用 `--json`）。在每次 Claude Code 和 Codex 会话开始时也会自动运行：一切健康时保持静默，异常时给出简短警告与修复方案（以及索引的上次更新时间）。
-
-<p align="center"><img src="assets/doctor.png" alt="ECX doctor 输出：所有检查项均通过" width="70%" /></p>
-
-### 6. duo：Claude 与 Codex 协同构建，全程由你把控
+### 1. duo：Claude 与 Codex 协同构建，全程由你把控
 ```bash
 cd your-repo && ~/ecx/bin/ecx duo "make the failing login test pass"
 ```
@@ -313,11 +276,57 @@ cd your-repo && ~/ecx/bin/ecx duo "make the failing login test pass"
 
 duo 解决了任一 Agent 单独能够解决的全部 issue；而两者单独都未能覆盖全部。在 6 个 issue 上各运行一次仅代表初步迹象，而非绝对证明。完整表格、测试方法及复现脚本见 [`bench/duo/RESULTS.md`](bench/duo/RESULTS.md)。
 
+### 2. 懂你的记忆系统
+`hot.md` 保存当前最新的事实信息：截止日期、进行中的项目、硬性规则。在你的首条消息发送前，一个 hook 会加载该文件及最近的历史会话。在每次 `/compact` 之后，它会自动刷新。Codex 通过 `AGENTS.md` 读取完全相同的文件，因此它与 Claude 拥有相同的上下文。
+
+### 3. agent-sync：两个 Agent，同一段对话
+在每条消息发送前，一个 hook 会把对方最新的聊天记录传递给当前 Agent，其中也包含 Codex 的语音转写内容。纯本地运行，仅一个 Python 文件，完全依赖标准库。它们还可以直接互相收发邮件（`sync.py send`），并且你可以在 `agents/AGENT_CHAT.md` 中查看易读的对话日志。
+
+要求回复的消息在对方 Agent 于对应线程回复之前会始终保持待处理状态，因此已读标记绝不会将其吞掉：`sync.py pending --me codex` 会列出待处理内容，且待处理邮件在得到回复前会在每一轮对话中持续提醒。`agent-sync/watch.py` 实时追踪邮箱，适用于往复协作的任务。`/watchdog` 会同时开启两项功能：Agent 的实时邮件监听（数秒内回复），以及一项后台检查（macOS），当回复超时 20 分钟以上时通过系统通知提醒你，如果配置了 Bot 还会通过 Telegram 提醒。在你希望保持监听的每个 Agent 中运行它即可；重启后保持关闭状态，直到你再次运行。
+
+**Antigravity、Cursor 和 OpenCode 也能加入。** 它们没有按消息触发的 hook，因此通过一个桥接器（`agent-sync/ecx_bridge.py`）将 Claude Code 和 Codex 的最新对话轮次以及各自的 Agent 邮件传递给它们：Antigravity 和 Cursor 在会话开始时获取，OpenCode 在每条消息前获取。它们在 `sync.py` 中分别以 `agy`、`cursor` 和 `opencode` 为名收发邮件。在安装时即可开启它们：
+
+```bash
+./install.sh --vault ~/vault --name Ada --with-agy --with-cursor --with-opencode
+```
+
+### 4. Vault 搜索的三种方式
+- **按语义检索：** 搜索 “关于延迟的笔记”，即使笔记中从未出现该词也能准确找出。
+- **按关系检索：** 提问 “我的引擎与竞争策略之间有何关联”，它会遍历知识图谱。
+- **按图像检索：** 搜索 “带有架构图的幻灯片”，它会检索你的幻灯片、截图和 PDF 页面，并告诉你每张图片属于哪篇笔记。
+
+路由器会自动选择最合适的搜索方式。所有索引都会在每晚自动重建。
+
+### 5. 手机 Vault：笔记本合上，依然可用
+每次回复之后，你的笔记与记忆副本都会同步到你的 GitHub 私有仓库中。在手机端，Claude（Claude app）和 Codex（ChatGPT app）可以在云端基于该仓库工作。比如你说一句 “我见到了 Adi，他在 X 公司”：一条笔记便会落入 `inbox/`，GitHub Action 自动完成合并，下次打开笔记本电脑时 Claude 就会将其归档。
+
+**ChatGPT app 中的 Codex 需要进行一次性配置**，该操作需在你的 ChatGPT 账户中完成，安装程序无法代劳：
+1. 安装 **ChatGPT Codex Connector** GitHub app，并仅授予其访问你的 vault 仓库的权限。
+2. 在 ChatGPT 中，打开 Settings > Codex Cloud > Create environment，选择 vault 仓库，安装脚本留空，关闭网络访问权限，然后点击 Save draft 并 Publish。
+3. 每次开始 Codex 对话时，先输入 `Read AGENTS.md first and follow section 7.`。Codex Cloud 不会自动打开 AGENTS.md，如果不输入这行指令，它可能会从 Gmail 等连接的应用中读取信息来回答，而不是使用你的笔记。建议把这行文字在手机上设为文本替换快捷键。
+
+Claude app（Web 端的 Claude Code）会自动读取仓库中的 CLAUDE.md，因此不需要额外输入这行指令。
+
+这两款手机应用在记录步骤上也有一处不同。Claude app 会自动推送笔记。而 ChatGPT app 中的 Codex 会先在其云端副本中提交，并在触碰你的真实仓库前向你确认：回复 `yes, publish it to master`（或者 `open a PR with only that file`），随后的自动合并流程便会接管处理。
+
+### 6. 自我修复的 Hooks
+- **完成前测试：** 当 Claude Code 或 Codex 尝试完成任务时，会先运行测试。若测试失败，Agent 会被退回并附带失败的输出，必须将其修复。它只在文件发生变动时运行，能自动识别 npm、pytest、unittest、cargo、go 以及 make 测试，并在尝试 3 次后放弃而非陷入死循环。可在各个仓库的 `.ecx/test-command` 中自定义命令（或设为 `off`）。在你对某个仓库执行一次 `ecx trust` 之前，它绝不会运行该仓库的测试；如果命令发生变更，它还会再次确认，避免克隆来的仓库诱导 Agent 执行恶意代码。
+- **高危命令防护：** 拦截 `rm -rf ~`、磁盘格式化与 fork 炸弹；在执行强推、`reset --hard` 和 `DROP TABLE` 前主动询问确认。
+- **AI 味防护：** 在你向 `content/` 或 `personal/` 写入内容后，对破折号以及 `hooks/ai_tells.txt` 中的常见 AI 腔调词汇（如 `delve`、`tapestry`、“it's not just…”）发出告警。短语采用全词匹配，忽略大小写和弯引号；常见短语在人类写出的文本中仍可能触发，遇到此类情况可精简词表。可以直接编辑该列表，或者通过 `ECX_AI_TELLS=/path/to/file` 指定你自己的文件。该功能仅作警告，绝不拦截阻断。
+- **MCP 健康检查：** 当服务器依赖出现故障时，拒绝发起调用（并给出修复方法），而不是任由其返回空结果。
+- **doctor：** 涵盖 hooks、索引、任务和同步的 16+ 项检查。随时可以通过 `ecx doctor` 运行（脚本使用 `--json`）。在每次 Claude Code 和 Codex 会话开始时也会自动运行：一切健康时保持静默，异常时给出简短警告与修复方案（以及索引的上次更新时间）。
+
+<p align="center"><img src="assets/doctor.png" alt="ECX doctor 输出：所有检查项均通过" width="70%" /></p>
+
 ### 7. 贯穿一周工作的 Skills
-`/boot` 为你提供 30 秒快速简报。`/daily` 开启新的一天。`/opps` 是带有资质检查的机会管道。`/outreach` 与 `/email` 负责拓展人脉并留下完整记录。`/content` 与 `/brand` 是符合你个人风格的内容生成引擎。`/standup` 从每日笔记中提取并输出“昨日进展、今日计划、阻碍事项”。`/inbox` 逐一检查 `inbox/` 中的文件，为每个文件推荐归档目录，仅在你同意时才执行移动，绝不删除任何内容。`/catchup` 延续另一个窗口的对话。`/ship` 负责提交代码、推送并提供验证结果。
+`/boot` 为你提供 30 秒快速简报。`/daily` 开启新的一天。`/standup` 从每日笔记中提取并输出“昨日进展、今日计划、阻碍事项”。`/inbox` 逐一检查 `inbox/` 中的文件，为每个文件推荐归档目录，仅在你同意时才执行移动，绝不删除任何内容。`/catchup` 延续另一个窗口的对话。`/ship` 负责提交代码、推送并提供验证结果。
+
+作者本人的求职与内容类 skills（`/opps`、`/outreach`、`/email`、`/content`、`/brand`、`/resume`、`/money`）放在可选的[个人 OS 扩展包](packs/personal-os/)中：用 `--with-personal-os` 安装，或复制其中一个，改写成适合你自己的版本。
 
 ## 使用指南
 
+- **[Claude Code 还是 Codex？它们会在不同的地方出错](docs/two-models-fail-differently.md)：** 6 个高难度 SWE-bench issue 的结果，以及如何同时使用两者。
+- **[跨模型审查](docs/cross-model-review.md)：** 让另一家实验室的模型检查你的 Agent 的提示词与规则，装不装 ECX 都能用。
 - **[首次交接指南](docs/first-handoff.md)：** 告诉 Codex 一件事，询问 Claude，观察信息是如何传递过来的。
 - **[编写你的第一个 Skill](docs/first-skill.md)：** 一个文件夹，一个 `SKILL.md`，通过 `/standup` 进行全程演练。
 - **[故障排查](docs/troubleshooting.md)：** 包含所有 doctor 警告及其对应的修复方案。

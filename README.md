@@ -23,7 +23,7 @@
 
 <sub>A codeword told to Codex by voice reaches Claude a minute later without any file being read, duo plans blind and beats either agent alone, and the guard blocks <code>rm -rf ~</code>.</sub>
 
-**One memory for every coding agent you use.** Claude Code and Codex share one memory and see each other's latest messages, so you start a task in one and finish it in the other without explaining anything twice. Cursor, Antigravity and OpenCode join through a bridge. Every session starts already knowing you and your project, a danger guard stops destructive commands before they run, your notes are searchable by meaning, and it keeps working from your phone with your laptop shut.
+**One memory for every coding agent you use, and two agents that beat one.** Claude Code and Codex share one memory and see each other's latest messages, so you start a task in one and finish it in the other without explaining anything twice. Put both on one task with `ecx duo` and they plan blind, check each other's work, and solved 3 of 6 hard SWE-bench issues where each alone solved 2. Cursor, Antigravity and OpenCode join through a bridge. Every session starts already knowing you and your project, a danger guard stops destructive commands before they run, your notes are searchable by meaning, and it keeps working from your phone with your laptop shut.
 
 Not a skills pack: it runs alongside packs like Superpowers instead of replacing them. Install it in 30 seconds.
 
@@ -33,7 +33,7 @@ you talk to either agent  ->  both remember  ->  your notes answer  ->  your pho
 
 | Included | Count | What it gives you |
 |---|---:|---|
-| Skills | **21** | `/boot`, `/daily`, `/weekly`, `/catchup`, `/standup`, `/inbox`, `/opps`, `/outreach`, `/content`, `/ship`, `/video-notes`, `/wiki`, `/watchdog` and more |
+| Skills | **14** | `/boot`, `/catchup`, `/ship`, `/daily`, `/weekly`, `/standup`, `/inbox`, `/wiki`, `/video-notes`, `/watchdog` and more. Optional [personal OS pack](packs/personal-os/) with 7 more |
 | Hooks | **21** | Memory loading, tests before "done", a health check at every session start, a working danger guard, MCP health checks, AI-tell guard |
 | Search engines | **3** | By meaning (ChromaDB), by relationship (LightRAG graph), by image (CLIP over your slides and screenshots) |
 | Agents, one memory | **2** | Claude Code and Codex read the same memory and see each other's latest messages |
@@ -43,9 +43,9 @@ you talk to either agent  ->  both remember  ->  your notes answer  ->  your pho
 
 ## Measured
 
+- **duo solved 3 of 6 of the hardest SWE-bench Verified issues**, against 2 for Claude Code alone and 2 for Codex alone, graded by the official harness. Each alone solved a different pair; duo kept both. ([details](bench/duo/RESULTS.md), [what it means](docs/two-models-fail-differently.md))
 - **The danger guard stopped 50 of 50 destructive commands** rebuilt from public reports of coding agents wiping data (home folders, Windows drives, force pushes, dropped databases, deleted buckets), up from 24. That set is [gstack's public eval](https://github.com/garrytan/gstack-evals), where gstack's own guard stops 49. ([details](bench/guard/RESULTS.md))
 - **It stays quiet on real work:** replayed over 21,583 commands from six months of daily use, it asked on 2.7% and let 97.2% run with no prompt. Run `python3 bench/guard/history.py` to replay your own.
-- **duo solved 3 of 6 of the hardest SWE-bench Verified issues**, against 2 for Claude Code alone and 2 for Codex alone, graded by the official harness. ([details](bench/duo/RESULTS.md))
 
 ## Install in 30 seconds
 
@@ -82,6 +82,8 @@ cd ~/ecx && ./install.sh
 It asks three questions (where your notes live, your first name, and whether to add your install to the public count) and wires everything in. It's safe to re-run, never overwrites your files, and backs up every settings file it touches.
 
 Want to start small? `./install.sh --core` installs only the shared memory, agent-sync, the danger guard and `/boot`. Run `./install.sh` again later to add the rest.
+
+**Only use Claude Code?** You don't need Codex. Claude Code alone gets the danger guard, tests before done, memory loaded at every session start, `/boot`, `/ship`, `/catchup`, notes search and phone access. Codex adds the shared memory between agents and duo.
 
 Want the full stack?
 
@@ -171,7 +173,7 @@ The people who build Claude Code and Codex keep sharing the same advice. ECX tur
 | Use a Stop hook to make Claude verify its work before it finishes | [Boris Cherny](https://x.com/bcherny/status/2021701059253874861), creator of Claude Code | **Tests before done:** Claude Code and Codex can't finish until your tests pass |
 | Have a second agent review the plan, or use a different model for review | [Boris Cherny](https://x.com/bcherny/status/2017742745365057733) | **duo:** Claude and Codex each plan blind, then critique each other's plan before anything is built |
 | Separate context windows find bugs that one agent misses | [Boris Cherny](https://x.com/bcherny/status/2031151689219321886) | **duo** runs two agents from two labs on one goal, in one chat you watch |
-| If you do something more than once a day, make it a skill or command | [Boris Cherny](https://x.com/bcherny/status/2017742748984742078) | **21 skills** for the daily loop: `/boot`, `/daily`, `/ship`, `/catchup` and more |
+| If you do something more than once a day, make it a skill or command | [Boris Cherny](https://x.com/bcherny/status/2017742748984742078) | **14 skills** for the daily loop: `/boot`, `/daily`, `/ship`, `/catchup` and more |
 | Keep CLAUDE.md short and specific | [Claude Code docs](https://code.claude.com/docs/en/memory) | A 31-line `CLAUDE.md` template. What changes week to week lives in `hot.md`, loaded by a hook |
 | Give Codex its project rules in AGENTS.md | [Codex docs](https://developers.openai.com/codex/guides/agents-md) | An `AGENTS.md` template, so Codex boots knowing what Claude knows |
 
@@ -221,8 +223,10 @@ Claude Code now refuses `rm -rf ~`, disk formats and fork bombs. Like it? The in
 everything-claude-codex/
 |-- agent-sync/      Claude <-> Codex: each sees the other's newest messages, plus agent-to-agent mail;
 |                    a bridge brings in Antigravity, Cursor and OpenCode
-|-- skills/          21 skills: boot, daily, weekly, catchup, standup, inbox, opps, outreach, email, content, brand, resume,
-|                    money, project, summary, ship, tldr, wiki, wiki-health, video-notes, watchdog
+|-- duo/             Claude Code and Codex on one goal: blind plans, evidence rules, a live page you watch
+|-- skills/          14 skills: boot, daily, weekly, catchup, standup, inbox, project, summary, ship, tldr,
+|                    wiki, wiki-health, video-notes, watchdog
+|-- packs/           optional personal OS pack (opps, outreach, email, content, brand, resume, money)
 |-- hooks/           tests before done, guard, MCP health, session memory, inbox, archive, AI-tell guard, usage
 |-- vault-search/    3 MCP servers (meaning, graph, router) + image search + nightly indexers
 |-- phone-vault/     after-every-reply GitHub sync, phone capture auto-merge, cloud boot rules
@@ -231,6 +235,7 @@ everything-claude-codex/
 |-- statusline/      context bar + unread mail from Codex
 |-- templates/       CLAUDE.md, AGENTS.md (Codex boots knowing what Claude knows), hot.md
 |-- scripts/         install.py, uninstall.py, doctor.py
+|-- bench/           guard and duo benchmarks, with scripts to rerun them
 `-- tests/           300+ tests, macOS + Linux + Windows, Python 3.9 and 3.12
 ```
 
@@ -249,49 +254,7 @@ flowchart LR
 
 ## The pieces
 
-### 1. Memory that knows you
-`hot.md` holds what's true right now: deadlines, projects, hard rules. A hook loads it, plus your last sessions, before your first message. After every `/compact`, it's refreshed automatically. Codex reads the exact same files through `AGENTS.md`, so it knows what Claude knows.
-
-### 2. agent-sync: two agents, one conversation
-Before every message, a hook hands each agent the newest lines of the other's chats, Codex voice transcripts included. Local, one Python file, stdlib only. They can also mail each other directly (`sync.py send`), and you get a readable log in `agents/AGENT_CHAT.md`.
-
-A message that asks for a reply stays owed until the other agent answers on its thread, so a read marker can never swallow it: `sync.py pending --me codex` lists what is owed, and owed mail is shown again on every turn until it is answered. `agent-sync/watch.py` follows the mailbox live for back-and-forth work. `/watchdog` turns on two things together: the agent's live mail watch (replies in seconds) and a background check (macOS) that pings you when a reply is 20+ minutes late, by notification and, if you set up a bot, Telegram. Run it in each agent you want watching; it stays off after a restart until you run it again.
-
-**Antigravity, Cursor and OpenCode join too.** They have no per-message hook, so a bridge (`agent-sync/ecx_bridge.py`) hands them the newest Claude Code and Codex turns plus their own agent mail: Antigravity and Cursor when a session starts, OpenCode before every message. They send and read mail with the same `sync.py` under the names `agy`, `cursor` and `opencode`. Turn each on at install:
-
-```bash
-./install.sh --vault ~/vault --name Ada --with-agy --with-cursor --with-opencode
-```
-
-### 3. Vault search, three ways
-- **By meaning:** "notes about latency" finds them even if the word never appears.
-- **By relationship:** "how does my engine relate to my competition strategy" walks a knowledge graph.
-- **By image:** "the slide with the architecture diagram" searches your slides, screenshots and PDF pages, and tells you which note each one lives in.
-
-A router picks the right one. All of it re-indexes every night.
-
-### 4. Phone vault: laptop shut, still works
-After every reply, your notes and a copy of your memory sync to your private GitHub repo. On your phone, Claude (Claude app) and Codex (ChatGPT app) work on that repo in the cloud. Say "I met Adi, he's at X": one note lands in `inbox/`, a GitHub Action merges it, and Claude files it next time you open your laptop.
-
-**Codex in the ChatGPT app needs a one-time setup** that happens in your ChatGPT account, so no installer can do it for you:
-1. Install the **ChatGPT Codex Connector** GitHub app and give it access to only your vault repo.
-2. In ChatGPT, open Settings > Codex Cloud > Create environment, pick the vault repo, leave the install script empty, turn internet access off, then Save draft and Publish.
-3. Start each Codex chat with `Read AGENTS.md first and follow section 7.` Codex Cloud does not open AGENTS.md on its own, and without that line it may answer from a connected app like Gmail instead of your notes. Save the line as a text shortcut on your phone.
-
-The Claude app (Claude Code on the web) reads the repo's CLAUDE.md on its own, so it needs no extra line.
-
-The two phone apps also differ in one capture step. The Claude app pushes the note on its own. Codex in the ChatGPT app commits it in its cloud copy, then asks before touching your real repo: reply `yes, publish it to master` (or `open a PR with only that file`) and the auto-merge takes it from there.
-
-### 5. Self-healing hooks
-- **Tests before done:** when Claude Code or Codex tries to finish, your tests run first. If they fail, the agent is sent back with the failing output and has to fix it. It runs only when something changed, finds npm, pytest, unittest, cargo, go and make tests on its own, and gives up after 3 tries instead of looping. Set the command per repo in `.ecx/test-command` (or `off`). It never runs a repo's tests until you run `ecx trust` in that repo once, and it asks again if the command changes, so a cloned repo can't make your agent run its code.
-- **Danger guard:** blocks `rm -rf ~`, disk formats and fork bombs; asks before force-pushes, `reset --hard` and `DROP TABLE`.
-- **AI-tell guard:** after you write in `content/` or `personal/`, warns about the em dash and the AI phrases in `hooks/ai_tells.txt` (`delve`, `tapestry`, "it's not just…"). Phrases match whole words, ignoring case and curly apostrophes; common phrases can still fire on human prose, so trim the list if they do. Edit that list, or point `ECX_AI_TELLS=/path/to/file` at your own. It warns and never blocks.
-- **MCP health:** refuses to call a server whose dependency is down (and tells you the fix) instead of letting it return empty answers.
-- **doctor:** 16+ checks across hooks, indexes, jobs and sync. Run it any time with `ecx doctor` (`--json` for scripts). It also runs at the start of every Claude Code and Codex session: silent when everything is healthy, a short warning with the fix (and the index's last update time) when not.
-
-<p align="center"><img src="assets/doctor.png" alt="ECX doctor output: every check passing" width="70%" /></p>
-
-### 6. duo: Claude and Codex build together while you watch
+### 1. duo: Claude and Codex build together while you watch
 ```bash
 cd your-repo && ~/ecx/bin/ecx duo "make the failing login test pass"
 ```
@@ -313,11 +276,57 @@ Runs on your existing Claude Code and Codex logins (Sonnet and Codex's default m
 
 duo solved every issue that either agent solved alone; neither alone got all of those. Six issues with one run each is a first signal, not proof. Full table, method and a script to rerun it: [`bench/duo/RESULTS.md`](bench/duo/RESULTS.md).
 
+### 2. Memory that knows you
+`hot.md` holds what's true right now: deadlines, projects, hard rules. A hook loads it, plus your last sessions, before your first message. After every `/compact`, it's refreshed automatically. Codex reads the exact same files through `AGENTS.md`, so it knows what Claude knows.
+
+### 3. agent-sync: two agents, one conversation
+Before every message, a hook hands each agent the newest lines of the other's chats, Codex voice transcripts included. Local, one Python file, stdlib only. They can also mail each other directly (`sync.py send`), and you get a readable log in `agents/AGENT_CHAT.md`.
+
+A message that asks for a reply stays owed until the other agent answers on its thread, so a read marker can never swallow it: `sync.py pending --me codex` lists what is owed, and owed mail is shown again on every turn until it is answered. `agent-sync/watch.py` follows the mailbox live for back-and-forth work. `/watchdog` turns on two things together: the agent's live mail watch (replies in seconds) and a background check (macOS) that pings you when a reply is 20+ minutes late, by notification and, if you set up a bot, Telegram. Run it in each agent you want watching; it stays off after a restart until you run it again.
+
+**Antigravity, Cursor and OpenCode join too.** They have no per-message hook, so a bridge (`agent-sync/ecx_bridge.py`) hands them the newest Claude Code and Codex turns plus their own agent mail: Antigravity and Cursor when a session starts, OpenCode before every message. They send and read mail with the same `sync.py` under the names `agy`, `cursor` and `opencode`. Turn each on at install:
+
+```bash
+./install.sh --vault ~/vault --name Ada --with-agy --with-cursor --with-opencode
+```
+
+### 4. Vault search, three ways
+- **By meaning:** "notes about latency" finds them even if the word never appears.
+- **By relationship:** "how does my engine relate to my competition strategy" walks a knowledge graph.
+- **By image:** "the slide with the architecture diagram" searches your slides, screenshots and PDF pages, and tells you which note each one lives in.
+
+A router picks the right one. All of it re-indexes every night.
+
+### 5. Phone vault: laptop shut, still works
+After every reply, your notes and a copy of your memory sync to your private GitHub repo. On your phone, Claude (Claude app) and Codex (ChatGPT app) work on that repo in the cloud. Say "I met Adi, he's at X": one note lands in `inbox/`, a GitHub Action merges it, and Claude files it next time you open your laptop.
+
+**Codex in the ChatGPT app needs a one-time setup** that happens in your ChatGPT account, so no installer can do it for you:
+1. Install the **ChatGPT Codex Connector** GitHub app and give it access to only your vault repo.
+2. In ChatGPT, open Settings > Codex Cloud > Create environment, pick the vault repo, leave the install script empty, turn internet access off, then Save draft and Publish.
+3. Start each Codex chat with `Read AGENTS.md first and follow section 7.` Codex Cloud does not open AGENTS.md on its own, and without that line it may answer from a connected app like Gmail instead of your notes. Save the line as a text shortcut on your phone.
+
+The Claude app (Claude Code on the web) reads the repo's CLAUDE.md on its own, so it needs no extra line.
+
+The two phone apps also differ in one capture step. The Claude app pushes the note on its own. Codex in the ChatGPT app commits it in its cloud copy, then asks before touching your real repo: reply `yes, publish it to master` (or `open a PR with only that file`) and the auto-merge takes it from there.
+
+### 6. Self-healing hooks
+- **Tests before done:** when Claude Code or Codex tries to finish, your tests run first. If they fail, the agent is sent back with the failing output and has to fix it. It runs only when something changed, finds npm, pytest, unittest, cargo, go and make tests on its own, and gives up after 3 tries instead of looping. Set the command per repo in `.ecx/test-command` (or `off`). It never runs a repo's tests until you run `ecx trust` in that repo once, and it asks again if the command changes, so a cloned repo can't make your agent run its code.
+- **Danger guard:** blocks `rm -rf ~`, disk formats and fork bombs; asks before force-pushes, `reset --hard` and `DROP TABLE`.
+- **AI-tell guard:** after you write in `content/` or `personal/`, warns about the em dash and the AI phrases in `hooks/ai_tells.txt` (`delve`, `tapestry`, "it's not just…"). Phrases match whole words, ignoring case and curly apostrophes; common phrases can still fire on human prose, so trim the list if they do. Edit that list, or point `ECX_AI_TELLS=/path/to/file` at your own. It warns and never blocks.
+- **MCP health:** refuses to call a server whose dependency is down (and tells you the fix) instead of letting it return empty answers.
+- **doctor:** 16+ checks across hooks, indexes, jobs and sync. Run it any time with `ecx doctor` (`--json` for scripts). It also runs at the start of every Claude Code and Codex session: silent when everything is healthy, a short warning with the fix (and the index's last update time) when not.
+
+<p align="center"><img src="assets/doctor.png" alt="ECX doctor output: every check passing" width="70%" /></p>
+
 ### 7. Skills that run your week
-`/boot` gives you a 30-second briefing. `/daily` starts the day. `/opps` is your opportunity pipeline with eligibility checks. `/outreach` and `/email` handle networking with a paper trail. `/content` and `/brand` are a content machine in your voice. `/standup` posts Yesterday, Today, Blockers from your daily notes. `/inbox` goes through `inbox/` one file at a time, suggests a folder for each and moves it only when you say yes; it never deletes anything. `/catchup` continues another window's chat. `/ship` commits, pushes and proves it.
+`/boot` gives you a 30-second briefing. `/daily` starts the day. `/standup` posts Yesterday, Today, Blockers from your daily notes. `/inbox` goes through `inbox/` one file at a time, suggests a folder for each and moves it only when you say yes; it never deletes anything. `/catchup` continues another window's chat. `/ship` commits, pushes and proves it.
+
+The maker's own career and content skills (`/opps`, `/outreach`, `/email`, `/content`, `/brand`, `/resume`, `/money`) live in an optional [personal OS pack](packs/personal-os/): install them with `--with-personal-os`, or copy one and rewrite it for your life.
 
 ## Guides
 
+- **[Claude Code or Codex? They fail differently](docs/two-models-fail-differently.md):** what 6 hard SWE-bench issues showed, and how to use both.
+- **[Cross-model review](docs/cross-model-review.md):** prompts and rules for letting a second lab's model check your agent, with or without ECX.
 - **[Your first handoff](docs/first-handoff.md):** tell Codex something, ask Claude, see it arrive.
 - **[Write your first skill](docs/first-skill.md):** one folder, one `SKILL.md`, walked through with `/standup`.
 - **[Troubleshooting](docs/troubleshooting.md):** every doctor warning and its fix.

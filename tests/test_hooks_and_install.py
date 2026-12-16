@@ -485,6 +485,25 @@ class InstallCore(unittest.TestCase):
         self.assertGreater(len(os.listdir(os.path.join(home, ".claude", "skills"))), 1)
 
 
+class InstallPersonalOs(unittest.TestCase):
+    def test_personal_os_pack_only_with_its_flag_and_uninstall_removes_it(self):
+        home = tempfile.mkdtemp()
+        vault = os.path.join(home, "my vault")
+        env = {**os.environ, "HOME": home, "USERPROFILE": home}
+        install = [sys.executable, os.path.join(ROOT, "scripts", "install.py"), "--vault", vault, "--name", "Ada"]
+        skills = os.path.join(home, ".claude", "skills")
+        subprocess.run(install, env=env, check=True, capture_output=True)
+        self.assertIn("boot", os.listdir(skills))
+        self.assertNotIn("opps", os.listdir(skills))
+        subprocess.run(install + ["--with-personal-os"], env=env, check=True, capture_output=True)
+        for name in ("opps", "outreach", "email", "content", "brand", "resume", "money"):
+            self.assertTrue(os.path.isfile(os.path.join(skills, name, "SKILL.md")), name)
+        subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "uninstall.py"), "--vault", vault],
+                       env=env, check=True, capture_output=True)
+        self.assertNotIn("opps", os.listdir(skills))
+        self.assertNotIn("boot", os.listdir(skills))
+
+
 class InstallDryRun(unittest.TestCase):
     def snapshot(self, home):
         return sorted(os.path.join(d, n) for d, dirs, files in os.walk(home) for n in dirs + files)
