@@ -23,11 +23,9 @@
 
 <sub>A codeword told to Codex by voice reaches Claude a minute later without any file being read, duo plans blind and beats either agent alone, and the guard blocks <code>rm -rf ~</code>.</sub>
 
-**Claude Code and Codex, working as one team.** Two agents from two different labs share one memory and see each other's latest messages, so you can start a task in one and finish it in the other without explaining anything twice. Around that team: every session starts already knowing you, your notes are searchable by meaning, the setup checks its own tools before they break, and it keeps working from your phone with your laptop shut.
+**One memory for every coding agent you use.** Claude Code and Codex share one memory and see each other's latest messages, so you start a task in one and finish it in the other without explaining anything twice. Cursor, Antigravity and OpenCode join through a bridge. Every session starts already knowing you and your project, a danger guard stops destructive commands before they run, your notes are searchable by meaning, and it keeps working from your phone with your laptop shut.
 
-Not a skills pack. It runs alongside packs like Superpowers instead of replacing them.
-
-Built and battle-tested every day for 6 months by [@nerfsaksham](https://x.com/nerfsaksham), 3x hackathon winner. It's the setup behind 37 shipped projects. Install it in 30 seconds.
+Not a skills pack: it runs alongside packs like Superpowers instead of replacing them. Install it in 30 seconds.
 
 ```text
 you talk to either agent  ->  both remember  ->  your notes answer  ->  your phone keeps going
@@ -66,6 +64,12 @@ codex plugin add ecx@ecx
 
 Then ask Codex to "set up ECX".
 
+**Just want the danger guard?** One line in Claude Code, nothing else installed:
+
+```text
+/plugin install ecx-guard --marketplace saksham10arora-dotcom/everything-claude-codex
+```
+
 Also listed in the [Claude plugin directory](https://claude.ai/plugins/id/2c8401dd-9c00-44a9-a6ad-5a3643bd47d3%40anthropic-plugin-directory?via=directory), where `/ecx:setup` points you to these steps.
 
 **Or from a terminal:**
@@ -76,6 +80,8 @@ cd ~/ecx && ./install.sh
 ```
 
 It asks three questions (where your notes live, your first name, and whether to add your install to the public count) and wires everything in. It's safe to re-run, never overwrites your files, and backs up every settings file it touches.
+
+Want to start small? `./install.sh --core` installs only the shared memory, agent-sync, the danger guard and `/boot`. Run `./install.sh` again later to add the rest.
 
 Want the full stack?
 
@@ -351,6 +357,8 @@ Uninstall keeps your vault, `.ecx-bak` settings backups, the optional phone work
 Want ECX running for a whole team: one shared vault, Claude and Codex handing work to each other, your own skills and hooks? Paid setup for small teams is available. [Message @nerfsaksham on X](https://x.com/nerfsaksham) or [open an issue](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/new?title=Team%20setup) with your team size and the tools you use.
 
 ## Maintainers
+
+Built and used every day for 6 months by [@nerfsaksham](https://x.com/nerfsaksham), 3x hackathon winner, as the setup behind 37 shipped projects.
 
 Maintainers: Saksham Arora ([@saksham10arora-dotcom](https://github.com/saksham10arora-dotcom)), Akshat Bhaskar ([@aksbhaskar](https://github.com/aksbhaskar))
 
