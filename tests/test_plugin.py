@@ -79,8 +79,8 @@ class Plugin(unittest.TestCase):
     def test_guard_only_plugin_ships_the_same_guard(self):
         self.assertTrue(filecmp.cmp(os.path.join(ROOT, "hooks", "guard_dangerous.py"),
                                     os.path.join(ROOT, "guard", "hooks", "guard_dangerous.py"), shallow=False))
-        with open(os.path.join(ROOT, "guard", "hooks", "hooks.json"), encoding="utf-8") as f:
-            self.assertIn("${CLAUDE_PLUGIN_ROOT}/hooks/guard_dangerous.py", f.read())
+        self.assertTrue(filecmp.cmp(os.path.join(ROOT, "plugin", "hooks", "hooks.json"),   # so the tests above cover both
+                                    os.path.join(ROOT, "guard", "hooks", "hooks.json"), shallow=False))
         with open(os.path.join(ROOT, ".claude-plugin", "marketplace.json"), encoding="utf-8") as f:
             sources = {p["name"]: p["source"] for p in json.load(f)["plugins"]}
         self.assertEqual(sources["ecx-guard"], "./guard")
