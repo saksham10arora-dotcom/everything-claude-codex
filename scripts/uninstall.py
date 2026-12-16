@@ -41,6 +41,7 @@ SKILL_DIRS = [os.path.join(HOME, ".claude", "skills"), os.path.join(HOME, ".agen
 SCRIPT_DIRS = ("hooks", "scripts", "agent-sync", "memory", "phone-vault", "statusline")
 ENV_KEYS = ("ECX_VAULT", "ECX_DATA", "AGENT_SYNC_USER")
 DRY = False   # set by --dry-run: report every change, make none
+OUT = None    # set by ecx_setup.py remove: a function (sym, msg) that gets each line instead of print
 
 if __package__:
     from . import ecx_bridges
@@ -49,7 +50,10 @@ else:
 
 
 def say(sym, msg):
-    print(f"  {sym} {msg}")
+    if OUT:
+        OUT(sym, msg)
+    else:
+        print(f"  {sym} {msg}")
 
 
 def short(path):
@@ -76,8 +80,15 @@ def is_ecx_command(command):
     return any(f"{m.group(1)}/{m.group(2)}" in SCRIPTS for m in SCRIPT_RX.finditer(command or ""))
 
 
-def strip_hooks(cfg):
-    """Remove ECX's hook entries; drop groups and events they leave empty. Returns how many went."""
+def is_phone_sync(command):
+    """The phone sync hook (phone-vault/sync.sh) install adds with --with-phone."""
+    return is_ecx_command(command) and re.search(r"[\\/]phone-vault[\\/]sync\.sh", command) is not None
+
+
+def strip_hooks(cfg, match=None):
+    """Remove ECX's hook entries (or only those match() picks); drop groups and events they leave
+    empty. Returns how many went."""
+    match = match or is_ecx_command
     removed = 0
     hooks = cfg.get("hooks")
     if not isinstance(hooks, dict):
@@ -90,7 +101,7 @@ def strip_hooks(cfg):
         before = removed
         for g in hooks[event]:
             entries = g.get("hooks", []) if isinstance(g, dict) else []
-            kept = [h for h in entries if not (isinstance(h, dict) and is_ecx_command(h.get("command")))]
+            kept = [h for h in entries if not (isinstance(h, dict) and match(h.get("command")))]
             removed += len(entries) - len(kept)
             if kept:
                 kept_groups.append({**g, "hooks": kept})
@@ -316,6 +327,180 @@ def remove_search(vault):
         ecx_qmd.save_state(HOME, vault, None)
 
 
+def settings_paths(vault):
+    return [os.path.join(HOME, ".claude", "settings.json"), os.path.join(HOME, ".codex", "hooks.json"),
+            os.path.join(vault, ".claude", "settings.json"), os.path.join(vault, ".codex", "hooks.json")]
+
+
+def clean_settings(vault):
+    """Every ECX hook, the status line and the env values, from the four settings files."""
+    for path in settings_paths(vault):
+        clean_file(path)
+
+
+def strip_phone(cfg):
+    n = strip_hooks(cfg, is_phone_sync)
+    return [f"{n} phone sync hook{'s' if n != 1 else ''}"] if n else []
+
+
+def remove_phone(vault):
+    """Only the phone sync hooks. The vault's git repo, its GitHub remote and the inbox
+    auto-merge workflow are the user's and stay."""
+    for path in (os.path.join(vault, ".claude", "settings.json"), os.path.join(vault, ".codex", "hooks.json")):
+        clean_file(path, strip_phone)
+    say("i", "kept the vault's git repo, its GitHub repo and .github/workflows/inbox-automerge.yml")
+
+
+def remove_vault_mcp(vault, legacy=True):
+    """The qmd entry ECX added to the vault's .mcp.json (and with legacy, the retired search servers)."""
+    added_qmd = bool((ecx_qmd.vault_state(HOME, vault) or {}).get("mcp_json"))
+    clean_file(os.path.join(vault, ".mcp.json"),
+               lambda cfg: (ecx_legacy.strip_search(cfg, HOME, vault) if legacy else [])
+               + (ecx_qmd.mcp_strip(cfg) if added_qmd else []))
+
+
+def remove_mcp(vault):
+    """ecx-memory, from every client it is registered in for this vault."""
+    expected = ecx_mcp.registration(ECX, install.PY, vault)
+    for path in ecx_mcp.client_paths(HOME):
+        clean_file(path, lambda cfg: ecx_mcp.strip(cfg, expected))
+
+
+def remove_agy():
+    clean_file(os.path.join(HOME, ".gemini", "config", "hooks.json"), strip_agy)
+
+
+def remove_cursor():
+    clean_file(os.path.join(HOME, ".cursor", "hooks.json"), strip_cursor)
+
+
+def remove_bridge(agent, vault):
+    """The Gemini CLI, Copilot CLI, Cline or Amp bridge, only when it is exactly what install wrote."""
+    path = ecx_bridges.paths(HOME)[agent]
+    if not path.is_file() or path.is_symlink():
+        return
+    spec = ecx_bridges.specs(ECX, install.PY, vault)[agent]
+    if agent == "gemini":
+        def strip_gemini(cfg):
+            hooks = cfg.get("hooks")
+            starts = hooks.get("SessionStart") if isinstance(hooks, dict) else None
+            if not isinstance(starts, list) or spec not in starts:
+                return []
+            starts.remove(spec)
+            if not starts:
+                del hooks["SessionStart"]
+            if not hooks:
+                del cfg["hooks"]
+            return ["ECX Gemini context hook"]
+
+        clean_file(str(path), strip_gemini)
+    elif path.read_text(encoding="utf-8", errors="replace") == spec:
+        if DRY:
+            say("-", f"would remove {path}")
+        else:
+            path.unlink()
+            say("-", f"removed {path}")
+
+
+def opencode_plugin():
+    return os.path.join(HOME, ".config", "opencode", "plugin", "ecx.js")
+
+
+def is_ecx_opencode(path):
+    if not os.path.isfile(path):
+        return False
+    with open(path, errors="replace") as f:
+        return "ECX for OpenCode" in f.read()
+
+
+def remove_opencode():
+    plugin = opencode_plugin()
+    if is_ecx_opencode(plugin):
+        if DRY:
+            say("-", f"would remove {short(plugin)}")
+        else:
+            os.remove(plugin)
+            say("-", f"removed {short(plugin)}")
+
+
+def remove_skill_links():
+    """Skill links that point into this repo."""
+    for target in SKILL_DIRS:
+        if not os.path.isdir(target):
+            continue
+        ecx_links = [os.path.join(target, name) for name in sorted(os.listdir(target))
+                     if points_into_ecx(os.path.join(target, name))]
+        if DRY:
+            for link in ecx_links:
+                say("-", f"would remove link {short(link)}")
+        else:
+            for link in ecx_links:
+                remove_link(link)
+        say("-", f"{len(ecx_links)} skill links {'would be ' if DRY else ''}removed from {short(target)}")
+
+
+PERSONAL_OS = "ecx-personal-os"
+
+
+def link_target(link):
+    raw = os.readlink(link)
+    if raw.startswith("\\\\?\\"):   # Windows reports links with a \\?\ prefix
+        raw = raw[4:]
+    return os.path.abspath(os.path.join(os.path.dirname(link), raw))
+
+
+def personal_os_links():
+    """Skill links that point into an ecx-personal-os checkout. Folders and other links are never listed."""
+    out = []
+    for d in SKILL_DIRS:
+        if not os.path.isdir(d):
+            continue
+        for name in sorted(os.listdir(d)):
+            path = os.path.join(d, name)
+            try:
+                if is_link(path) and PERSONAL_OS in link_target(path):
+                    out.append(path)
+            except OSError:
+                continue
+    return out
+
+
+def remove_personal_os():
+    for link in personal_os_links():
+        if DRY:
+            say("-", f"would remove link {short(link)}")
+        else:
+            remove_link(link)
+            say("-", f"removed link {short(link)}")
+
+
+def remove_search_part(vault):
+    remove_vault_mcp(vault, legacy=False)
+    remove_search(vault)
+
+
+# What ecx_setup.py remove --part can take out on its own. claude, codex and the core go only
+# with the full uninstall, because everything else is built on them.
+OPTIONAL_AGENTS = ("agy", "opencode", "cursor", "gemini", "copilot", "cline", "amp")
+PARTS = {
+    "agy": lambda vault: remove_agy(),
+    "cursor": lambda vault: remove_cursor(),
+    "opencode": lambda vault: remove_opencode(),
+    "gemini": lambda vault: remove_bridge("gemini", vault),
+    "copilot": lambda vault: remove_bridge("copilot", vault),
+    "cline": lambda vault: remove_bridge("cline", vault),
+    "amp": lambda vault: remove_bridge("amp", vault),
+    "search": remove_search_part,
+    "phone": remove_phone,
+    "mcp": remove_mcp,
+    "personal_os": lambda vault: remove_personal_os(),
+}
+
+
+def remove_part(part, vault):
+    PARTS[part](vault)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--vault", default=os.path.join(HOME, "vault"))
@@ -334,68 +519,21 @@ def main():
 
     # 1. Settings files: only ECX's own entries come out
     print("Settings")
-    for path in (os.path.join(HOME, ".claude", "settings.json"), os.path.join(HOME, ".codex", "hooks.json"),
-                 os.path.join(vault, ".claude", "settings.json"), os.path.join(vault, ".codex", "hooks.json")):
-        clean_file(path)
-    added_qmd = bool((ecx_qmd.vault_state(HOME, vault) or {}).get("mcp_json"))
-    clean_file(os.path.join(vault, ".mcp.json"), lambda cfg: ecx_legacy.strip_search(cfg, HOME, vault)
-               + (ecx_qmd.mcp_strip(cfg) if added_qmd else []))
+    clean_settings(vault)
+    remove_vault_mcp(vault)
     remove_search(vault)
-
-    expected_mcp = ecx_mcp.registration(ECX, install.PY, vault)
-    for path in ecx_mcp.client_paths(HOME):
-        clean_file(path, lambda cfg: ecx_mcp.strip(cfg, expected_mcp))
+    remove_mcp(vault)
 
     # 2. Antigravity, Cursor and OpenCode bridges
-    clean_file(os.path.join(HOME, ".gemini", "config", "hooks.json"), strip_agy)
-    clean_file(os.path.join(HOME, ".cursor", "hooks.json"), strip_cursor)
-    for agent, path in ecx_bridges.paths(HOME).items():
-        if not path.is_file() or path.is_symlink():
-            continue
-        spec = ecx_bridges.specs(ECX, install.PY, vault)[agent]
-        if agent == "gemini":
-            def strip_gemini(cfg):
-                hooks = cfg.get("hooks")
-                starts = hooks.get("SessionStart") if isinstance(hooks, dict) else None
-                if not isinstance(starts, list) or spec not in starts:
-                    return []
-                starts.remove(spec)
-                if not starts:
-                    del hooks["SessionStart"]
-                if not hooks:
-                    del cfg["hooks"]
-                return ["ECX Gemini context hook"]
-
-            clean_file(str(path), strip_gemini)
-        elif path.read_text(encoding="utf-8", errors="replace") == spec:
-            if DRY:
-                say("-", f"would remove {path}")
-            else:
-                path.unlink()
-                say("-", f"removed {path}")
-
-    plugin = os.path.join(HOME, ".config", "opencode", "plugin", "ecx.js")
-    if os.path.isfile(plugin) and "ECX for OpenCode" in open(plugin, errors="replace").read():
-        if DRY:
-            say("-", f"would remove {short(plugin)}")
-        else:
-            os.remove(plugin)
-            say("-", f"removed {short(plugin)}")
+    remove_agy()
+    remove_cursor()
+    for agent in ecx_bridges.paths(HOME):
+        remove_bridge(agent, vault)
+    remove_opencode()
 
     # 3. Skill links that point into this repo
     print("Skills")
-    for target in SKILL_DIRS:
-        if not os.path.isdir(target):
-            continue
-        ecx_links = [os.path.join(target, name) for name in sorted(os.listdir(target))
-                     if points_into_ecx(os.path.join(target, name))]
-        if DRY:
-            for link in ecx_links:
-                say("-", f"would remove link {short(link)}")
-        else:
-            for link in ecx_links:
-                remove_link(link)
-        say("-", f"{len(ecx_links)} skill links {'would be ' if DRY else ''}removed from {short(target)}")
+    remove_skill_links()
 
     if DRY:
         print("\nDry run finished. Nothing was changed. Re-run without --dry-run to apply.\n")

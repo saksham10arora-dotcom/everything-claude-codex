@@ -10,6 +10,17 @@
       and (with --phone) the git and GitHub steps it would take. Nothing is run or changed.
   ecx_setup.py run  --vault PATH --mode new|open --agents claude,codex,agy [same options]
       Runs the install and streams one JSON line per event: {"step", "status", "message"}.
+      Adding a part later is the same run with --mode open and the extra flag: install only adds
+      what is missing, so everything already installed stays as it is.
+  ecx_setup.py status --vault PATH
+      What is installed for this vault, as one JSON object {"vault", "parts": [{"id", "name",
+      "installed", "detail", "removable"}]} (search also has "level"). Read-only: it changes
+      nothing and goes over no network.
+  ecx_setup.py remove --vault PATH --part ID [--dry-run]
+      Removes one optional part and streams the same events as run, ending with step "done".
+      Parts: agy, opencode, cursor, gemini, copilot, cline, amp, search, phone, mcp, personal_os.
+      Only what ECX added goes (the same rules as the full uninstall). claude, codex and core go
+      only with the full uninstall (./install.sh --uninstall).
 
 --search keyword|smart: vault search with qmd (smart also downloads models, in the background).
 --phone: prepares the vault repo first. Not a git repo yet: git init (branch master, where phone
@@ -27,12 +38,21 @@ new: PATH must not exist yet, or be an empty folder. open: PATH must be an exist
 its files next to yours and never moves, renames, deletes or overwrites anything already there.
 """
 import argparse
+import copy
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+
+if __package__:
+    from . import ecx_bridges, ecx_mcp, ecx_qmd, uninstall
+else:
+    import ecx_bridges
+    import ecx_mcp
+    import ecx_qmd
+    import uninstall
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INSTALL = os.path.join(ECX, "scripts", "install.py")
@@ -257,10 +277,197 @@ def stream(cmd):
     return proc.wait()
 
 
+# Status and remove: the app's Setup page, after the first setup.
+
+PART_NAMES = {"core": "ECX core", "search": "Vault search (qmd)", "phone": "Phone sync",
+              "mcp": "Memory server (ecx-memory)", "personal_os": "Personal OS skills"}
+GLOBAL_HOOKS = ("guard_dangerous.py", "mcp_health.py", "usage_tracker.py", "notify_done.py", "tests_before_done.py")
+VAULT_FILES = ("CLAUDE.md", "AGENTS.md", os.path.join(".remember", "hot.md"))
+FULL_UNINSTALL = "./install.sh --uninstall --vault"
+
+
+def load_json(path):
+    """A settings file as a dict, or {} when it is missing or not a JSON object."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def hook_commands(cfg):
+    """Every hook command in a Claude or Codex settings dict, skipping anything not in the usual shape."""
+    hooks = cfg.get("hooks")
+    if not isinstance(hooks, dict):
+        return []
+    return [h.get("command", "") for groups in hooks.values() if isinstance(groups, list)
+            for g in groups if isinstance(g, dict) and isinstance(g.get("hooks"), list)
+            for h in g["hooks"] if isinstance(h, dict) and isinstance(h.get("command"), str)]
+
+
+def would_strip(path, strip):
+    """What uninstall's strip function would take out of a file, worked out on a copy."""
+    return strip(copy.deepcopy(load_json(path)))
+
+
+def agent_registered(aid, vault):
+    """Whether an optional agent's bridge or hook is registered, by the rules uninstall removes it by."""
+    h = home()
+    if aid == "agy":
+        return bool(would_strip(os.path.join(h, ".gemini", "config", "hooks.json"), uninstall.strip_agy))
+    if aid == "cursor":
+        return bool(would_strip(os.path.join(h, ".cursor", "hooks.json"), uninstall.strip_cursor))
+    if aid == "opencode":
+        return uninstall.is_ecx_opencode(uninstall.opencode_plugin())
+    path = ecx_bridges.paths(h)[aid]
+    if not path.is_file() or path.is_symlink():
+        return False
+    spec = ecx_bridges.specs(ECX, sys.executable, vault)[aid]
+    if aid == "gemini":
+        hooks = load_json(str(path)).get("hooks")
+        starts = hooks.get("SessionStart") if isinstance(hooks, dict) else None
+        return isinstance(starts, list) and spec in starts
+    return path.read_text(encoding="utf-8", errors="replace") == spec
+
+
+def remote_name(url):
+    """host/owner/name from a git remote URL, with any credentials left out."""
+    url = clean_url(url.strip())
+    m = re.match(r"^[\w.+-]+://(?:[^/@]+@)?([^/:]+)(?::\d+)?/(.+?)(?:\.git)?/?$", url) \
+        or re.match(r"^(?:[^@/]+@)?([^/:]+):(.+?)(?:\.git)?/?$", url)
+    return f"{m.group(1)}/{m.group(2)}" if m else url
+
+
+def status(vault):
+    """Every part and whether it is installed for this vault. Reads files only; the one subprocess is
+    git remote get-url, which changes nothing and goes over no network."""
+    h = home()
+    parts = []
+
+    def part(pid, name, installed, detail, removable, **extra):
+        parts.append({"id": pid, "name": name, "installed": bool(installed), "detail": detail,
+                      "removable": removable, **extra})
+
+    g = load_json(os.path.join(h, ".claude", "settings.json"))
+    gcmds = " ".join(hook_commands(g))
+    files = sum(os.path.isfile(os.path.join(vault, f)) for f in VAULT_FILES)
+    guard = "guard_dangerous.py" in gcmds
+    hooks = sum(s in gcmds for s in GLOBAL_HOOKS)
+    line = g.get("statusLine")
+    statusline = isinstance(line, dict) and "statusline/statusline.sh" in str(line.get("command", "")).replace("\\", "/")
+    skills = sorted(os.listdir(os.path.join(ECX, "skills")))
+    linked = sum(uninstall.points_into_ecx(os.path.join(h, ".claude", "skills", s)) for s in skills)
+    part("core", PART_NAMES["core"], os.path.isfile(os.path.join(vault, VAULT_FILES[2])) and guard,
+         f"vault files {files}/{len(VAULT_FILES)}, danger guard {'on' if guard else 'off'}, "
+         f"global hooks {hooks}/{len(GLOBAL_HOOKS)}, status line {'on' if statusline else 'off'}, "
+         f"core skills {linked}/{len(skills)} linked", False)
+
+    v = " ".join(hook_commands(load_json(os.path.join(vault, ".claude", "settings.json"))))
+    c = " ".join(hook_commands(load_json(os.path.join(vault, ".codex", "hooks.json"))))
+    claude = "inject --me claude" in v
+    part("claude", AGENTS["claude"][0], claude,
+         "memory and agent mail hooks in the vault's .claude/settings.json" if claude else "not set up for this vault",
+         False)
+    codex = "--me codex" in c
+    part("codex", AGENTS["codex"][0], codex,
+         "agent mail hook in the vault's .codex/hooks.json (approve once in Codex: /hooks, press t)" if codex
+         else "not set up for this vault", False)
+    for aid in uninstall.OPTIONAL_AGENTS:
+        on = agent_registered(aid, vault)
+        part(aid, AGENTS[aid][0], on, "bridge registered" if on else "not registered", True)
+
+    state = ecx_qmd.vault_state(h, vault)
+    level = state.get("level", "keyword") if state else "none"
+    if level not in ecx_qmd.LEVELS:
+        level = "keyword"
+    qmd = shutil.which("qmd") is not None
+    if not state:
+        detail = "off"
+    else:
+        detail = f"{level} search with qmd" + ("" if qmd else ", but qmd is not on PATH")
+    part("search", PART_NAMES["search"], state, detail, True, level=level if state else "none")
+
+    phone = "phone-vault/sync.sh" in (v + " " + c).replace("\\", "/")
+    url = origin(vault, shutil.which("git"))
+    remote = remote_name(url) if url else ""
+    if phone:
+        detail = f"syncs after every reply to {remote}" if remote else "sync hooks on, but the vault has no origin remote"
+    else:
+        detail = "off" + (f" (the vault's remote is {remote})" if remote else "")
+    part("phone", PART_NAMES["phone"], phone, detail, True)
+
+    expected = ecx_mcp.registration(ECX, sys.executable, vault)
+    clients = [client_name(p) for p in ecx_mcp.client_paths(h) if ecx_mcp.server(load_json(p)) == expected]
+    part("mcp", PART_NAMES["mcp"], clients, "registered in " + ", ".join(clients) if clients else "not registered", True)
+
+    links = uninstall.personal_os_links()
+    part("personal_os", PART_NAMES["personal_os"], links,
+         f"{len(links)} skill link{'s' if len(links) != 1 else ''} into an ecx-personal-os checkout" if links
+         else "no skill links into an ecx-personal-os checkout", True)
+    return {"vault": vault, "parts": parts}
+
+
+def client_name(path):
+    p = path.replace("\\", "/")
+    if "/.cursor/" in p:
+        return "Cursor"
+    if "windsurf" in p:
+        return "Windsurf"
+    return "Claude Desktop"
+
+
+def remove(vault, part, dry):
+    """Take one optional part out, streaming an event for every change. Returns the exit code."""
+    names = {**{a: v[0] for a, v in AGENTS.items()}, **PART_NAMES}
+    if part not in uninstall.PARTS:
+        if part in names:
+            emit("check", "error", f"{names[part]} can't be removed on its own: everything else is built on it. "
+                 f"To remove ECX completely, run the full uninstall: {FULL_UNINSTALL} {json.dumps(vault)}")
+        else:
+            emit("check", "error", f"Unknown part: {part}. Parts that can be removed: {', '.join(uninstall.PARTS)}")
+        emit("done", "error", "Nothing was removed.")
+        return 2
+    name = names[part]
+    changes = []
+
+    def out(sym, msg):
+        if sym in "-~+":
+            changes.append(msg)
+            emit(part, "progress", msg)
+        elif sym in "x!":
+            emit(part, "warning", msg)
+        else:
+            emit(part, "progress", msg)
+
+    emit(part, "started", f"{'Checking what removing' if dry else 'Removing'} {name}{' would change' if dry else ''}")
+    uninstall.DRY, uninstall.OUT = dry, out
+    try:
+        uninstall.remove_part(part, vault)
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        emit("done", "error", f"Removing {name} stopped: {e}")
+        return 1
+    finally:
+        uninstall.DRY, uninstall.OUT = False, None
+    if not changes:
+        emit(part, "progress", f"Nothing of {name} was found to remove")
+    if dry:
+        emit("done", "done", "Dry run finished. Nothing was changed.")
+    else:
+        emit("done", "done", f"Removed {name}." if changes else f"{name} was not installed. Nothing was changed.")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("detect")
+    p = sub.add_parser("status")
+    p.add_argument("--vault", required=True)
+    p = sub.add_parser("remove")
+    p.add_argument("--vault", required=True)
+    p.add_argument("--part", required=True)
+    p.add_argument("--dry-run", action="store_true", help="report every change it would make, and change nothing")
     for name in ("plan", "run"):
         p = sub.add_parser(name)
         p.add_argument("--vault", required=True)
@@ -277,6 +484,12 @@ def main(argv=None):
     if a.cmd == "detect":
         print(json.dumps({"agents": detect()}))
         return 0
+    if a.cmd in ("status", "remove"):
+        vault = os.path.realpath(os.path.expanduser(a.vault))
+        if a.cmd == "status":
+            print(json.dumps(status(vault)))
+            return 0
+        return remove(vault, a.part, a.dry_run)
 
     agents = [x for x in a.agents.split(",") if x]
     for r in REQUIRED:
