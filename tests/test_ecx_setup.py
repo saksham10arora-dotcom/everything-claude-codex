@@ -21,9 +21,9 @@ class EcxSetup(unittest.TestCase):
         os.makedirs(os.path.join(self.home, ".codex"))
         bin_dir = os.path.join(self.home, "bin")
         os.makedirs(bin_dir)
-        agy = os.path.join(bin_dir, "agy")
+        agy = os.path.join(bin_dir, "agy.cmd" if os.name == "nt" else "agy")   # Windows finds commands by extension
         with open(agy, "w") as f:
-            f.write("#!/bin/sh\n")
+            f.write("@echo off\n" if os.name == "nt" else "#!/bin/sh\n")
         os.chmod(agy, 0o755)
         self.env["PATH"] = bin_dir
         r = self.call("detect")
