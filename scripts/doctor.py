@@ -22,8 +22,9 @@ import sys
 import time
 
 if __package__:
-    from . import ecx_search
+    from . import ecx_mcp, ecx_search
 else:
+    import ecx_mcp
     import ecx_search
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -138,6 +139,17 @@ def run(vault, quick=False):
     """Every check. quick skips the ones that go over the network (for the session-start hook)."""
     data = ecx_search.data_dir(HOME, vault)
     print("Core")
+    for path in ecx_mcp.client_paths(HOME):
+        try:
+            with open(path, encoding="utf-8") as f:
+                entry = ecx_mcp.server(json.load(f))
+        except (OSError, ValueError):
+            continue
+        if entry == ecx_mcp.registration(ECX, sys.executable, vault):
+            script = entry["args"][0]
+            check(os.path.isfile(script) and os.path.isfile(entry["command"]),
+                  f"ecx-memory registered in {path}", "run scripts/install.py --with-mcp")
+
     check(sys.version_info >= (3, 9), f"python {sys.version.split()[0]}", "install Python 3.9+")
     check(shutil.which("git") is not None, "git", "install git")
     check(os.path.isfile(os.path.join(vault, ".remember", "hot.md")), "hot.md (who you are, right now)", "run scripts/install.py")

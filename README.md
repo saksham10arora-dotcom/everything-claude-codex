@@ -315,6 +315,16 @@ duo solved every issue that either agent solved alone; neither alone got all of 
 ### 7. Skills that run your week
 `/boot` gives you a 30-second briefing. `/daily` starts the day. `/opps` is your opportunity pipeline with eligibility checks. `/outreach` and `/email` handle networking with a paper trail. `/content` and `/brand` are a content machine in your voice. `/standup` posts Yesterday, Today, Blockers from your daily notes. `/inbox` goes through `inbox/` one file at a time, suggests a folder for each and moves it only when you say yes; it never deletes anything. `/catchup` continues another window's chat. `/ship` commits, pushes and proves it.
 
+### Shared memory over MCP
+
+Run `./install.sh --vault ~/vault --with-mcp` and restart your MCP client.
+The installer adds `ecx-memory` to Cursor, Windsurf, and Claude Desktop on macOS
+and Windows. Existing server entries are kept and settings files are backed up.
+The local server reads hot and recent notes, searches Markdown, reads recent
+Claude Code and Codex excerpts, and sends agent mail. Enable it only in clients
+you trust with those files and excerpts. Running the ECX uninstaller for the same
+vault removes its matching entries.
+
 ## Guides
 
 - **[Your first handoff](docs/first-handoff.md):** tell Codex something, ask Claude, see it arrive.
