@@ -124,7 +124,7 @@ def run(vault, quick=False):
                 entry = ecx_mcp.server(json.load(f))
         except (OSError, ValueError):
             continue
-        if entry == ecx_mcp.registration(ECX, sys.executable, vault):
+        if ecx_mcp.is_ours(entry, ECX, vault):
             script = entry["args"][0]
             check(os.path.isfile(script) and os.path.isfile(entry["command"]),
                   f"ecx-memory registered in {path}", "run scripts/install.py --with-mcp")
