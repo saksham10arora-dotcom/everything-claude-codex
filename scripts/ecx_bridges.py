@@ -13,7 +13,7 @@ def paths(home):
     return {
         "gemini": home / ".gemini/settings.json",
         "copilot": home / ".copilot/hooks/ecx-context.json",
-        "cline": home / "Documents/Cline/Rules/Hooks/UserPromptSubmit",
+        "cline": home / "Documents/Cline/Hooks/UserPromptSubmit",
         "amp": amp_config / "amp/plugins/ecx-context.js",
     }
 
@@ -54,3 +54,15 @@ def gemini_hooks(config):
     if not isinstance(starts, list):
         raise ValueError("Gemini SessionStart must contain an array.")
     return starts
+
+
+def remove_old_cline(home, spec, dry, say):
+    """Take out the bridge that ECX first wrote into Cline/Rules/Hooks, where Cline doesn't look for hooks."""
+    path = Path(home) / "Documents/Cline/Rules/Hooks/UserPromptSubmit"
+    if path.is_symlink() or not path.is_file() or path.read_text(encoding="utf-8", errors="replace") != spec:
+        return
+    if dry:
+        say("-", f"would remove {path}")
+    else:
+        path.unlink()
+        say("-", f"removed {path}")
