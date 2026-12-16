@@ -1,6 +1,6 @@
 #!/bin/bash
 # ECX one-line install:  ./install.sh            (asks three questions)
-#                        ./install.sh --vault ~/notes --name Ada --with-search --with-cron --with-phone
+#                        ./install.sh --vault ~/notes --name Ada --with-phone --with-mcp
 #                        ./install.sh --uninstall --vault ~/notes   (takes out what ECX added, removes skill links)
 set -e
 cd "$(dirname "$0")"

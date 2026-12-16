@@ -6,9 +6,11 @@ an environment variable that Claude Code never sets, so they silently allow
 everything; this one is tested against the real hook payload.
 """
 import json
+import os
 import re
 import subprocess
 import sys
+import time
 
 # Matches the short (-rf) and long (--recursive, --force) spellings of rm's options.
 RM_OPTS = r"\brm\s+(-\S+\s+)*(-[a-zA-Z]*[rRf][a-zA-Z]*|--recursive|--force)\s+(-\S+\s+)*"
@@ -167,12 +169,35 @@ def decide(cmd, cwd=None, dirty=None):
     return None, None
 
 
+SECRET = re.compile(r"(?i)\b(\w*(?:token|secret|password|passwd|api[_-]?key|auth)\w*)(\s*[=:]\s*|\s+)(['\"]?)[^\s'\"]+")
+BEARER = re.compile(r"(?i)\b(bearer)\s+\S+")
+LOG_MAX = 1_000_000
+
+
+def log(decision, reason, cmd, cwd):
+    """Append one JSON line per block or ask, for `ecx` and the app's Guard card. Secrets are masked."""
+    path = os.environ.get("ECX_GUARD_LOG") or os.path.join(os.path.expanduser("~"), ".ecx", "guard.jsonl")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if os.path.exists(path) and os.path.getsize(path) > LOG_MAX:
+        os.replace(path, path + ".1")
+    masked = SECRET.sub(r"\1\2\3***", BEARER.sub(r"\1 ***", cmd))
+    entry = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "decision": decision, "reason": reason,
+             "command": masked[:300], "cwd": cwd or ""}
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(entry) + "\n")
+
+
 def main():
     hook = json.load(sys.stdin)
     if hook.get("tool_name") != "Bash":
         return
-    decision, reason = decide((hook.get("tool_input") or {}).get("command", ""), hook.get("cwd"))
+    cmd = (hook.get("tool_input") or {}).get("command", "")
+    decision, reason = decide(cmd, hook.get("cwd"))
     if decision:
+        try:
+            log(decision, reason, cmd, hook.get("cwd"))
+        except OSError:
+            pass
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": decision,
