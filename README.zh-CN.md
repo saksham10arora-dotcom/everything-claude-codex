@@ -17,6 +17,8 @@
 
 # ECX: everything claude codex
 
+<p align="center"><b>支持</b>电脑上的 Claude Code、Codex、Antigravity、Cursor 和 OpenCode，以及手机上的 Claude（Duet）、ChatGPT（Dots）和 Meta AI（Muse）。</p>
+
 <p align="center"><img src="assets/demo.gif" alt="28 秒演示：暗号从 Codex 传递到 Claude，duo 进行盲审规划且表现超越单一 Agent，防护拦截 rm -rf ~" width="100%" /></p>
 
 <sub>通过语音告诉 Codex 的暗号，一分钟后 Claude 无需读取任何文件便能知晓；duo 盲审规划，表现超越单一 Agent；防护拦截 <code>rm -rf ~</code>。</sub>

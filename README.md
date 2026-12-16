@@ -17,6 +17,8 @@
 
 # ECX: everything claude codex
 
+<p align="center"><b>Works with</b> Claude Code, Codex, Antigravity, Cursor and OpenCode on your laptop, and from your phone with Claude (Duet), ChatGPT (Dots) and Meta AI (Muse).</p>
+
 <p align="center"><img src="assets/demo.gif" alt="A 28-second tour: a codeword passes from Codex to Claude, duo plans blind and beats either agent alone, and the guard blocks rm -rf ~" width="100%" /></p>
 
 <sub>A codeword told to Codex by voice reaches Claude a minute later without any file being read, duo plans blind and beats either agent alone, and the guard blocks <code>rm -rf ~</code>.</sub>
