@@ -17,7 +17,7 @@
 
 # ECX: everything claude codex
 
-![通过语音告诉 Codex 一个暗号，一分钟后无需读取任何文件直接询问 Claude，它就能心领神会](assets/demo-agent-sync.png)
+<p align="center"><img src="assets/demo.gif" alt="28 秒演示：暗号从 Codex 传递到 Claude，duo 进行盲审规划且表现超越单一 Agent，防护拦截 rm -rf ~" width="100%" /></p>
 
 <sub><b>真实录制，未经剪辑。</b>通过语音告诉 Codex 一个暗号。一分钟后 Claude 无需读取任何文件便能知晓。</sub>
 
@@ -40,8 +40,6 @@ you talk to either agent  ->  both remember  ->  your notes answer  ->  your pho
 | 手机访问 | **1 个仓库** | 以你的 GitHub 私有仓库为桥梁。无需自建服务器，无需安装新 App |
 | 健康检查 | **16+ 项** | `doctor` 在每次会话启动时检查各个部件，并给出精准的修复方案 |
 | 测试 | **300+ 项** | Hooks、安装程序、doctor 与 duo 均针对真实的 Claude Code payload 进行测试，覆盖 macOS、Linux 与 Windows |
-
-<p align="center"><img src="assets/demo.gif" alt="28 秒演示：暗号从 Codex 传递到 Claude，duo 进行盲审规划且表现超越单一 Agent，防护拦截 rm -rf ~" width="100%" /></p>
 
 ## 实测表现
 
