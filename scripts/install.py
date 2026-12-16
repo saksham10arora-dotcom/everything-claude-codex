@@ -20,8 +20,9 @@ import sys
 import urllib.request
 
 if __package__:
-    from . import ecx_search
+    from . import ecx_mcp, ecx_search
 else:
+    import ecx_mcp
     import ecx_search
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -265,6 +266,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--vault", default=os.path.join(HOME, "vault"))
     ap.add_argument("--name", default=os.environ.get("USER", "me"))
+    ap.add_argument("--with-mcp", action="store_true", help="register the local ecx-memory server for Claude Desktop, Cursor and Windsurf")
     ap.add_argument("--with-search", action="store_true", help="install the vault search stack (ChromaDB, LightRAG, CLIP) into ~/.ecx/venv")
     ap.add_argument("--with-cron", action="store_true", help="re-index the vault every evening")
     ap.add_argument("--with-phone", action="store_true", help="sync the vault to its GitHub remote after every reply")
@@ -296,6 +298,18 @@ def main():
     cgpath = os.path.join(HOME, ".codex", "hooks.json")
     cfgp = os.path.join(HOME, ".agent-sync", "config.json")
     mpath = os.path.join(vault, ".mcp.json")
+    mcp_paths = ecx_mcp.client_paths(HOME) if a.with_mcp else []
+    check_json_files(mcp_paths)
+    mcp_registration = ecx_mcp.registration(ECX, PY, vault)
+    mcp_configs = {}
+    for path in mcp_paths:
+        cfg = load_json(path)
+        if not isinstance(cfg, dict) or not isinstance(cfg.get("mcpServers", {}), dict):
+            ap.error(f"{path} must contain a JSON object with an optional mcpServers object")
+        servers = cfg.setdefault("mcpServers", {})
+        if "ecx-memory" in servers and servers["ecx-memory"] != mcp_registration:
+            ap.error(f"{path} already defines a different ecx-memory server")
+        mcp_configs[path] = cfg
     check_json_files([gpath, vpath, cpath, cgpath, cfgp] + ([mpath] if a.with_search else []))
     if a.with_search:
         m = load_json(mpath)
@@ -471,6 +485,12 @@ def main():
             with open(opath, "w") as f:
                 f.write(plugin)
             say("+", "OpenCode: plugin in ~/.config/opencode/plugin/ecx.js (mail name: opencode)")
+
+    for path, cfg in mcp_configs.items():
+        cfg["mcpServers"]["ecx-memory"] = mcp_registration
+        if ecx_mcp.server(load_json(path)) != mcp_registration:
+            save_json(path, cfg)
+        say("+", f"ecx-memory {'would be registered' if DRY else 'registered'} in {path.replace(HOME, '~')}")
 
     # agent mail renders to a markdown file you can read
     mkdir(os.path.join(HOME, ".agent-sync"))

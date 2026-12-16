@@ -25,8 +25,9 @@ import shutil
 import stat
 
 if __package__:
-    from . import ecx_search, install
+    from . import ecx_mcp, ecx_search, install
 else:
+    import ecx_mcp
     import ecx_search
     import install
 
@@ -315,6 +316,10 @@ def main():
                  os.path.join(vault, ".claude", "settings.json"), os.path.join(vault, ".codex", "hooks.json")):
         clean_file(path)
     clean_file(os.path.join(vault, ".mcp.json"), lambda cfg: strip_search(cfg, vault))
+
+    expected_mcp = ecx_mcp.registration(ECX, install.PY, vault)
+    for path in ecx_mcp.client_paths(HOME):
+        clean_file(path, lambda cfg: ecx_mcp.strip(cfg, expected_mcp))
 
     # 2. Antigravity, Cursor and OpenCode bridges
     clean_file(os.path.join(HOME, ".gemini", "config", "hooks.json"), strip_agy)

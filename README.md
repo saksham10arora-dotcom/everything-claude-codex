@@ -343,6 +343,16 @@ The two phone apps also differ in one capture step. The Claude app pushes the no
 
 The maker's own career and content skills (`/opps`, `/outreach`, `/email`, `/content`, `/brand`, `/resume`, `/money`) live in an optional [personal OS pack](packs/personal-os/): install them with `--with-personal-os`, or copy one and rewrite it for your life.
 
+### Shared memory over MCP
+
+Run `./install.sh --vault ~/vault --with-mcp` and restart your MCP client.
+The installer adds `ecx-memory` to Cursor, Windsurf, and Claude Desktop on macOS
+and Windows. Existing server entries are kept and settings files are backed up.
+The local server reads hot and recent notes, searches Markdown, reads recent
+Claude Code and Codex excerpts, and sends agent mail. Enable it only in clients
+you trust with those files and excerpts. Running the ECX uninstaller for the same
+vault removes its matching entries.
+
 ## Guides
 
 - **[Claude Code or Codex? They fail differently](docs/two-models-fail-differently.md):** what 6 hard SWE-bench issues showed, and how to use both.

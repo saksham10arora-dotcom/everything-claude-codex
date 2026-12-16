@@ -70,3 +70,9 @@ Start with doctor. It checks every part and prints the exact fix for anything th
 | You want ECX gone | `./install.sh --uninstall --vault <vault>` (add `--dry-run` to see the plan) |
 
 Still stuck? Open an [issue](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/new/choose) with the output of `ecx doctor --json`.
+
+## Shared memory over MCP
+
+| Doctor line | Meaning | Fix |
+|---|---|---|
+| `ecx-memory registered in <path>` | The configured interpreter and local memory server must be present | Run `./install.sh --with-mcp --vault <same vault>` |
