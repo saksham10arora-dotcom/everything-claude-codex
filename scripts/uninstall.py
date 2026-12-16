@@ -377,9 +377,11 @@ def remove_cursor():
 def remove_bridge(agent, vault):
     """The Gemini CLI, Copilot CLI, Cline or Amp bridge, only when it is exactly what install wrote."""
     path = ecx_bridges.paths(HOME)[agent]
+    spec = ecx_bridges.specs(ECX, install.PY, vault)[agent]
+    if agent == "cline":
+        ecx_bridges.remove_old_cline(HOME, spec, DRY, say)
     if not path.is_file() or path.is_symlink():
         return
-    spec = ecx_bridges.specs(ECX, install.PY, vault)[agent]
     if agent == "gemini":
         def strip_gemini(cfg):
             hooks = cfg.get("hooks")

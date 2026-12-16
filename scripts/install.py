@@ -562,6 +562,8 @@ def main():
                 path.chmod(0o700)
         if not DRY:
             say("+", f"{agent} context bridge registered in {path}")
+        if agent == "cline":
+            ecx_bridges.remove_old_cline(HOME, bridge_specs[agent], DRY, say)
 
     if a.with_agy or a.with_cursor or a.with_opencode:
         print("Other agents")
