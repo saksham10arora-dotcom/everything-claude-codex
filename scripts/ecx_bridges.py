@@ -19,6 +19,11 @@ def paths(home):
     }
 
 
+def powershell(argv):
+    """Gemini CLI runs hooks in PowerShell on Windows. A quoted program path is only text there without the &."""
+    return "& " + " ".join(a if re.fullmatch(r"[\w-]+", a) else "'" + a.replace("'", "''") + "'" for a in argv)
+
+
 def specs(root, python, vault):
     bridge = str(Path(root) / "agent-sync/ecx_bridge.py")
 
@@ -29,7 +34,7 @@ def specs(root, python, vault):
         "hooks": [{
             "name": "ecx-context", "type": "command",
             "command": shlex.join(argv("gemini", "gemini")) if os.name != "nt"
-            else subprocess.list2cmdline(argv("gemini", "gemini")),
+            else powershell(argv("gemini", "gemini")),
             "timeout": 10000,
         }],
     }
@@ -49,7 +54,11 @@ def written_with(agent, content):
     """The Python path in a bridge: content is the file's text, or the hook entry for Gemini CLI."""
     if agent == "gemini":
         command = content["hooks"][0]["command"]
-        return re.match(r'(?:& )?("[^"]+"|\S+)', command).group(1).strip('"') if os.name == "nt" else shlex.split(command)[0]
+        if os.name != "nt":
+            return shlex.split(command)[0]
+        if command.startswith("& "):
+            return re.match(r"& '((?:[^']|'')+)'", command).group(1).replace("''", "'")
+        return re.match(r'"([^"]+)"|(\S+)', command).group(0).strip('"')
     if agent == "copilot":
         return json.loads(content)["hooks"]["sessionStart"][0]["exec"]
     if agent == "cline":
@@ -61,7 +70,12 @@ def is_ours(agent, content, root, vault):
     """Whether install wrote this bridge for this vault. The Python in it may be another one than today's,
     for example after an update from 3.12 to 3.13. Everything else has to match."""
     try:
-        return specs(root, written_with(agent, content), vault)[agent] == content
+        python = written_with(agent, content)
+        spec = specs(root, python, vault)[agent]
+        if agent == "gemini" and os.name == "nt" and not content["hooks"][0]["command"].startswith("& "):
+            argv = [python, str(Path(root) / "agent-sync/ecx_bridge.py"), "--me", "gemini", "--format", "gemini"]
+            spec["hooks"][0]["command"] = subprocess.list2cmdline(argv)   # what install wrote before the &
+        return spec == content
     except (AttributeError, IndexError, KeyError, TypeError, ValueError):
         return False
 
