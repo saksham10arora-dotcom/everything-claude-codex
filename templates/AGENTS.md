@@ -15,10 +15,8 @@ That is exactly what Claude loads. **When sources disagree, the newer one wins.*
 
 ## 2. Same tools Claude uses
 
-- `vault-router` MCP: search the vault; it picks the right backend. Use it first.
-- `vault-rag` MCP: search by meaning, plus `search_images` for slides, screenshots and PDF pages.
-- `vault-graph` MCP: search by relationship ("how does X relate to Y").
-- Claude's skills live in `.claude/skills/<name>/SKILL.md` (`boot`, `daily`, `ship`, ...). If {{NAME}} asks for "/daily", read that file and follow it yourself.
+- Search the vault with the shell (`rg`, `grep -ri`).
+- Claude's skills live in `.claude/skills/<name>/SKILL.md` (`boot`, `catchup`, `ship`, ...). If {{NAME}} asks for "/boot", read that file and follow it yourself.
 
 ## 3. Voice mode
 

@@ -3,7 +3,7 @@
 files, and backs up every settings file it changes (*.ecx-bak).
 
     python3 scripts/install.py --vault ~/vault --name "Ada"
-    python3 scripts/install.py --vault ~/vault --name "Ada" --with-search --with-cron --with-phone
+    python3 scripts/install.py --vault ~/vault --name "Ada" --with-phone --with-mcp
     python3 scripts/install.py --vault ~/vault --name "Ada" --with-agy --with-cursor --with-opencode
     python3 scripts/install.py --vault ~/vault --name "Ada" --dry-run     (print the plan, change nothing)
 """
@@ -20,10 +20,10 @@ import sys
 import urllib.request
 
 if __package__:
-    from . import ecx_mcp, ecx_search
+    from . import ecx_legacy, ecx_mcp
 else:
+    import ecx_legacy
     import ecx_mcp
-    import ecx_search
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Opt-in install count: one download of a tiny file from a GitHub release. GitHub's own
@@ -41,8 +41,12 @@ else:
     import ecx_bridges
 
 
-# Optional pack: the maker's own career and content skills, linked only with --with-personal-os
-PERSONAL_OS = os.path.join(ECX, "packs", "personal-os", "skills")
+# Flags older versions had. They are ignored with a note, so old install commands keep working.
+RETIRED_FLAGS = {
+    "--with-search": "vault search was retired",
+    "--with-cron": "the nightly jobs were retired with vault search",
+    "--with-personal-os": "the personal OS pack moved to github.com/saksham10arora-dotcom/ecx-personal-os",
+}
 
 # --core: the three things to try first (shared memory, the guard, /boot)
 CORE_SKILLS = {"boot"}
@@ -202,19 +206,6 @@ def count_install(marker, opener=None):
     return True
 
 
-def cron_jobs(vault, data, search_py):
-    """Keep the exact schedule and command in sync with uninstall, including quoting."""
-    sq = shlex.quote   # a vault in iCloud ("Mobile Documents") has spaces in its path
-    envs = f"ECX_VAULT={sq(vault)} ECX_DATA={sq(data)}"
-    log = lambda name: sq(os.path.join(data, name))
-    return {
-        "vault-search/ingest.py": f"30 20 * * * {envs} {sq(search_py)} {sq(ECX + '/vault-search/ingest.py')} >> {log('ingest.log')} 2>&1",
-        "vault-search/lightrag_ingest.py": f"0 21 * * * {envs} {sq(search_py)} {sq(ECX + '/vault-search/lightrag_ingest.py')} --folder research personal projects >> {log('lightrag.log')} 2>&1",
-        "vault-search/multimodal_ingest.py": f"0 22 * * * {envs} {sq(search_py)} {sq(ECX + '/vault-search/multimodal_ingest.py')} >> {log('images.log')} 2>&1",
-        "jobs/tracker_staleness.py": f"0 9 * * * ECX_VAULT={sq(vault)} {sq(PY)} {sq(ECX + '/jobs/tracker_staleness.py')} >> {log('staleness.log')} 2>&1",
-    }
-
-
 def read_crontab():
     result = subprocess.run(["crontab", "-l"], capture_output=True, env={**os.environ, "LC_ALL": "C"})
     if result.returncode == 0:
@@ -232,34 +223,64 @@ def write_crontab(original, updated):
     subprocess.run(["crontab", "-"], input=os.fsencode(updated), check=True)
 
 
-def add_cron(vault, data, search_py):
-    cur = read_crontab()
-    if cur is None:
-        return
-    jobs = cron_jobs(vault, data, search_py)
-    here = f"ECX_VAULT={shlex.quote(vault)} "
-    index = f"ECX_DATA={shlex.quote(data)} "
-    existing = set()
-    for line in cur.splitlines():
-        if line.lstrip().startswith("#") or "ECX_VAULT=" not in line:
+def remove_links(paths):
+    for path in paths:
+        if not DRY:
+            if os.name == "nt" and os.path.isdir(path):
+                os.rmdir(path)   # directory symlinks and junctions on Windows are removed with rmdir
+            else:
+                os.unlink(path)
+        say("-", f"{'would remove' if DRY else 'removed'} broken skill link {path.replace(HOME, '~')}")
+
+
+def migrate(vault, settings_paths, mcp_path):
+    """Take out what older ECX versions installed and this one no longer ships: hooks that run
+    a retired script, the vault search MCP servers, the nightly jobs, and skill links left
+    pointing at skills that were removed. Runs on every install; anything else is left alone."""
+    print("Cleanup of retired parts")
+    n = 0
+    for path in settings_paths:
+        try:
+            cfg = load_json(path)
+        except ValueError:
+            continue                    # check_json_files has already stopped on these
+        if not isinstance(cfg, dict):
             continue
-        if here not in line:
-            if index in line:
-                say("!", "Search jobs for another vault use this index. No jobs added. Check crontab -l.")
-                return
-            continue
-        # Keep a custom schedule, even when the Python used for install has changed.
-        for key in jobs:
-            if shlex.quote(os.path.join(ECX, key)) + " " in line:
-                existing.add(key)
-    new = [line for key, line in jobs.items() if key not in existing]
-    if DRY:
-        for line in new:
-            say("+", f"would add crontab line: {line}")
-    elif new:
-        sep = "\n" if cur and not cur.endswith("\n") else ""
-        write_crontab(cur, cur + sep + "\n".join(new) + "\n")
-    say("+", f"{len(new)} nightly jobs {'would be ' if DRY else ''}added (crontab -l to see them)")
+        before = ecx_legacy.retired_hooks(cfg)
+        if ecx_legacy.strip_hooks(cfg):
+            for command in before:
+                say("-", f"{'would remove' if DRY else 'removed'} retired hook from {path.replace(HOME, '~')}: {command}")
+            save_json(path, cfg)
+            n += len(before)
+    try:
+        m = load_json(mcp_path)
+    except ValueError:
+        m = None
+        say("i", f"{mcp_path.replace(HOME, '~')} isn't valid JSON, so retired search servers in it were not checked")
+    if isinstance(m, dict):
+        gone = ecx_legacy.strip_search(m, HOME, vault)
+        if gone:
+            say("-", f"{'would remove' if DRY else 'removed'} retired {gone[0]} from {mcp_path.replace(HOME, '~')}")
+            save_json(mcp_path, m)
+            n += 1
+    links = ecx_legacy.dangling_links([os.path.join(HOME, ".claude", "skills"), os.path.join(HOME, ".agents", "skills")], ECX)
+    remove_links(links)
+    n += len(links)
+    if shutil.which("crontab"):
+        cur = read_crontab()
+        if cur:
+            kept = []
+            for raw in cur.splitlines(keepends=True):
+                if ecx_legacy.is_retired_cron(raw.rstrip("\r\n"), ECX, vault):
+                    say("-", f"{'would remove' if DRY else 'removed'} retired crontab line: {raw.rstrip()}")
+                    n += 1
+                else:
+                    kept.append(raw)
+            updated = "".join(kept)
+            if updated != cur and not DRY:
+                write_crontab(cur, updated)
+    if not n:
+        say("=", "nothing retired to clean up")
 
 
 def main():
@@ -267,26 +288,27 @@ def main():
     ap.add_argument("--vault", default=os.path.join(HOME, "vault"))
     ap.add_argument("--name", default=os.environ.get("USER", "me"))
     ap.add_argument("--with-mcp", action="store_true", help="register the local ecx-memory server for Claude Desktop, Cursor and Windsurf")
-    ap.add_argument("--with-search", action="store_true", help="install the vault search stack (ChromaDB, LightRAG, CLIP) into ~/.ecx/venv")
-    ap.add_argument("--with-cron", action="store_true", help="re-index the vault every evening")
     ap.add_argument("--with-phone", action="store_true", help="sync the vault to its GitHub remote after every reply")
     ap.add_argument("--with-agy", action="store_true", help="Antigravity: newest Claude/Codex turns and agent mail at session start")
     ap.add_argument("--with-cursor", action="store_true", help="Cursor: newest Claude/Codex turns and agent mail at session start")
     ap.add_argument("--with-opencode", action="store_true", help="OpenCode: newest Claude/Codex turns and agent mail before every message")
-    ap.add_argument("--with-personal-os", action="store_true", help="also link the optional personal OS pack (opps, outreach, email, content, brand, resume, money): the maker's own skills, shared as examples")
     ap.add_argument("--core", action="store_true", help="start small: shared memory, agent-sync, the danger guard and /boot only; re-run without --core to add the rest")
     ap.add_argument("--dry-run", action="store_true", help="print every file it would write, link or merge, and change nothing")
     ap.add_argument("--count-install", action="store_true", help="add this install to the public install count (one request to GitHub, no data sent)")
     for agent in ("gemini", "copilot", "cline", "amp"):
         ap.add_argument(f"--with-{agent}", action="store_true", help=f"install the {agent} context bridge")
-    a = ap.parse_args()
+    argv = []
+    for arg in sys.argv[1:]:
+        if arg in RETIRED_FLAGS:
+            print(f"  i {arg} is ignored: {RETIRED_FLAGS[arg]}")
+        else:
+            argv.append(arg)
+    a = ap.parse_args(argv)
     global DRY
     DRY = a.dry_run
 
     vault = os.path.realpath(os.path.expanduser(a.vault))
-    data = os.path.join(HOME, ".ecx", "index")
-    venv_py = ecx_search.interpreter(HOME)
-    search_py = venv_py if os.path.exists(venv_py) or a.with_search else PY
+    data = os.path.join(HOME, ".ecx", "index")   # ECX_DATA: unused now, kept so hooks from older installs still match
     values = {"{{VAULT}}": vault, "{{NAME}}": a.name, "{{ECX}}": ECX,
               "{{MEMORY_DIR}}": memory_dir(vault), "{{DATE}}": datetime.date.today().isoformat()}
     env = {"ECX_VAULT": vault, "ECX_DATA": data, "AGENT_SYNC_USER": a.name}
@@ -310,11 +332,7 @@ def main():
         if "ecx-memory" in servers and servers["ecx-memory"] != mcp_registration:
             ap.error(f"{path} already defines a different ecx-memory server")
         mcp_configs[path] = cfg
-    check_json_files([gpath, vpath, cpath, cgpath, cfgp] + ([mpath] if a.with_search else []))
-    if a.with_search:
-        m = load_json(mpath)
-        if not isinstance(m, dict) or not isinstance(m.get("mcpServers", {}), dict):
-            ap.error(f"{mpath} must contain a JSON object with an optional mcpServers object")
+    check_json_files([gpath, vpath, cpath, cgpath, cfgp])
 
     bridge_paths = ecx_bridges.paths(HOME)
     bridge_specs = ecx_bridges.specs(ECX, PY, vault)
@@ -340,6 +358,8 @@ def main():
     if DRY:
         print("  DRY RUN: nothing below is changed on disk.\n")
 
+    migrate(vault, [gpath, vpath, cpath, cgpath], mpath)
+
     # 1. Vault skeleton and templates (never overwrites)
     print("Vault")
     for d in VAULT_DIRS:
@@ -353,8 +373,8 @@ def main():
     for target in (os.path.join(HOME, ".claude", "skills"), os.path.join(HOME, ".agents", "skills")):
         mkdir(target)
         added = 0
-        sources = [os.path.join(ECX, "skills")] + ([PERSONAL_OS] if a.with_personal_os else [])
-        for src_dir, name in [(d, n) for d in sources for n in sorted(os.listdir(d))]:
+        src_dir = os.path.join(ECX, "skills")
+        for name in sorted(os.listdir(src_dir)):
             if a.core and name not in CORE_SKILLS:
                 continue
             dst = os.path.join(target, name)
@@ -379,7 +399,6 @@ def main():
         n += add_hooks(g, "PreToolUse", f"{PY} {q(h + '/mcp_health.py')} pre", "^mcp__", 3)
         n += add_hooks(g, "PostToolUse", f"{PY} {q(h + '/mcp_health.py')} ok", "^mcp__", 3)
         n += add_hooks(g, "PostToolUseFailure", f"{PY} {q(h + '/mcp_health.py')} fail", "^mcp__", 3)
-        n += add_hooks(g, "PermissionRequest", f"{PY} {q(h + '/auto_allow_reads.py')}", None, 3)
         n += add_hooks(g, "Stop", f"{PY} {q(h + '/usage_tracker.py')}", None, 15)
         n += add_hooks(g, "Stop", f"{PY} {q(h + '/notify_done.py')}", None, 8)
         n += add_hooks(g, "Stop", f"{PY} {q(h + '/tests_before_done.py')}", None, 600)
@@ -389,18 +408,13 @@ def main():
     save_json(gpath, g)
     say("+", f"{n} global hooks added to ~/.claude/settings.json")
 
-    # 4. Vault hooks: memory, inbox, agent-sync, AI-tell guard
+    # 4. Vault hooks: memory, agent-sync, doctor, phone sync
     v = load_json(vpath)
     v.setdefault("env", {}).update(env)
     n = 0
     n += add_hooks(v, "SessionStart", f"{E} bash {q(h + '/session_context.sh')}", None, 10)
-    if not a.core:
-        n += add_hooks(v, "SessionStart", f"{E} bash {q(h + '/inbox_nudge.sh')}", None, 10)
     n += add_hooks(v, "SessionStart", f"{E} {PY} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
     n += add_hooks(v, "UserPromptSubmit", f"{E} {PY} {q(ECX + '/agent-sync/sync.py')} inject --me claude", None, 5)
-    if not a.core:
-        n += add_hooks(v, "PostToolUse", f"bash {q(h + '/ai_tell_guard.sh')}", "Write|Edit", 5)
-        n += add_hooks(v, "Stop", f"{E} bash {q(h + '/archive_now.sh')}", None, 5)
     n += add_hooks(v, "PostCompact", f"{E} {PY} {q(ECX + '/memory/update_hot.py')}", None, 10)
     n += add_hooks(v, "Stop", f"{E} bash {q(ECX + '/phone-vault/remember_on_stop.sh')}", None, 5)
     if a.with_phone:
@@ -498,44 +512,6 @@ def main():
     cfg.setdefault("chat_md", os.path.join(vault, "agents", "AGENT_CHAT.md"))
     cfg.update({"user": a.name, "vault": vault})        # read by agent-sync/ecx_bridge.py
     save_json(cfgp, cfg)
-
-    # 6. Vault search MCP servers (vault-rag, vault-graph, vault-router)
-    print("Vault search")
-    if a.with_search:
-        venv = os.path.join(HOME, ".ecx", "venv")
-        if DRY:
-            say("+", "would create ~/.ecx/venv and pip install vault-search/requirements.txt into it")
-        else:
-            if not os.path.exists(venv_py):
-                subprocess.run([PY, "-m", "venv", venv], check=True)
-            subprocess.run([venv_py, "-m", "pip", "install", "-q", "-r", os.path.join(ECX, "vault-search", "requirements.txt")], check=True)
-            say("+", "search stack installed in ~/.ecx/venv. Build the first index: "
-                     f"ECX_VAULT={q(vault)} {q(venv_py)} {q(ECX + '/vault-search/ingest.py')}")
-        # Only publish server commands once their dependencies have installed successfully.
-        servers = m.setdefault("mcpServers", {})
-        changed = []
-        for name, script in ecx_search.SERVERS.items():
-            if name in servers and not ecx_search.generated(servers[name], script, HOME, vault):
-                say("i", f"custom MCP server {name} left as is")
-                continue
-            entry = {"command": venv_py, "args": [os.path.join(ECX, "vault-search", script)], "env": env}
-            if servers.get(name) != entry:
-                servers[name] = entry
-                changed.append(name)
-        if changed:
-            save_json(mpath, m)
-            say("+", f"MCP servers {'would be ' if DRY else ''}updated: {', '.join(changed)}")
-    else:
-        say("i", "search settings unchanged. Re-run with --with-search to install or update search.")
-
-    # 7. Nightly jobs
-    if a.with_cron and not shutil.which("crontab"):
-        print("Nightly jobs")
-        say("i", "no crontab on this system (Windows has none), so the nightly jobs were not added")
-    elif a.with_cron:
-        print("Nightly jobs")
-        mkdir(data)
-        add_cron(vault, data, search_py)
 
     if a.with_phone:
         print("Phone vault")

@@ -40,12 +40,13 @@ If you let two agents work together, these rules stop the usual failure, where o
 - **Done means verified by the other.** Each agent runs the tests and reads the other's latest changes before the task counts as done.
 - **Unresolved means written down.** If evidence doesn't settle it, both positions go to you in the summary.
 
-## 4. Fully automatic: ECX
+## 4. With ECX
 
-ECX does all of this for Claude Code and Codex:
+ECX does most of this for Claude Code and Codex:
 
 - **Shared context:** each agent already sees the other's newest messages, so "review what Claude just did" needs no pasting.
+- **Agent mail:** one agent can send the other the diff and the review prompt above directly, and the answer comes back on the same thread.
 - **Tests before done:** neither agent can finish while your tests fail.
-- **`ecx duo "goal"`:** both agents on one branch, a blind planning round first, the evidence rules above built in, and risky actions waiting for your approval. On 6 hard SWE-bench issues it solved 3, against 2 for each agent alone ([results](../bench/duo/RESULTS.md)).
+- **The room in the ECX desktop app (coming soon):** Claude, Codex and Antigravity on one goal, a blind planning round first, the evidence rules above built in, and risky actions waiting for your approval. Its first version solved 3 of 6 hard SWE-bench issues, against 2 for each agent alone ([results](../bench/duo/RESULTS.md)). Until it ships, use sections 1 to 3 by hand.
 
 Install: [README](../README.md#install-in-30-seconds). Why two models help: [They fail differently](two-models-fail-differently.md).

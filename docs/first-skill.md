@@ -2,7 +2,7 @@
 
 A skill in ECX is one folder with one `SKILL.md` file in it. No code, no build step. The file tells the agent three things: when to use the skill, what to read or do, and what the answer should look like.
 
-This guide walks through a real one that already ships in this repo: [`/standup`](../skills/standup/SKILL.md). By the end you will know how to write your own, link it into Claude Code and Codex, and test that it actually triggers.
+This guide walks through a real one, `/standup`, which ships in [ecx-personal-os](https://github.com/saksham10arora-dotcom/ecx-personal-os) (the maintainer's own workflow skills). Every part of it is shown below. By the end you will have written your own, linked it into Claude Code and Codex, and tested that it actually triggers.
 
 ## The shape of a skill
 
@@ -14,7 +14,7 @@ skills/
     SKILL.md
 ```
 
-The folder name is the skill name. Keep it short, lowercase, and hyphenated if it needs two words (`video-notes`, not `Video Notes`).
+The folder name is the skill name. Keep it short, lowercase, and hyphenated if it needs two words (`debug-loop`, not `Debug Loop`).
 
 ## Step 1: the frontmatter decides when it fires
 
@@ -138,18 +138,18 @@ mkdir -p daily
 Then, in Claude Code opened in the vault:
 
 ```text
-/standup
+/gratitude
 ```
 
-You should get the `STANDUP:` block with Yesterday, Today, and Blockers, and nothing else. Then try a trigger phrase instead of the slash form:
+You should get the `GRATITUDE:` block with the items from today's note, and nothing else. Then try a trigger phrase instead of the slash form:
 
 ```text
-what are my blockers?
+what went well today?
 ```
 
 If the same format comes back, the description is doing its job. Repeat both checks in Codex. A skill that works in one agent and not the other usually means the installer has not been re-run since you added the folder.
 
-Test the empty case too: rename today's note, run `/standup` again, and check you get "No note for <date>." instead of an invented summary. Put the note back afterwards.
+Test the empty case too: rename today's note, run `/gratitude` again, and check you get "No note for <date> yet." instead of an invented list. Put the note back afterwards.
 
 ## Before you open a PR
 
