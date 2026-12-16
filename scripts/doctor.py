@@ -203,7 +203,8 @@ def run(vault, quick=False):
                   "install the GitHub CLI and run: gh auth login")
         log = os.path.join(HOME, ".vault-sync", "sync.log")
         if os.path.exists(log):
-            last = open(log, errors="replace").read().strip().splitlines()[-1:] or [""]
+            with open(log, encoding="utf-8", errors="replace") as f:
+                last = f.read().strip().splitlines()[-1:] or [""]
             bad = ("CONFLICT", "failed", "skipped", "REFUSED")
             check(not any(w in last[0] for w in bad), f"last sync: {last[0][:60]}", f"read {log}")
         if "phone-vault/sync.sh" in v + " " + c:
