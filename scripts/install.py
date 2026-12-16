@@ -430,7 +430,7 @@ def main():
         if not isinstance(cfg, dict) or not isinstance(cfg.get("mcpServers", {}), dict):
             ap.error(f"{path} must contain a JSON object with an optional mcpServers object")
         servers = cfg.setdefault("mcpServers", {})
-        if "ecx-memory" in servers and servers["ecx-memory"] != mcp_registration:
+        if "ecx-memory" in servers and not ecx_mcp.is_ours(servers["ecx-memory"], ECX, vault):
             ap.error(f"{path} already defines a different ecx-memory server")
         mcp_configs[path] = cfg
     check_json_files([gpath, vpath, cpath, cgpath, cfgp])
@@ -449,10 +449,15 @@ def main():
                 starts = ecx_bridges.gemini_hooks(gemini)
             except (OSError, ValueError) as exc:
                 ap.error(str(exc))
-            if bridge_specs[agent] not in starts:
+            ours = [i for i, entry in enumerate(starts) if ecx_bridges.is_ours(agent, entry, ECX, vault)]
+            if ours:
+                starts[ours[0]] = bridge_specs[agent]   # in place, in case Python's path changed
+                for i in reversed(ours[1:]):
+                    del starts[i]
+            else:
                 starts.append(bridge_specs[agent])
         elif os.path.lexists(path) and (path.is_symlink() or not path.is_file()
-                                       or path.read_text(encoding="utf-8") != bridge_specs[agent]):
+                                       or not ecx_bridges.is_ours(agent, path.read_text(encoding="utf-8"), ECX, vault)):
             ap.error(f"{path} already contains a different hook or plugin")
 
     print(f"\nECX: installing for {a.name}\n  vault: {vault}\n")
@@ -554,9 +559,9 @@ def main():
                     say("!", "Gemini CLI's ecx-context hook is disabled in hooksConfig.disabled. Use /hooks enable ecx-context to enable it.")
         elif DRY:
             say("+", f"would register {agent} in {path}")
-        elif not path.exists():
+        elif not path.exists() or path.read_text(encoding="utf-8") != bridge_specs[agent]:
             path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("x", encoding="utf-8", newline="\n") as f:
+            with path.open("w", encoding="utf-8", newline="\n") as f:
                 f.write(bridge_specs[agent])
             if agent == "cline":
                 path.chmod(0o700)

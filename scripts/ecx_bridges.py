@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
 
@@ -42,6 +43,27 @@ def specs(root, python, vault):
     amp = amp.replace("__ECX_VAULT__", json.dumps(vault))
     return {"gemini": gemini, "copilot": json.dumps(copilot, indent=2) + "\n",
             "cline": cline, "amp": amp}
+
+
+def written_with(agent, content):
+    """The Python path in a bridge: content is the file's text, or the hook entry for Gemini CLI."""
+    if agent == "gemini":
+        command = content["hooks"][0]["command"]
+        return re.match(r'"([^"]+)"|(\S+)', command).group(0).strip('"') if os.name == "nt" else shlex.split(command)[0]
+    if agent == "copilot":
+        return json.loads(content)["hooks"]["sessionStart"][0]["exec"]
+    if agent == "cline":
+        return shlex.split(content.splitlines()[2])[1]
+    return json.loads(re.search(r"^const \[python, .*?\] = (\[.*\]);$", content, re.M).group(1))[0]
+
+
+def is_ours(agent, content, root, vault):
+    """Whether install wrote this bridge for this vault. The Python in it may be another one than today's,
+    for example after an update from 3.12 to 3.13. Everything else has to match."""
+    try:
+        return specs(root, written_with(agent, content), vault)[agent] == content
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+        return False
 
 
 def gemini_hooks(config):

@@ -361,9 +361,8 @@ def remove_vault_mcp(vault, legacy=True):
 
 def remove_mcp(vault):
     """ecx-memory, from every client it is registered in for this vault."""
-    expected = ecx_mcp.registration(ECX, install.PY, vault)
     for path in ecx_mcp.client_paths(HOME):
-        clean_file(path, lambda cfg: ecx_mcp.strip(cfg, expected))
+        clean_file(path, lambda cfg: ecx_mcp.strip(cfg, ECX, vault))
 
 
 def remove_agy():
@@ -375,18 +374,18 @@ def remove_cursor():
 
 
 def remove_bridge(agent, vault):
-    """The Gemini CLI, Copilot CLI, Cline or Amp bridge, only when it is exactly what install wrote."""
+    """The Gemini CLI, Copilot CLI, Cline or Amp bridge, only when install wrote it."""
     path = ecx_bridges.paths(HOME)[agent]
     if not path.is_file() or path.is_symlink():
         return
-    spec = ecx_bridges.specs(ECX, install.PY, vault)[agent]
     if agent == "gemini":
         def strip_gemini(cfg):
             hooks = cfg.get("hooks")
             starts = hooks.get("SessionStart") if isinstance(hooks, dict) else None
-            if not isinstance(starts, list) or spec not in starts:
+            kept = [e for e in starts if not ecx_bridges.is_ours(agent, e, ECX, vault)] if isinstance(starts, list) else starts
+            if kept == starts:
                 return []
-            starts.remove(spec)
+            starts[:] = kept
             if not starts:
                 del hooks["SessionStart"]
             if not hooks:
@@ -394,7 +393,7 @@ def remove_bridge(agent, vault):
             return ["ECX Gemini context hook"]
 
         clean_file(str(path), strip_gemini)
-    elif path.read_text(encoding="utf-8", errors="replace") == spec:
+    elif ecx_bridges.is_ours(agent, path.read_text(encoding="utf-8", errors="replace"), ECX, vault):
         if DRY:
             say("-", f"would remove {path}")
         else:
