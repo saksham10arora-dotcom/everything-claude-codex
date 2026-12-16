@@ -7,7 +7,7 @@
 
 ## Strongest signals
 <!-- 3 to 5 real proof points (a shipped project with a number, a ranking, a result).
-     /outreach, /email and /resume pick the most relevant one for each person. -->
+     Agents use them when they write about you or your work. -->
 -
 
 ## Tracks
@@ -24,5 +24,5 @@
 1.
 
 ## Hard rules
-<!-- Things every agent must never do, e.g. "never edit resume.tex without asking". -->
+<!-- Things every agent must never do, e.g. "never push to main without asking". -->
 -

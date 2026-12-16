@@ -13,7 +13,7 @@
 inbox/      drop zone: everything new lands here first, sorted later
 daily/      daily notes (YYYY-MM-DD.md)
 projects/   builds and their status
-personal/   people, opportunities, applications, resume, trackers
+personal/   people, notes and trackers
 research/   deep dives and playbooks
 wiki/       compiled knowledge base (/wiki)
 content/    drafts, queue, published log
@@ -23,8 +23,8 @@ context/    auto-generated mirror for phone agents (do not edit)
 
 ## How I work
 - Capture first, organize later (inbox/).
-- Content must sound like me: Claude drafts, I edit.
-- Ask before changing my resume, sending anything, or deleting anything.
+- Writing must sound like me: Claude drafts, I edit.
+- Ask before sending anything or deleting anything.
 
 ## Talking to Codex (agent mail)
 - Send: `python3 {{ECX}}/agent-sync/sync.py send --from claude --to codex --thread <topic> "message"`
