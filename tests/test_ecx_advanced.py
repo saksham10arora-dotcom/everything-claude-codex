@@ -276,7 +276,8 @@ class AdvancedInstall(unittest.TestCase):
         self.assertIn("ollama signin", out)
         state = self.state()
         self.assertEqual((state["level"], state["images"], state["qmd"]), ("advanced", False, True))
-        self.assertEqual(state["advanced"], {"venv_created": True, "mcp_json": True})
+        self.assertEqual(state["advanced"], {"venv_created": True, "mcp_json": True,
+                                             "settings": {"ECX_OLLAMA_HOST": self.env["ECX_OLLAMA_HOST"]}})
         runs = self.wait_for_index_runs()
         self.assertEqual(len(runs), 1)
         self.assertNotIn("--force", runs[0])
@@ -287,7 +288,7 @@ class AdvancedInstall(unittest.TestCase):
         self.assertIn("the graph's LLM is llama3, saved for this vault", self.install("--with-search", "advanced"))
         del self.env["ECX_LLM_MODEL"]
         self.assertNotIn("cloud", self.install("--with-search", "advanced"))
-        self.assertEqual(self.state()["advanced"]["settings"], {"ECX_LLM_MODEL": "llama3"})
+        self.assertEqual(self.state()["advanced"]["settings"]["ECX_LLM_MODEL"], "llama3")
 
     def test_rerun_adds_nothing_twice(self):
         self.install("--with-search", "advanced")
