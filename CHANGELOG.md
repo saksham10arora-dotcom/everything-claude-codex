@@ -11,7 +11,7 @@ Everything merged since 1.1.0. ECX is now the engine only: shared memory for eve
 ### Removed
 - duo and `ecx duo`. It moves into the ECX desktop app, which isn't out yet. `ecx duo` prints where it went, and the benchmark results stay in `bench/duo/RESULTS.md` [#197].
 - The skills `/daily`, `/weekly`, `/standup`, `/inbox`, `/wiki`, `/wiki-health`, `/summary`, `/project`, `/tldr` and `/video-notes`, and the career and content skills (`/opps`, `/outreach`, `/email`, `/content`, `/brand`, `/resume` and `/money`). They live in [ecx-personal-os](https://github.com/saksham10arora-dotcom/ecx-personal-os) now [#192] [#197].
-- The old vault search (`vault-search/`), the nightly jobs and `watch-notes/`. `--with-cron` is ignored with a note [#197].
+- The nightly jobs and `watch-notes/`. `--with-cron` is ignored with a note [#197]. The `vault-search/` folder is gone too: its search is now `--with-search advanced` (see Added).
 - The hooks `ai_tell_guard`, `inbox_nudge.sh`, `archive_now.sh` and `auto_allow_reads.py` [#197].
 
 ### Added
@@ -22,6 +22,7 @@ Everything merged since 1.1.0. ECX is now the engine only: shared memory for eve
 - Bridges for Gemini CLI, Copilot CLI, Cline and Amp: they see recent turns and mail [#193].
 - `--with-mcp`: a memory server for Cursor, Windsurf and Claude Desktop [#194].
 - `--with-search keyword|smart`: vault search with [qmd](https://github.com/tobi/qmd). It installs qmd if it's missing, and `smart` also downloads its models [#198].
+- `--with-search advanced`: search by meaning and a graph of how your notes relate, with ChromaDB, LightRAG and Ollama. `--with-advanced-images` adds images and PDFs. It needs Python 3.10 and about 480 MB, and uses an Ollama cloud model for the graph unless you set `ECX_LLM_MODEL` to a local one [#208].
 - `scripts/ecx_setup.py`: setup in steps another program can read, for the desktop app. It can prepare phone sync with a private GitHub repo [#196] [#198], show which parts are installed, and remove one part at a time [#200].
 - The danger guard asks before commands that delete cloud or Kubernetes resources, wipe a database, remove Docker volumes, or delete folders the Windows way (`rmdir /s`, `Remove-Item -Recurse`). `bench/guard` measures it on a public set of incidents: it stops 50 of 50 destructive commands, up from 24 [#173] [#179].
 - The danger guard keeps a log of the commands it blocks or asks about in `~/.ecx/guard.jsonl`, on your computer only. `ECX_GUARD_LOG` moves it [#199].
@@ -297,3 +298,4 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#198]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/198
 [#199]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/199
 [#200]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/200
+[#208]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/208
