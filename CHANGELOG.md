@@ -4,6 +4,27 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 
 ## Unreleased
 
+ECX is now a clean engine: shared memory for every coding agent, the danger guard, agent mail, the bridges, the memory MCP server, the phone vault and ten core skills. Re-run `./install.sh` after pulling: it cleans up what older versions installed.
+
+### Added
+- Memory levels: `--with-search keyword|smart` sets up [qmd](https://github.com/tobi/qmd) search over the vault (installs qmd with npm or Bun if missing, adds the `ecx-vault` collection, registers qmd's MCP server for Claude Code and Codex; `smart` runs `qmd embed` in the background), and `ecx_setup.py --search` passes it on. A bare `--with-search` means `keyword`. Uninstall removes only what ECX added and leaves qmd installed; doctor checks qmd and the collection when search is on. One-step phone setup: `ecx_setup.py --phone` makes the vault a git repo on `master` with a first commit and a `.gitignore` for local clutter and secrets, creates a private GitHub repo with `gh` when there is no `origin`, and refuses phone sync when `origin` is not private (events `needs_gh`, `needs_login`, `public_remote`).
+
+- The danger guard now keeps a local log of every command it blocks or asks about at `~/.ecx/guard.jsonl` (time, decision, reason, folder, command with tokens and passwords masked; rotates at 1 MB). Set `ECX_GUARD_LOG` to move it.
+
+### Removed
+- duo and `ecx duo`. The multi-agent room moves into the ECX desktop app (coming soon); `bench/duo/RESULTS.md` stays as the published record. `ecx duo` now prints where it went.
+- The personal OS pack (`packs/personal-os`, `--with-personal-os`) and the skills `daily`, `weekly`, `standup`, `inbox`, `wiki`, `wiki-health`, `summary`, `project`, `tldr` and `video-notes`. The maintainer's personal workflow now lives in [ecx-personal-os](https://github.com/saksham10arora-dotcom/ecx-personal-os).
+- Vault search (`vault-search/`, `--with-search`), the nightly jobs (`jobs/`, `--with-cron`) and `watch-notes/`.
+- The hooks `ai_tell_guard`, `inbox_nudge.sh`, `archive_now.sh` and `auto_allow_reads.py`.
+- `docs/superpowers/` and `AUDIT_REPORT.md`.
+
+### Changed
+- Every install now removes what older versions added and this one no longer ships: hooks that run a retired script (from `~/.claude/settings.json`, the vault's `.claude/settings.json` and both Codex hooks files), the generated vault search servers in the vault's `.mcp.json`, the nightly crontab lines for this vault, and broken skill links into the ECX checkout. Each removal is printed, and `--dry-run` shows them first.
+- `--with-cron` and `--with-personal-os` are ignored with a note instead of failing, so old install commands keep working. (`--with-search` is live again, now for qmd search.)
+- Uninstall still removes all of the retired pieces from older installs.
+- doctor drops the search, nightly job, inbox nudge, session archive and read auto-allow checks, and warns while retired hooks or links remain ("re-run install to clean up").
+- README rewritten around the engine, with a table of what the repo does on its own and what the desktop app adds.
+
 ## 1.1.0 (2026-12-12)
 
 Everything merged since 1.0.0.
