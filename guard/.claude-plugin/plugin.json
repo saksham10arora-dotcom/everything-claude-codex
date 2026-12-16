@@ -1,0 +1,20 @@
+{
+  "name": "ecx-guard",
+  "displayName": "ECX guard",
+  "description": "The ECX danger guard on its own: blocks commands that would wipe a disk or your home folder, and asks before force pushes, recursive deletes, discarding uncommitted work, and cloud or database wipes. Caught 50 of 50 destructive commands in a public incident set.",
+  "version": "1.2.0",
+  "author": {
+    "name": "Saksham Arora",
+    "url": "https://github.com/saksham10arora-dotcom"
+  },
+  "homepage": "https://github.com/saksham10arora-dotcom/everything-claude-codex",
+  "repository": "https://github.com/saksham10arora-dotcom/everything-claude-codex",
+  "license": "MIT",
+  "keywords": [
+    "claude-code",
+    "safety",
+    "guard",
+    "hooks",
+    "destructive-commands"
+  ]
+}

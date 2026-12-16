@@ -6,6 +6,7 @@
   <a href="https://github.com/saksham10arora-dotcom/everything-claude-codex/stargazers"><img src="https://img.shields.io/github/stars/saksham10arora-dotcom/everything-claude-codex?style=flat&color=c2a4ff" alt="Star 数量" /></a>
   <a href="https://github.com/saksham10arora-dotcom/everything-claude-codex/actions/workflows/test.yml"><img src="https://github.com/saksham10arora-dotcom/everything-claude-codex/actions/workflows/test.yml/badge.svg" alt="测试" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT 许可证" /></a>
+  <a href="https://claude.ai/plugins/id/2c8401dd-9c00-44a9-a6ad-5a3643bd47d3%40anthropic-plugin-directory?via=directory"><img src="https://img.shields.io/badge/Claude%20plugin%20directory-listed-e8835f" alt="Listed in the Claude plugin directory" /></a>
   <img src="https://img.shields.io/badge/Claude%20Code-supported-e8835f" alt="Claude Code" />
   <img src="https://img.shields.io/badge/Codex-supported-8f73e6" alt="Codex" />
   <img src="https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white" alt="Python 3.9+" />
@@ -16,15 +17,15 @@
 
 # ECX: everything claude codex
 
-![通过语音告诉 Codex 一个暗号，一分钟后无需读取任何文件直接询问 Claude，它就能心领神会](assets/demo-agent-sync.png)
+<p align="center"><b>支持</b>电脑上的 Claude Code、Codex、Antigravity、Cursor 和 OpenCode，以及手机上的 Claude（Duet）、ChatGPT（Dots）和 Meta AI（Muse）。</p>
 
-<sub><b>真实录制，未经剪辑。</b>通过语音告诉 Codex 一个暗号。一分钟后 Claude 无需读取任何文件便能知晓。</sub>
+<p align="center"><img src="assets/demo.gif" alt="28 秒演示：暗号从 Codex 传递到 Claude，duo 进行盲审规划且表现超越单一 Agent，防护拦截 rm -rf ~" width="100%" /></p>
 
-**Claude Code 与 Codex，像一个团队般协同工作。** 来自两家不同实验室的两个 Agent 共享同一份记忆，并能查看彼此的最新消息。你可以在其中一个 Agent 中开启任务，并在另一个中完成，无需重复解释任何内容。围绕这个团队：每次会话启动时都已对你有所了解，你的笔记支持语义搜索，系统会在工具损坏前自行检查，合上笔记本后依然可以在手机端继续工作。
+<sub>通过语音告诉 Codex 的暗号，一分钟后 Claude 无需读取任何文件便能知晓；duo 盲审规划，表现超越单一 Agent；防护拦截 <code>rm -rf ~</code>。</sub>
 
-这不是一个单纯的 skills pack。它可以与 Superpowers 等扩展包协同运行，而不是取而代之。
+**让你使用的每一个编程 Agent 共享同一份记忆。** Claude Code 与 Codex 共享同一份记忆，并能查看彼此的最新消息，你可以在其中一个中开启任务，在另一个中完成，无需重复解释。Cursor、Antigravity 和 OpenCode 通过桥接加入。每次会话启动时都已了解你和你的项目，高危命令防护会在破坏性命令执行前将其拦截，你的笔记支持语义搜索，合上笔记本后依然可以在手机端继续工作。
 
-由 3 届黑客松冠军 [@nerfsaksham](https://x.com/nerfsaksham) 构建，并在 6 个月中每天经受实战检验。它是 37 个已交付项目背后的工作流配置。30 秒即可完成安装。
+这不是一个单纯的 skills pack。它可以与 Superpowers 等扩展包协同运行，而不是取而代之。30 秒即可完成安装。
 
 ```text
 you talk to either agent  ->  both remember  ->  your notes answer  ->  your phone keeps going
@@ -39,8 +40,6 @@ you talk to either agent  ->  both remember  ->  your notes answer  ->  your pho
 | 手机访问 | **1 个仓库** | 以你的 GitHub 私有仓库为桥梁。无需自建服务器，无需安装新 App |
 | 健康检查 | **16+ 项** | `doctor` 在每次会话启动时检查各个部件，并给出精准的修复方案 |
 | 测试 | **300+ 项** | Hooks、安装程序、doctor 与 duo 均针对真实的 Claude Code payload 进行测试，覆盖 macOS、Linux 与 Windows |
-
-<p align="center"><img src="assets/demo.gif" alt="28 秒演示：暗号从 Codex 传递到 Claude，duo 进行盲审规划且表现超越单一 Agent，防护拦截 rm -rf ~" width="100%" /></p>
 
 ## 实测表现
 
@@ -65,6 +64,14 @@ codex plugin add ecx@ecx
 
 然后让 Codex 执行 “set up ECX”。
 
+**只想要高危命令防护？** 在 Claude Code 中一行安装，不安装其他任何内容：
+
+```text
+/plugin install ecx-guard --marketplace saksham10arora-dotcom/everything-claude-codex
+```
+
+ECX 也已上架 [Claude 官方插件目录](https://claude.ai/plugins/id/2c8401dd-9c00-44a9-a6ad-5a3643bd47d3%40anthropic-plugin-directory?via=directory)，其中的 `/ecx:setup` 会引导你按照这里的步骤安装。
+
 **或者在终端中执行：**
 
 ```bash
@@ -73,6 +80,8 @@ cd ~/ecx && ./install.sh
 ```
 
 它会询问三个问题（你的笔记存放在何处、你的名字、以及是否将你的安装加入公开统计），随后自动连接所有组件。脚本支持安全地重复运行，绝不会覆盖你的文件，并会对涉及的每个配置文件进行备份。
+
+想从小处开始？`./install.sh --core` 只安装共享记忆、agent-sync、高危命令防护和 `/boot`。之后再次运行 `./install.sh` 即可添加其余部分。
 
 想要安装完整全栈功能？
 
@@ -347,6 +356,8 @@ codex plugin marketplace add obsidianmd/obsidian-skills   # then install Obsidia
 希望为整个团队部署 ECX：统一共享 vault、Claude 与 Codex 互相交接工作、定制专属 skills 和 hooks？我们为小型团队提供付费配置支持。[在 X 上联系 @nerfsaksham](https://x.com/nerfsaksham) 或[提交 Issue](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/new?title=Team%20setup)，注明你的团队规模以及所使用的工具。
 
 ## 维护者
+
+由 3 届黑客松冠军 [@nerfsaksham](https://x.com/nerfsaksham) 构建并每天使用 6 个月，是 37 个已交付项目背后的工作流配置。
 
 维护者：Saksham Arora ([@saksham10arora-dotcom](https://github.com/saksham10arora-dotcom)), Akshat Bhaskar ([@aksbhaskar](https://github.com/aksbhaskar))
 
