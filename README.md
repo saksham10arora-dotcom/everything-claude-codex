@@ -134,6 +134,7 @@ cd ~/ecx && ./install.sh
 - `--with-cron` adds nothing: Windows has no cron. Schedule the nightly scripts with Task Scheduler if you want them ([#106](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/106) would do it for you).
 - The watchdog's `launchd` service is macOS-only ([#107](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/107)).
 - duo links Codex's `auth.json` into its own Codex home with a symlink, which needs Developer Mode or admin rights on Windows ([#108](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/108)).
+- In Codex, the hooks for agent-sync and doctor don't start on Windows yet ([#181](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/181)). In Claude Code both work.
 - Phone sync (`--with-phone`) copies your session summaries and Claude's memory into the vault repo with `rsync`, which Git for Windows doesn't include. Without it, your notes still sync, but those two folders don't.
 - Hooks start Git Bash and Python on every call, which takes about 0.25 s on Windows.
 

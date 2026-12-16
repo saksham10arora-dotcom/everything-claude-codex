@@ -134,6 +134,7 @@ cd ~/ecx && ./install.sh
 - `--with-cron` 不会添加任何内容：Windows 没有 cron。如果你需要运行夜间脚本，可以通过任务计划程序进行定时调度（[#106](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/106) 会实现此功能的自动化）。
 - watchdog 的 `launchd` 服务仅支持 macOS（[#107](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/107)）。
 - duo 会通过软链接将 Codex 的 `auth.json` 链接到其专属的 Codex home 目录下，这在 Windows 上需要开发者模式或管理员权限（[#108](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/108)）。
+- 在 Windows 上，Codex 暂时还无法启动 agent-sync 和 doctor 的 hook（[#181](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/181)）。在 Claude Code 中两者均可正常工作。
 - 手机同步（`--with-phone`）使用 `rsync` 将你的会话总结和 Claude 的记忆同步到 vault 仓库中，而 Git for Windows 不包含 `rsync`。若缺少该命令，你的笔记依然会同步，但这两个文件夹不会同步。
 - Hooks 在每次调用时都会启动 Git Bash 和 Python，在 Windows 上大约需要 0.25 秒。
 
