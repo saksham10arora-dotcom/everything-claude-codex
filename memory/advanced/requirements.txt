@@ -1,0 +1,9 @@
+# Advanced memory: semantic search (ChromaDB) and the knowledge graph (LightRAG through Ollama).
+# Installed into ~/.ecx/venv by: python3 scripts/install.py --with-search advanced
+# No torch here: ChromaDB embeds with its built-in ONNX all-MiniLM-L6-v2.
+# About 480 MB on disk once installed (about 105 packages, measured on macOS arm64).
+chromadb>=1.5
+lightrag-hku>=1.4.16
+ollama>=0.4
+aiohttp>=3.9
+numpy>=1.26

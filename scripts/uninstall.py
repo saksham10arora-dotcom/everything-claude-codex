@@ -8,6 +8,9 @@
     retired hooks and the personal OS pack's skill links
   - qmd search (--with-search): the qmd MCP entries ECX added (the vault's .mcp.json and its
     block in ~/.codex/config.toml) and the ecx-vault collection. qmd itself stays installed.
+  - advanced search (--with-search advanced): the ecx-vault-search MCP entries ECX added, the
+    re-index hook, this vault's index in ~/.ecx/indexes, and ~/.ecx/venv only if ECX created it
+    and no other vault still uses it. Ollama and its models stay installed.
   - the Antigravity, Cursor and OpenCode bridges (--with-agy / --with-cursor / --with-opencode)
   - settings files ECX created from nothing, once nothing else is left in them
   - the skill links that point into this repo (skills you added yourself stay)
@@ -28,8 +31,9 @@ import stat
 import subprocess
 
 if __package__:
-    from . import ecx_legacy, ecx_mcp, ecx_qmd, install
+    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_qmd, install
 else:
+    import ecx_advanced
     import ecx_legacy
     import ecx_mcp
     import ecx_qmd
@@ -291,18 +295,51 @@ def remove_cron(vault):
         install.write_crontab(cur, updated)
 
 
+def remove_tree(path, what):
+    if not os.path.isdir(path):
+        return
+    if DRY:
+        say("-", f"would remove {what} {short(path)}")
+        return
+    shutil.rmtree(path, ignore_errors=True)
+    say("-", f"removed {what} {short(path)}")
+
+
+def remove_advanced(vault):
+    """This vault's advanced search index, and the venv and logs when ECX made the venv and no
+    other vault still uses advanced search. Notes in the vault are never touched."""
+    state = ecx_qmd.vault_state(HOME, vault) or {}
+    remove_tree(ecx_advanced.index_dir(HOME, vault), "the advanced search index")
+    if "advanced" not in state:
+        return
+    others = [v for v, e in ecx_qmd.load_state(HOME).items() if v != vault and isinstance(e, dict) and "advanced" in e]
+    if others:
+        say("i", f"{short(ecx_advanced.venv_dir(HOME))} stays: another vault still uses advanced search")
+        return
+    if state["advanced"].get("venv_created"):
+        remove_tree(ecx_advanced.venv_dir(HOME), "the advanced search environment")
+    else:
+        say("i", f"{short(ecx_advanced.venv_dir(HOME))} stays: it was there before ECX")
+    for log in (ecx_advanced.index_log(HOME), ecx_advanced.install_log(HOME)):
+        if os.path.isfile(log):
+            if not DRY:
+                os.remove(log)
+            say("-", f"{'would remove' if DRY else 'removed'} {short(log)}")
+
+
 def remove_search(vault):
-    """Codex's qmd block (only the exact block install appended) and the ecx-vault collection,
-    for a vault that had search on. qmd itself is never uninstalled."""
+    """Codex's qmd and advanced search blocks (only the blocks install appended), the advanced
+    search data and the ecx-vault collection, for a vault that had search on. qmd and Ollama
+    themselves are never uninstalled."""
     tpath = os.path.join(HOME, ".codex", "config.toml")
     if os.path.isfile(tpath):
         with open(tpath, encoding="utf-8") as f:
             text = f.read()
-        new = ecx_qmd.codex_remove(text)
+        new = ecx_advanced.codex_remove(ecx_qmd.codex_remove(text))
         if new != text:
             created = os.path.exists(tpath + ".ecx-new")
             if DRY:
-                say("~", f"would take the qmd search server out of {short(tpath)}")
+                say("~", f"would take the ECX search servers out of {short(tpath)}")
             elif created and not new.strip():
                 os.remove(tpath)
                 os.remove(tpath + ".ecx-new")
@@ -310,7 +347,8 @@ def remove_search(vault):
             else:
                 with open(tpath, "w", encoding="utf-8") as f:
                     f.write(new)
-                say("~", f"took the qmd search server out of {short(tpath)}")
+                say("~", f"took the ECX search servers out of {short(tpath)}")
+    remove_advanced(vault)
     if ecx_qmd.vault_state(HOME, vault) is None:
         return
     qmd = shutil.which("qmd")
@@ -352,11 +390,25 @@ def remove_phone(vault):
 
 
 def remove_vault_mcp(vault, legacy=True):
-    """The qmd entry ECX added to the vault's .mcp.json (and with legacy, the retired search servers)."""
-    added_qmd = bool((ecx_qmd.vault_state(HOME, vault) or {}).get("mcp_json"))
+    """The qmd and advanced search entries ECX added to the vault's .mcp.json (and with legacy,
+    the retired search servers)."""
+    search = ecx_qmd.vault_state(HOME, vault) or {}
+    added_qmd = bool(search.get("mcp_json"))
+    added_adv = bool((search.get("advanced") or {}).get("mcp_json"))
+    adv_reg = ecx_advanced.registration(HOME, vault, ECX)
     clean_file(os.path.join(vault, ".mcp.json"),
                lambda cfg: (ecx_legacy.strip_search(cfg, HOME, vault) if legacy else [])
-               + (ecx_qmd.mcp_strip(cfg) if added_qmd else []))
+               + (ecx_qmd.mcp_strip(cfg) if added_qmd else [])
+               + (ecx_advanced.mcp_strip(cfg, adv_reg) if added_adv else []))
+
+
+def is_reindex(command):
+    return "scripts/ecx_advanced.py" in str(command or "").replace("\\", "/")
+
+
+def strip_reindex(cfg):
+    n = strip_hooks(cfg, is_reindex)
+    return ["advanced search re-index hook"] if n else []
 
 
 def remove_mcp(vault):
@@ -478,6 +530,7 @@ def remove_personal_os():
 
 def remove_search_part(vault):
     remove_vault_mcp(vault, legacy=False)
+    clean_file(os.path.join(vault, ".claude", "settings.json"), strip_reindex)
     remove_search(vault)
 
 
