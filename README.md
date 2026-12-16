@@ -17,9 +17,9 @@
 
 # ECX: everything claude codex
 
-![Tell Codex a codeword by voice, ask Claude a minute later without reading any file, and it knows](assets/demo-agent-sync.png)
+<p align="center"><img src="assets/demo.gif" alt="A 28-second tour: a codeword passes from Codex to Claude, duo plans blind and beats either agent alone, and the guard blocks rm -rf ~" width="100%" /></p>
 
-<sub><b>Real, unedited.</b> A codeword told to Codex by voice. A minute later Claude knows it, without reading a single file.</sub>
+<sub>A codeword told to Codex by voice reaches Claude a minute later without any file being read, duo plans blind and beats either agent alone, and the guard blocks <code>rm -rf ~</code>.</sub>
 
 **Claude Code and Codex, working as one team.** Two agents from two different labs share one memory and see each other's latest messages, so you can start a task in one and finish it in the other without explaining anything twice. Around that team: every session starts already knowing you, your notes are searchable by meaning, the setup checks its own tools before they break, and it keeps working from your phone with your laptop shut.
 
@@ -40,8 +40,6 @@ you talk to either agent  ->  both remember  ->  your notes answer  ->  your pho
 | Phone access | **1 repo** | Your private GitHub repo is the bridge. No server, no new app |
 | Health checks | **16+** | `doctor` checks every part at the start of every session and tells you the exact fix |
 | Tests | **300+** | Hooks, installer, doctor and duo tested against the real Claude Code payload, on macOS, Linux and Windows |
-
-<p align="center"><img src="assets/demo.gif" alt="A 28-second tour: a codeword passes from Codex to Claude, duo plans blind and beats either agent alone, and the guard blocks rm -rf ~" width="100%" /></p>
 
 ## Measured
 
