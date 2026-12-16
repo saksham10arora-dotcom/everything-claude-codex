@@ -251,8 +251,9 @@ def points_into_ecx(link):
     if raw.startswith("\\\\?\\"):   # Windows reports links with a \\?\\ prefix
         raw = raw[4:]
     target = os.path.normcase(os.path.abspath(raw))
-    skills = os.path.normcase(os.path.abspath(os.path.join(ECX, "skills")))
-    return os.path.dirname(target) == skills
+    homes = {os.path.normcase(os.path.abspath(os.path.join(ECX, *parts)))
+             for parts in (("skills",), ("packs", "personal-os", "skills"))}
+    return os.path.dirname(target) in homes
 
 
 def remove_link(link):
