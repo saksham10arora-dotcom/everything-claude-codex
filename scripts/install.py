@@ -20,9 +20,8 @@ import sys
 import urllib.request
 
 if __package__:
-    from . import ecx_bridges, ecx_search
+    from . import ecx_search
 else:
-    import ecx_bridges
     import ecx_search
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -34,6 +33,11 @@ PY = sys.executable
 PYTHON = "python" if os.name == "nt" else "python3"
 DRY = False   # set by --dry-run: report every change, make none
 VAULT_DIRS = ["inbox", "daily", "projects", "personal", "research", "wiki", "content", "archive", ".remember", "agents"]
+
+if __package__:
+    from . import ecx_bridges
+else:
+    import ecx_bridges
 
 
 # Optional pack: the maker's own career and content skills, linked only with --with-personal-os
@@ -408,6 +412,21 @@ def main():
 
     # Antigravity, Cursor and OpenCode: no per-message hook, so a bridge hands them the
     # newest Claude/Codex turns and their agent mail (agent-sync/ecx_bridge.py)
+    for agent in requested_bridges:
+        path = bridge_paths[agent]
+        if agent == "gemini":
+            save_json(str(path), gemini)
+        elif DRY:
+            say("+", f"would register {agent} in {path}")
+        elif not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("x", encoding="utf-8", newline="\n") as f:
+                f.write(bridge_specs[agent])
+            if agent == "cline":
+                path.chmod(0o700)
+        if not DRY:
+            say("+", f"{agent} context bridge registered in {path}")
+
     if a.with_agy or a.with_cursor or a.with_opencode:
         print("Other agents")
         # no VAR=value prefix: these tools may run the command without a shell. The bridge
@@ -445,21 +464,6 @@ def main():
             with open(opath, "w") as f:
                 f.write(plugin)
             say("+", "OpenCode: plugin in ~/.config/opencode/plugin/ecx.js (mail name: opencode)")
-
-    for agent in requested_bridges:
-        path = bridge_paths[agent]
-        if agent == "gemini":
-            save_json(str(path), gemini)
-        elif DRY:
-            say("+", f"would register {agent} in {path}")
-        elif not path.exists():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("x", encoding="utf-8", newline="\n") as f:
-                f.write(bridge_specs[agent])
-            if agent == "cline":
-                path.chmod(0o700)
-        if not DRY:
-            say("+", f"{agent} context bridge registered in {path}")
 
     # agent mail renders to a markdown file you can read
     mkdir(os.path.join(HOME, ".agent-sync"))
