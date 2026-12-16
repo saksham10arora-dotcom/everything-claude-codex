@@ -4,8 +4,8 @@
     python3 scripts/doctor.py --vault ~/vault
     python3 scripts/doctor.py --vault ~/vault --hook    (SessionStart: silent when healthy)
 
-Exists because silent failure is the real enemy: a nightly index job once
-failed 120 nights in a row without anyone noticing. Run this, or let /daily do it.
+Exists because silent failure is the real enemy: a nightly job once failed 120
+nights in a row without anyone noticing. Run this any time, or let /boot do it.
 Installed as a SessionStart hook for Claude Code and Codex, it runs quietly at the
 start of every session and only speaks up when something is broken.
 """
@@ -14,17 +14,16 @@ import contextlib
 import io
 import json
 import os
-import re
 import shutil
-import socket
 import subprocess
 import sys
-import time
 
 if __package__:
-    from . import ecx_search
+    from . import ecx_legacy, ecx_mcp, ecx_qmd
 else:
-    import ecx_search
+    import ecx_legacy
+    import ecx_mcp
+    import ecx_qmd
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
@@ -57,25 +56,6 @@ def load(path):
 
 def commands(cfg):
     return [h.get("command", "") for groups in cfg.get("hooks", {}).values() for g in groups for h in g.get("hooks", [])]
-
-
-def port_open(port):
-    try:
-        with socket.create_connection(("127.0.0.1", port), timeout=0.5):
-            return True
-    except OSError:
-        return False
-
-
-def last_update(path):
-    """(days since the newest file changed, a readable timestamp), or (None, None) if empty."""
-    newest = 0
-    for d, _, files in os.walk(path):
-        for f in files:
-            newest = max(newest, os.path.getmtime(os.path.join(d, f)))
-    if not newest:
-        return None, None
-    return (time.time() - newest) / 86400, time.strftime("%d %b %H:%M", time.localtime(newest))
 
 
 def session_start(vault):
@@ -136,8 +116,18 @@ def main():
 
 def run(vault, quick=False):
     """Every check. quick skips the ones that go over the network (for the session-start hook)."""
-    data = ecx_search.data_dir(HOME, vault)
     print("Core")
+    for path in ecx_mcp.client_paths(HOME):
+        try:
+            with open(path, encoding="utf-8") as f:
+                entry = ecx_mcp.server(json.load(f))
+        except (OSError, ValueError):
+            continue
+        if entry == ecx_mcp.registration(ECX, sys.executable, vault):
+            script = entry["args"][0]
+            check(os.path.isfile(script) and os.path.isfile(entry["command"]),
+                  f"ecx-memory registered in {path}", "run scripts/install.py --with-mcp")
+
     check(sys.version_info >= (3, 9), f"python {sys.version.split()[0]}", "install Python 3.9+")
     check(shutil.which("git") is not None, "git", "install git")
     check(os.path.isfile(os.path.join(vault, ".remember", "hot.md")), "hot.md (who you are, right now)", "run scripts/install.py")
@@ -147,66 +137,46 @@ def run(vault, quick=False):
 
     print("Hooks")
     g = " ".join(commands(load(os.path.join(HOME, ".claude", "settings.json"))))
-    for script in ("guard_dangerous.py", "mcp_health.py", "usage_tracker.py", "notify_done.py", "auto_allow_reads.py",
-                   "tests_before_done.py"):
+    for script in ("guard_dangerous.py", "mcp_health.py", "usage_tracker.py", "notify_done.py", "tests_before_done.py"):
         check(script in g, f"global: {script}", "run scripts/install.py")
     v = " ".join(commands(load(os.path.join(vault, ".claude", "settings.json"))))
-    for script, label in (("session_context.sh", "session context"), ("inbox_nudge.sh", "inbox nudge"), ("inject --me claude", "agent-sync"),
-                          ("archive_now.sh", "session archive"), ("update_hot.py", "hot.md refresh after /compact"),
-                          ("doctor.py", "session-start doctor")):
+    for script, label in (("session_context.sh", "session context"), ("inject --me claude", "agent-sync"),
+                          ("update_hot.py", "hot.md refresh after /compact"), ("doctor.py", "session-start doctor")):
         check(script in v, f"vault: {label}", "run scripts/install.py")
     c = " ".join(commands(load(os.path.join(vault, ".codex", "hooks.json"))))
     check("--me codex" in c, "Codex: agent-sync", "run scripts/install.py, then in Codex: /hooks, press t")
     cg = " ".join(commands(load(os.path.join(HOME, ".codex", "hooks.json"))))
     check("tests_before_done.py" in cg, "Codex: tests before done", "run scripts/install.py, then in Codex: /hooks, press t")
 
-    print("Vault search")
+    search = ecx_qmd.vault_state(HOME, vault)
+    if search:
+        print("Search")
+        qmd = shutil.which("qmd")
+        check(qmd is not None, "qmd on PATH (vault search)",
+              f"install it with: npm install -g {ecx_qmd.PACKAGE}, then re-run ./install.sh --with-search")
+        if qmd:
+            present = ecx_qmd.has_collection(qmd, timeout=8)
+            if present is None:
+                warn("qmd did not list its collections", "run: qmd collection list")
+            else:
+                check(present, f"qmd collection {ecx_qmd.COLLECTION}",
+                      f"re-run ./install.sh --vault {json.dumps(vault)} --with-search {search.get('level', 'keyword')}")
+
+    print("Retired parts")
+    settings = [os.path.join(HOME, ".claude", "settings.json"), os.path.join(vault, ".claude", "settings.json"),
+                os.path.join(vault, ".codex", "hooks.json"), os.path.join(HOME, ".codex", "hooks.json")]
+    left = [p for p in settings if ecx_legacy.retired_hooks(load(p))]
     mcp = load(os.path.join(vault, ".mcp.json"))
-    servers = mcp.get("mcpServers") if isinstance(mcp, dict) else None
-    servers = servers if isinstance(servers, dict) else {}
-    venv = ecx_search.interpreter(HOME)
-    managed = [name for name, script in ecx_search.SERVERS.items()
-               if ecx_search.generated(servers.get(name), script, HOME, vault)]
-    fix = f"{PYTHON} scripts/install.py --with-search --vault {json.dumps(vault)}"
-    if not managed:
-        warn("search stack not installed for this vault", f"optional: {fix}")
+    if ecx_legacy.strip_search(mcp if isinstance(mcp, dict) else {}, HOME, vault):
+        left.append(os.path.join(vault, ".mcp.json"))
+    links = ecx_legacy.dangling_links([os.path.join(HOME, ".claude", "skills"), os.path.join(HOME, ".agents", "skills")], ECX)
+    if left or links:
+        where = ", ".join(p.replace(HOME, "~") for p in left)
+        warn("retired hooks or links from an older ECX remain" + (f" in {where}" if where else "")
+             + (f" ({len(links)} broken skill link{'s' if len(links) != 1 else ''})" if links else ""),
+             "re-run install to clean up: ./install.sh --vault " + json.dumps(vault))
     else:
-        ready = os.path.isfile(venv) and all(servers[name]["command"] == venv for name in managed)
-        check(ready and ecx_search.SERVERS.keys() <= servers.keys(), "MCP servers registered", fix)
-    if managed and os.path.isfile(venv):
-        for name, sub in (("meaning index (ChromaDB)", "chroma_db"), ("relationship graph (LightRAG)", "lightrag_db")):
-            age, when = last_update(os.path.join(data, sub))
-            check(age is not None and age < 2, f"{name}" + (f", updated {age:.1f} days ago ({when})" if age is not None else ", never built"),
-                  f"run the matching vault-search/*ingest.py, and check its log in {data}")
-        ollama = port_open(11434)
-        check(ollama, "Ollama running (needed by the graph)", "open the Ollama app, or `ollama serve`")
-        if ollama:
-            try:
-                tags = json.loads(subprocess.run(["curl", "-s", "-m", "3", "localhost:11434/api/tags"], capture_output=True, text=True).stdout)
-                names = {m["name"].split(":")[0] for m in tags.get("models", [])}
-                check("nomic-embed-text" in names, "embedding model pulled", "ollama pull nomic-embed-text")
-            except Exception:
-                warn("could not list Ollama models", "run: ollama list")
-
-    print("Nightly jobs")
-    cron = subprocess.run(["crontab", "-l"], capture_output=True, text=True).stdout if shutil.which("crontab") else ""
-    if not shutil.which("crontab"):
-        warn("crontab not installed, so no nightly jobs", "optional: install cron (e.g. apt install cron)")
-    elif "vault-search/ingest.py" in cron:
-        check(True, "nightly re-index scheduled")
-    else:
-        warn("nightly re-index not scheduled", f"optional: {PYTHON} scripts/install.py --with-cron")
-    for log in ("ingest.log", "lightrag.log"):
-        p = os.path.join(data, log)
-        if os.path.exists(p):
-            tail = open(p, errors="ignore").read()[-4000:]
-            bad = re.findall(r"(Operation not permitted|Traceback|WARNING: \d+ docs FAILED|Unauthorized)", tail)
-            check(not bad, f"{log}: last run clean", f"last run hit '{bad[-1] if bad else ''}'; read {p}")
-
-    legacy = ecx_search.legacy_index(HOME)
-    if not quick and os.path.isdir(legacy) and not ecx_search.same_path(data, legacy):
-        warn("old shared index kept at ~/.ecx/index",
-             "each vault now has its own index and rebuilds it on the next ingest; see docs/troubleshooting.md")
+        check(True, "no retired hooks or links left from older versions")
 
     print("Phone vault")
     remote = subprocess.run(["git", "-C", vault, "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()

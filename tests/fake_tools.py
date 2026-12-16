@@ -1,0 +1,114 @@
+"""Fake qmd, npm, bun and gh for tests, on a PATH of their own. Nothing real is installed or
+contacted: each fake logs its argv (one JSON list per line) and keeps its state in a folder.
+git is a thin wrapper around the real git, so repos are real but nothing is pushed anywhere.
+
+Behaviour is set with environment variables:
+  FAKE_GH_AUTH=1          gh auth status succeeds (otherwise it fails)
+  FAKE_GH_STALE_OTHER=1   another account has a stale token: plain gh auth status fails, --active passes
+  FAKE_GH_OLD=1           gh older than 2.40: gh auth status --active is an unknown flag
+  FAKE_GH_PRIVATE=1       gh repo view --json isPrivate says private (otherwise public)
+  FAKE_GH_TAKEN=a,b       repo names gh repo view finds (taken)
+  FAKE_INSTALL_FAILS=1    npm / bun install fails
+"""
+import json
+import os
+import shutil
+import stat
+import sys
+import unittest
+
+SKIP_WINDOWS = unittest.skipIf(os.name == "nt", "the fake tools are POSIX scripts; Windows would need .cmd shims")
+
+FAKE = r'''#!__PYTHON__
+import json, os, shutil, subprocess, sys
+name = os.path.basename(sys.argv[0])
+args = sys.argv[1:]
+state = os.environ["FAKE_STATE"]
+with open(os.path.join(state, "calls.log"), "a") as f:
+    f.write(json.dumps([name] + args) + "\n")
+if name in ("npm", "bun"):
+    if os.environ.get("FAKE_INSTALL_FAILS") == "1":
+        sys.stderr.write("install failed\n")
+        sys.exit(1)
+    if args[:3] == ["install", "-g", "@tobilu/qmd"]:
+        dst = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "qmd")
+        shutil.copy(os.path.abspath(sys.argv[0]), dst)
+        os.chmod(dst, 0o755)
+elif name == "qmd":
+    path = os.path.join(state, "collections.json")
+    cols = json.load(open(path)) if os.path.exists(path) else {}
+    if args[:2] == ["collection", "list"]:
+        for c, p in cols.items():
+            print(f"{c} (qmd://{c}/) {p}")
+    elif args[:2] == ["collection", "add"]:
+        cols[args[args.index("--name") + 1]] = args[2]
+    elif args[:2] == ["collection", "remove"]:
+        cols.pop(args[2], None)
+    json.dump(cols, open(path, "w"))
+elif name == "gh":
+    if args[:2] == ["auth", "status"]:
+        active = "--active" in args[2:]
+        if active and os.environ.get("FAKE_GH_OLD") == "1":
+            sys.stderr.write("unknown flag: --active\n")
+            sys.exit(1)
+        if os.environ.get("FAKE_GH_STALE_OTHER") == "1":
+            sys.exit(0 if active else 1)
+        sys.exit(0 if os.environ.get("FAKE_GH_AUTH") == "1" else 1)
+    if args[:2] == ["repo", "view"]:
+        if args[2].startswith("-"):
+            print(json.dumps({"isPrivate": os.environ.get("FAKE_GH_PRIVATE") == "1"}))
+            sys.exit(0)
+        sys.exit(0 if args[2] in os.environ.get("FAKE_GH_TAKEN", "").split(",") else 1)
+    if args[:2] == ["repo", "create"]:
+        src = args[args.index("--source") + 1]
+        subprocess.run(["git", "-C", src, "remote", "add", "origin", f"https://github.com/someone/{args[2]}.git"],
+                       check=True)
+'''
+
+
+class FakeTools:
+    def __init__(self, root, tools=("qmd", "npm", "gh", "git")):
+        self.bin = os.path.join(root, "fakebin")
+        self.state = os.path.join(root, "fakestate")
+        os.makedirs(self.bin)
+        os.makedirs(self.state)
+        for tool in tools:
+            self.add(tool)
+
+    def add(self, tool):
+        path = os.path.join(self.bin, tool)
+        if tool == "git":
+            body = f'#!/bin/sh\nexec "{shutil.which("git")}" "$@"\n'
+        else:
+            body = FAKE.replace("__PYTHON__", sys.executable)
+        with open(path, "w") as f:
+            f.write(body)
+        os.chmod(path, os.stat(path).st_mode | stat.S_IEXEC)
+
+    def remove(self, tool):
+        os.remove(os.path.join(self.bin, tool))
+
+    def env(self, base):
+        env = {**base, "PATH": self.bin, "FAKE_STATE": self.state,
+               "GIT_AUTHOR_NAME": "Ada", "GIT_AUTHOR_EMAIL": "ada@example.com",
+               "GIT_COMMITTER_NAME": "Ada", "GIT_COMMITTER_EMAIL": "ada@example.com"}
+        for k in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "GH_TOKEN", "GITHUB_TOKEN", "FAKE_GH_AUTH", "FAKE_GH_STALE_OTHER", "FAKE_GH_OLD", "FAKE_GH_PRIVATE",
+                  "FAKE_GH_TAKEN", "FAKE_INSTALL_FAILS", "ECX_VAULT", "ECX_DATA", "AGENT_SYNC_USER", "AGENT_SYNC_DIR",
+                  "CLAUDE_CONFIG_DIR", "CODEX_HOME", "ECX_ALLOW_PUBLIC_VAULT"):
+            env.pop(k, None)
+        return env
+
+    def calls(self, tool=None):
+        path = os.path.join(self.state, "calls.log")
+        if not os.path.exists(path):
+            return []
+        with open(path) as f:
+            out = [json.loads(line) for line in f if line.strip()]
+        return [c for c in out if tool is None or c[0] == tool]
+
+    def collections(self):
+        path = os.path.join(self.state, "collections.json")
+        if not os.path.exists(path):
+            return {}
+        with open(path) as f:
+            return json.load(f)

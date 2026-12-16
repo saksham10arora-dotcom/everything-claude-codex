@@ -25,7 +25,7 @@ import sync  # noqa: E402
 
 TURNS_PER_AGENT = 8
 SYNC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sync.py")
-FORMATS = ("text", "agy", "cursor", "json")
+FORMATS = ("text", "agy", "cursor", "json", "gemini", "copilot", "cline")
 
 
 def latest_turns(other):
@@ -98,6 +98,12 @@ def main():
             print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": ctx}}]}))
         elif form == "cursor":
             print(json.dumps({"additional_context": ctx}))
+        elif form == "gemini":
+            print(json.dumps({"hookSpecificOutput": {"additionalContext": ctx}}))
+        elif form == "copilot":
+            print(json.dumps({"additionalContext": ctx}))
+        elif form == "cline":
+            print(json.dumps({"cancel": False, "contextModification": ctx}))
         else:
             print(ctx)
     except Exception:

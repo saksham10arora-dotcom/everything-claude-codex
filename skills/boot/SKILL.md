@@ -33,4 +33,4 @@ Daily note headline, or "No daily note. Create one?"
 - Load the "Hard rules" section of hot.md into working memory and never break them.
 - Never invent a status or deadline. If it isn't in the files, say "unknown, check <file>".
 - If hot.md was last updated more than 2 days ago, say so.
-- At the end of the session, remind the user to run /tldr.
+- At the end of the session, remind the user to update hot.md with anything that changed.

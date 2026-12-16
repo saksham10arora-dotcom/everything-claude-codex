@@ -1,16 +1,13 @@
 #!/usr/bin/env bash
 # ecx <command>: entry point for ECX tools.
 #
-#   ecx duo "goal" [duo options]     start Claude + Codex on a goal in the background; prints the live link
-#   ecx duo --fg "goal" [options]    same, but stay in the foreground (Ctrl-C stops)
 #   ecx trust                        let "tests before done" run this repo's test command
 #   ecx doctor [--json]              check every ECX part and print the fix for anything broken
 #   ecx --version                    print the ECX version
 #   ecx help                         show this help
 #
 # Settings: ~/.config/ecx/env (KEY=value lines, e.g. ECX_VAULT, ECX_USER) and ~/.config/ecx/protected.
-# Work folder: the current folder if it is a clean git repo outside your vault; otherwise ~/Desktop/duo-runs
-# (override with ECX_DUO_RUNS), a small git repo duo creates for goals that are not about one codebase.
+# The multi-agent room that used to be `ecx duo` now lives in the ECX desktop app.
 set -euo pipefail
 ECX="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")/.." && pwd)"
 # Optional per-user settings, not in the repo, so shellcheck can't follow it.
@@ -22,54 +19,12 @@ ECX="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")/.." && pwd)
 PY=python3
 case $OSTYPE in msys*) PY=python ;; cygwin*) [[ -e /usr/bin/msys-2.0.dll ]] && PY=python ;; esac
 
-usage() { sed -n '2,13p' "$ECX/bin/ecx" | sed 's/^# \{0,1\}//'; }
-
-pick_workdir() {
-  local here vault
-  here="$(pwd -P)"
-  vault="${ECX_VAULT:+$(cd "$ECX_VAULT" 2>/dev/null && pwd -P)}"
-  if git -C "$here" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
-     && [ -z "$(git -C "$here" status --porcelain --untracked-files=no)" ] \
-     && { [ -z "$vault" ] || [[ "$here/" != "$vault/"* ]]; }; then
-    echo "$here"; return
-  fi
-  local runs="${ECX_DUO_RUNS:-$HOME/Desktop/duo-runs}"
-  if [ ! -d "$runs/.git" ]; then
-    mkdir -p "$runs"
-    git -C "$runs" init -q
-    printf '# duo runs\n\nWork folder for ecx duo goals that are not about one codebase. Each run gets its own branch.\n' > "$runs/README.md"
-    git -C "$runs" add README.md
-    git -C "$runs" commit -qm "duo runs folder"
-  fi
-  echo "$runs"
-}
+usage() { sed -n '2,10p' "$ECX/bin/ecx" | sed 's/^# \{0,1\}//'; }
 
 case "${1:-}" in
   duo)
-    shift
-    fg=0
-    if [ "${1:-}" = "--fg" ]; then fg=1; shift; fi
-    [ $# -ge 1 ] || { echo 'usage: ecx duo "<goal>" [--best] [--hours H]'; exit 1; }
-    work="$(pick_workdir)"
-    cd "$work"
-    if [ $fg = 1 ]; then exec "$PY" "$ECX/duo/duo.py" "$@"; fi
-    logs="$HOME/.ecx-duo/runs"
-    log="$logs/$(date +%Y%m%d-%H%M%S).log"
-    (umask 077; mkdir -p "$logs"; : > "$log")   # the log holds the run's control token: only you can read it
-    nohup "$PY" "$ECX/duo/duo.py" "$@" >"$log" 2>&1 < /dev/null &
-    pid=$!
-    for _ in $(seq 1 60); do
-      if grep -q "Watch and talk:" "$log" 2>/dev/null; then
-        echo "duo started in $work (pid $pid)"
-        grep -E "^(duo is running|Watch and talk)" "$log"
-        echo "Log: $log"
-        echo "Stop: the Stop button on the page, or: kill $pid"
-        exit 0
-      fi
-      if ! kill -0 "$pid" 2>/dev/null; then echo "duo could not start:"; cat "$log"; exit 1; fi
-      sleep 0.5
-    done
-    echo "duo is still starting (pid $pid). Watch the log: $log"
+    echo "ecx duo moved to the ECX desktop app (coming soon). See the README." >&2
+    exit 1
     ;;
   trust)
     exec "$PY" "$ECX/hooks/tests_before_done.py" --trust "$(pwd)"

@@ -1,6 +1,6 @@
 # HOT CONTEXT: read this first
 # Updated: {{DATE}}
-# Injected at every session start. Keep it under ~150 lines. /tldr keeps it current.
+# Injected at every session start. Keep it under ~150 lines. Update it as things change; a hook refreshes it after /compact.
 
 ## WHO
 {{NAME}}. <!-- role, school or company, links -->

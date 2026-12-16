@@ -6,13 +6,13 @@ ECX's Bash and Python components run on Linux and inside Windows Subsystem for L
 
 - Python 3.9 or newer
 - Git and Bash
-- `crontab` and a running cron service only when you enable scheduled jobs
+- `crontab` and a running cron service only if you schedule the watchdog check (see below)
 
 On Ubuntu or Ubuntu in WSL, install the base tools with:
 
 ```bash
 sudo apt update
-sudo apt install -y git python3 python3-venv
+sudo apt install -y git python3
 ```
 
 Check the versions before installing:
@@ -36,17 +36,9 @@ Use a directory under your Linux home (such as `~/ecx` and `~/vault`) rather tha
 
 The installer writes configuration and skill links under the Linux user's home directory. Start Claude Code or Codex in the same environment where you installed ECX; a Windows-side installation has a separate home directory and will not automatically use the WSL configuration.
 
-The optional search stack and nightly jobs can be installed together:
-
-```bash
-./install.sh --vault "$HOME/vault" --name "Your Name" --with-search --with-cron
-```
-
-`--with-search` installs the search dependencies into `~/.ecx/venv`. `--with-cron` adds four entries to the current user's crontab: three nightly search-ingestion jobs (20:30, 21:00 and 22:00) and the tracker-staleness check (09:00). They run using the distro's configured timezone. Use `crontab -l` to inspect the entries.
-
 ## Cron on Linux and WSL
 
-Install cron before enabling `--with-cron`:
+Install cron before you schedule anything with it:
 
 ```bash
 sudo apt install -y cron
