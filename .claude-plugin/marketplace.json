@@ -11,6 +11,12 @@
       "description": "Danger guard on every Bash command, plus /ecx:setup to install the full ECX setup: one memory shared by Claude Code and Codex, 21 skills, 21 hooks, notes search.",
       "source": "./plugin",
       "category": "productivity"
+    },
+    {
+      "name": "ecx-guard",
+      "description": "Just the danger guard: stops destructive Bash commands before they run. No setup, nothing else installed.",
+      "source": "./guard",
+      "category": "security"
     }
   ]
 }
