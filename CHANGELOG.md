@@ -9,6 +9,8 @@ ECX is now a clean engine: shared memory for every coding agent, the danger guar
 ### Added
 - Memory levels: `--with-search keyword|smart` sets up [qmd](https://github.com/tobi/qmd) search over the vault (installs qmd with npm or Bun if missing, adds the `ecx-vault` collection, registers qmd's MCP server for Claude Code and Codex; `smart` runs `qmd embed` in the background), and `ecx_setup.py --search` passes it on. A bare `--with-search` means `keyword`. Uninstall removes only what ECX added and leaves qmd installed; doctor checks qmd and the collection when search is on. One-step phone setup: `ecx_setup.py --phone` makes the vault a git repo on `master` with a first commit and a `.gitignore` for local clutter and secrets, creates a private GitHub repo with `gh` when there is no `origin`, and refuses phone sync when `origin` is not private (events `needs_gh`, `needs_login`, `public_remote`).
 
+- For the app's Setup page: `ecx_setup.py status --vault PATH` prints every part (core, each agent, search, phone, mcp, personal_os) and whether it is installed, reading files only. `ecx_setup.py remove --vault PATH --part ID [--dry-run]` takes one optional part out (an agent bridge, search, the phone sync hooks, the memory server or the ecx-personal-os skill links) and streams the same events as `run`; it removes only what ECX added, by the same rules as the full uninstall, which now runs on the same functions. Adding a part is a re-run of `run --mode open` with the extra flag.
+
 - The danger guard now keeps a local log of every command it blocks or asks about at `~/.ecx/guard.jsonl` (time, decision, reason, folder, command with tokens and passwords masked; rotates at 1 MB). Set `ECX_GUARD_LOG` to move it.
 
 ### Removed
@@ -22,6 +24,8 @@ ECX is now a clean engine: shared memory for every coding agent, the danger guar
 - Every install now removes what older versions added and this one no longer ships: hooks that run a retired script (from `~/.claude/settings.json`, the vault's `.claude/settings.json` and both Codex hooks files), the generated vault search servers in the vault's `.mcp.json`, the nightly crontab lines for this vault, and broken skill links into the ECX checkout. Each removal is printed, and `--dry-run` shows them first.
 - `--with-cron` and `--with-personal-os` are ignored with a note instead of failing, so old install commands keep working. (`--with-search` is live again, now for qmd search.)
 - Uninstall still removes all of the retired pieces from older installs.
+- A re-run of install no longer saves a `*.ecx-bak` copy of a settings file ECX created itself, so running the same install twice leaves every file as it was.
+- `ecx_setup.py --phone` checks sign-in with `gh auth status --active`, so a stale token on another GitHub account no longer blocks phone setup (gh older than 2.40 falls back to plain `gh auth status`). `ecx_setup.py run` reports install's closing lines as progress of a step named `finish` instead of as steps of their own.
 - doctor drops the search, nightly job, inbox nudge, session archive and read auto-allow checks, and warns while retired hooks or links remain ("re-run install to clean up").
 - README rewritten around the engine, with a table of what the repo does on its own and what the desktop app adds.
 
