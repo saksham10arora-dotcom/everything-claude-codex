@@ -18,18 +18,6 @@ def paths(home):
     }
 
 
-def remove_old_cline(home, spec, dry, say):
-    """Take out the bridge that ECX first wrote into Cline/Rules/Hooks, where Cline doesn't look for hooks."""
-    path = Path(home) / "Documents/Cline/Rules/Hooks/UserPromptSubmit"
-    if path.is_symlink() or not path.is_file() or path.read_text(encoding="utf-8", errors="replace") != spec:
-        return
-    if dry:
-        say("-", f"would remove {path}")
-    else:
-        path.unlink()
-        say("-", f"removed {path}")
-
-
 def specs(root, python, vault):
     bridge = str(Path(root) / "agent-sync/ecx_bridge.py")
 
@@ -66,3 +54,15 @@ def gemini_hooks(config):
     if not isinstance(starts, list):
         raise ValueError("Gemini SessionStart must contain an array.")
     return starts
+
+
+def remove_old_cline(home, spec, dry, say):
+    """Take out the bridge that ECX first wrote into Cline/Rules/Hooks, where Cline doesn't look for hooks."""
+    path = Path(home) / "Documents/Cline/Rules/Hooks/UserPromptSubmit"
+    if path.is_symlink() or not path.is_file() or path.read_text(encoding="utf-8", errors="replace") != spec:
+        return
+    if dry:
+        say("-", f"would remove {path}")
+    else:
+        path.unlink()
+        say("-", f"removed {path}")
