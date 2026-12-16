@@ -315,7 +315,11 @@ def main():
     clean_file(os.path.join(HOME, ".gemini", "config", "hooks.json"), strip_agy)
     clean_file(os.path.join(HOME, ".cursor", "hooks.json"), strip_cursor)
     plugin = os.path.join(HOME, ".config", "opencode", "plugin", "ecx.js")
-    if os.path.isfile(plugin) and "ECX for OpenCode" in open(plugin, errors="replace").read():
+    mine = False
+    if os.path.isfile(plugin):
+        with open(plugin, errors="replace") as f:
+            mine = "ECX for OpenCode" in f.read()
+    if mine:
         if DRY:
             say("-", f"would remove {short(plugin)}")
         else:
