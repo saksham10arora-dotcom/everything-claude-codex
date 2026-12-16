@@ -9,6 +9,8 @@ ECX is now a clean engine: shared memory for every coding agent, the danger guar
 ### Added
 - Memory levels: `--with-search keyword|smart` sets up [qmd](https://github.com/tobi/qmd) search over the vault (installs qmd with npm or Bun if missing, adds the `ecx-vault` collection, registers qmd's MCP server for Claude Code and Codex; `smart` runs `qmd embed` in the background), and `ecx_setup.py --search` passes it on. A bare `--with-search` means `keyword`. Uninstall removes only what ECX added and leaves qmd installed; doctor checks qmd and the collection when search is on. One-step phone setup: `ecx_setup.py --phone` makes the vault a git repo on `master` with a first commit and a `.gitignore` for local clutter and secrets, creates a private GitHub repo with `gh` when there is no `origin`, and refuses phone sync when `origin` is not private (events `needs_gh`, `needs_login`, `public_remote`).
 
+- The danger guard now keeps a local log of every command it blocks or asks about at `~/.ecx/guard.jsonl` (time, decision, reason, folder, command with tokens and passwords masked; rotates at 1 MB). Set `ECX_GUARD_LOG` to move it.
+
 ### Removed
 - duo and `ecx duo`. The multi-agent room moves into the ECX desktop app (coming soon); `bench/duo/RESULTS.md` stays as the published record. `ecx duo` now prints where it went.
 - The personal OS pack (`packs/personal-os`, `--with-personal-os`) and the skills `daily`, `weekly`, `standup`, `inbox`, `wiki`, `wiki-health`, `summary`, `project`, `tldr` and `video-notes`. The maintainer's personal workflow now lives in [ecx-personal-os](https://github.com/saksham10arora-dotcom/ecx-personal-os).

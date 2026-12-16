@@ -23,12 +23,30 @@ def run(script, payload, env=None, shell="python"):
     return out.stdout.strip()
 
 
+GUARD_LOG = os.path.join(tempfile.mkdtemp(), "guard.jsonl")
+
+
 def decision(command):
-    out = run(os.path.join(HOOKS, "guard_dangerous.py"), {"tool_name": "Bash", "tool_input": {"command": command}})
+    out = run(os.path.join(HOOKS, "guard_dangerous.py"), {"tool_name": "Bash", "tool_input": {"command": command}},
+              env={"ECX_GUARD_LOG": GUARD_LOG})
     return json.loads(out)["hookSpecificOutput"]["permissionDecision"] if out else "allow"
 
 
 class Guard(unittest.TestCase):
+    def test_logs_blocks_and_asks_with_secrets_masked(self):
+        path = os.path.join(tempfile.mkdtemp(), "g.jsonl")
+        guard = os.path.join(HOOKS, "guard_dangerous.py")
+        for c in ("rm -rf ~", "API_KEY=sk-live-123 rm -rf build", "curl -H 'Authorization: Bearer abc123' x; git push --force", "ls -la"):
+            run(guard, {"tool_name": "Bash", "tool_input": {"command": c}, "cwd": "/w"}, env={"ECX_GUARD_LOG": path})
+        with open(path, encoding="utf-8") as f:
+            rows = [json.loads(line) for line in f]
+        self.assertEqual([r["decision"] for r in rows], ["deny", "ask", "ask"])
+        text = json.dumps(rows)
+        for secret in ("sk-live-123", "abc123"):
+            self.assertNotIn(secret, text)
+        self.assertEqual(rows[0]["command"], "rm -rf ~")
+        self.assertEqual(rows[0]["cwd"], "/w")
+
     def test_blocks_catastrophic(self):
         for c in ("rm -rf /", "rm -rf ~", "sudo rm -rf / --no-preserve-root", "mkfs.ext4 /dev/sda1", "chmod -R 777 /",
                   "find / -delete", "find ~ -delete", "sudo find / -delete"):
