@@ -80,12 +80,24 @@ def _discards(stmt):
     return bool(m) and ("--staged" not in m.group(1) or re.search(r"--worktree\b|\s-W\b", m.group(1)) is not None)
 
 
+def git_program():
+    """Where to start git from. Windows looks for a bare "git" in the current folder before PATH, and that is the project."""
+    if os.name != "nt":
+        return "git"
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        path = os.path.join(folder.strip('"'), "git.exe")
+        if os.path.isabs(path) and os.path.isfile(path):
+            return path
+    raise FileNotFoundError("git.exe is not on your PATH")
+
+
 def _tree_dirty(cmd, cwd):
     # Unknown means dirty: no folder, a cd or -C that moves elsewhere, or git failing.
     if not cwd or re.search(r"\bcd\b|\bgit\s+-C\b|\bpushd\b", cmd):
         return True
     try:
-        r = subprocess.run(["git", "-C", cwd, "status", "--porcelain"], capture_output=True, text=True, timeout=3)
+        # Bytes, not text: a changed file's name may not fit the system's code page, and the output would be lost.
+        r = subprocess.run([git_program(), "-C", cwd, "status", "--porcelain"], capture_output=True, timeout=3)
     except Exception:
         return True
     return r.returncode != 0 or bool(r.stdout.strip())
@@ -165,8 +177,17 @@ def decide(cmd, cwd=None, dirty=None):
     return None, None
 
 
-SECRET = re.compile(r"(?i)\b(\w*(?:token|secret|password|passwd|api[_-]?key|auth)\w*)(\s*[=:]\s*|\s+)(['\"]?)[^\s'\"]+")
-BEARER = re.compile(r"(?i)\b(bearer)\s+\S+")
+# What the log never keeps, in this order: a login in a URL, GitHub, OpenAI, AWS and Slack keys, "Bearer x",
+# curl's -u name:password, mysql's -ppassword, and the value after a name such as DB_PASSWORD.
+SECRETS = [(re.compile(p), r) for p, r in (
+    (r"(://)[^/\s'\"@]+@", r"\1***@"),
+    (r"\b(?:gh[opusr]_|github_pat_|sk-|xox[abprs]-|AKIA)[\w-]{8,}", "***"),
+    (r"(?i)\b(bearer|basic)\s+[^\s'\"]+", r"\1 ***"),
+    (r"(\s(?:-u|--user)[ =]?['\"]?[^\s:'\"]+):[^\s'\"]+", r"\1:***"),
+    (r"(\b(?:mysql|mysqldump|mysqladmin|mariadb)\b[^|;&]*?\s-p)[^\s'\"]+", r"\1***"),
+    (r"(?i)\b(\w*(?:token|secret|password|passwd|api[_-]?key|auth)\w*)(['\"]?\s*[=:]\s*|\s+)"
+     r"(?:\"[^\"]*\"|'[^']*'|['\"]?[^\s'\"]+)", r"\1\2***"),
+)]
 LOG_MAX = 1_000_000
 
 
@@ -176,7 +197,9 @@ def log(decision, reason, cmd, cwd):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     if os.path.exists(path) and os.path.getsize(path) > LOG_MAX:
         os.replace(path, path + ".1")
-    masked = SECRET.sub(r"\1\2\3***", BEARER.sub(r"\1 ***", cmd))
+    masked = cmd
+    for pattern, replacement in SECRETS:
+        masked = pattern.sub(replacement, masked)
     entry = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "decision": decision, "reason": reason,
              "command": masked[:300], "cwd": cwd or ""}
     with open(path, "a", encoding="utf-8") as f:
@@ -184,7 +207,9 @@ def log(decision, reason, cmd, cwd):
 
 
 def main():
-    hook = json.load(sys.stdin)
+    # Claude Code sends UTF-8. The system's code page can garble it: on Japanese and Chinese Windows a letter's
+    # last byte can swallow the "|" or quote after it, and the guard then misses the command.
+    hook = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
     if hook.get("tool_name") != "Bash":
         return
     cmd = (hook.get("tool_input") or {}).get("command", "")

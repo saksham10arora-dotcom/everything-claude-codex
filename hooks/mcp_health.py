@@ -62,7 +62,7 @@ def deny(reason):
 
 def main():
     mode = sys.argv[1]
-    hook = json.load(sys.stdin)
+    hook = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))   # UTF-8, not the system's code page
     server = server_of(hook.get("tool_name", ""))
     if not server:
         return

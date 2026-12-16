@@ -47,6 +47,19 @@ class Guard(unittest.TestCase):
         self.assertEqual(rows[0]["command"], "rm -rf ~")
         self.assertEqual(rows[0]["cwd"], "/w")
 
+    def test_log_masks_every_usual_way_to_pass_a_password(self):
+        path = os.path.join(tempfile.mkdtemp(), "g.jsonl")
+        for c in ("git push --force https://ada:hunter2@example.com/a/b", "git push --force https://ghp_hunter2hunter2@example.com/a/b",
+                  "DB_PASSWORD=\"two hunter2\" rm -rf build", "curl -u ada:hunter2 x; rm -rf build", "echo sk-hunter2hunter2; rm -rf build",
+                  "curl -H 'Authorization: Basic hunter2' x; rm -rf build", "curl -d '{\"password\": \"hunter2\"}' x; rm -rf build",
+                  "mysqladmin -uroot -phunter2 status; rm -rf build"):
+            run(os.path.join(HOOKS, "guard_dangerous.py"), {"tool_name": "Bash", "tool_input": {"command": c}}, env={"ECX_GUARD_LOG": path})
+        with open(path, encoding="utf-8") as f:
+            commands = [json.loads(line)["command"] for line in f]
+        self.assertEqual(len(commands), 8)
+        self.assertEqual([c for c in commands if "hunter2" in c], [])
+        self.assertTrue(all("rm -rf build" in c or "git push --force https://***@example.com/a/b" == c for c in commands), commands)
+
     def test_blocks_catastrophic(self):
         for c in ("rm -rf /", "rm -rf ~", "sudo rm -rf / --no-preserve-root", "mkfs.ext4 /dev/sda1", "chmod -R 777 /",
                   "find / -delete", "find ~ -delete", "sudo find / -delete"):
@@ -1014,3 +1027,14 @@ class GuardIncidentForms(unittest.TestCase):
         for c in cmds:
             self.assertIn('"ask"', ask(c), c)
         self.assertIn('"ask"', ask("cd elsewhere && git checkout ."))
+
+    def test_changes_in_a_file_with_a_non_english_name_count(self):
+        # With core.quotepath off, git prints the name as it is, and it may not fit the Windows code page.
+        repo = tempfile.mkdtemp()
+        for args in (["init", "-q"], ["config", "core.quotepath", "false"]):
+            subprocess.run(["git", "-C", repo, *args], capture_output=True, check=True)
+        with open(os.path.join(repo, "Ky\u014dto.txt"), "w") as f:
+            f.write("unsaved")
+        out = run(os.path.join(HOOKS, "guard_dangerous.py"),
+                  {"tool_name": "Bash", "cwd": repo, "tool_input": {"command": "git reset --hard"}})
+        self.assertIn('"ask"', out)

@@ -115,6 +115,19 @@ def main():
     sys.exit(1 if bad else 0)
 
 
+def which(name):
+    """shutil.which without the current folder, where Windows looks first: a git.exe or gh.cmd there could be anyone's.
+    Start programs by the path this returns, because Windows looks up a bare name the same way."""
+    if os.name != "nt":
+        return shutil.which(name)
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        for ext in os.environ.get("PATHEXT", ".EXE;.CMD;.BAT").split(os.pathsep):
+            path = os.path.join(folder.strip('"'), name + ext)
+            if ext and os.path.isabs(path) and os.path.isfile(path):
+                return path
+    return None
+
+
 def run(vault, quick=False):
     """Every check. quick skips the ones that go over the network (for the session-start hook)."""
     print("Core")
@@ -130,7 +143,8 @@ def run(vault, quick=False):
                   f"ecx-memory registered in {path}", "run scripts/install.py --with-mcp")
 
     check(sys.version_info >= (3, 9), f"python {sys.version.split()[0]}", "install Python 3.9+")
-    check(shutil.which("git") is not None, "git", "install git")
+    git = which("git")
+    check(git is not None, "git", "install git")
     check(os.path.isfile(os.path.join(vault, ".remember", "hot.md")), "hot.md (who you are, right now)", "run scripts/install.py")
     skills = os.listdir(os.path.join(ECX, "skills"))
     linked = [s for s in skills if os.path.exists(os.path.join(HOME, ".claude", "skills", s))]
@@ -156,7 +170,7 @@ def run(vault, quick=False):
              f"./install.sh --vault {json.dumps(vault)} --with-search advanced")
     elif search:
         print("Search")
-        qmd = shutil.which("qmd")
+        qmd = which("qmd")
         check(qmd is not None, "qmd on PATH (vault search)",
               f"install it with: npm install -g {ecx_qmd.PACKAGE}, then re-run ./install.sh --with-search")
         if qmd:
@@ -187,12 +201,12 @@ def run(vault, quick=False):
         check(True, "no retired hooks or links left from older versions")
 
     print("Phone vault")
-    remote = subprocess.run(["git", "-C", vault, "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
+    remote = subprocess.run([git, "-C", vault, "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip() if git else ""
     if not remote:
         warn("no GitHub remote", "optional: push the vault to a PRIVATE repo, then install with --with-phone")
     else:
         check(True, f"remote: {remote}")
-        gh = shutil.which("gh")   # run the gh found here: on Windows a bare "gh" can start a different one
+        gh = which("gh")
         if gh and not quick:
             out = subprocess.run([gh, "repo", "view", remote, "--json", "isPrivate", "-q", ".isPrivate"], capture_output=True, text=True).stdout.strip()
             check(out == "true", "vault repo is private", "make the vault repo private: it holds your notes")
@@ -208,7 +222,7 @@ def run(vault, quick=False):
             check(not any(w in last[0] for w in bad), f"last sync: {last[0][:60]}", f"read {log}")
         if "phone-vault/sync.sh" in v + " " + c:
             # sync.sh only runs on master. On any other branch it logs "skip: not on master" and never syncs.
-            branch = subprocess.run(["git", "-C", vault, "symbolic-ref", "--short", "HEAD"],
+            branch = subprocess.run([git, "-C", vault, "symbolic-ref", "--short", "HEAD"],
                                     capture_output=True, text=True).stdout.strip()
             check(branch == "master", "vault is on master (phone sync only runs there)",
                   f"the vault is on {branch or 'no branch'}: rename it with `git branch -m master` in the vault, push "
