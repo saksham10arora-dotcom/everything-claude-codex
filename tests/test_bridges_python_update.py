@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from scripts import ecx_bridges, install, uninstall
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AGENTS = ["gemini", "copilot", "amp"] + (["cline"] if os.name != "nt" else [])   # Cline's bridge needs a POSIX shell
 
@@ -19,10 +21,10 @@ class PythonUpdate(unittest.TestCase):
                     if k not in ("XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "ECX_VAULT", "AGENT_SYNC_DIR")}
         self.env.update(HOME=self.home, USERPROFILE=self.home, APPDATA=os.path.join(self.home, "AppData"),
                         PYTHONIOENCODING="utf-8")
-        self.files = {"gemini": ".gemini/settings.json", "copilot": ".copilot/hooks/ecx-context.json",
-                      "amp": ".config/amp/plugins/ecx-context.js", "cline": "Documents/Cline/Rules/Hooks/UserPromptSubmit",
-                      "mcp": ".cursor/mcp.json"}
-        self.files = {k: os.path.join(self.home, v) for k, v in self.files.items() if k in AGENTS + ["mcp"]}
+        with mock.patch.dict(os.environ):
+            os.environ.pop("XDG_CONFIG_HOME", None)
+            paths = ecx_bridges.paths(self.home)
+        self.files = {**{a: str(paths[a]) for a in AGENTS}, "mcp": os.path.join(self.home, ".cursor", "mcp.json")}
 
     def script(self, name, *args, code=0):
         r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", name), *args], env=self.env, cwd=self.home,
@@ -80,9 +82,6 @@ class PythonUpdate(unittest.TestCase):
         self.assertTrue(os.path.exists(self.files["copilot"]) and os.path.exists(self.files["amp"]))
 
     def test_only_links_into_ecx_personal_os_are_listed(self):
-        sys.path.insert(0, ROOT)
-        self.addCleanup(sys.path.remove, ROOT)
-        from scripts import install, uninstall
         skills = os.path.join(self.home, "skills")
         os.makedirs(skills)
         for name, checkout in (("daily", "ecx-personal-os"), ("weekly", "ecx-personal-os-main"), ("mine", "my-ecx-personal-os-notes")):

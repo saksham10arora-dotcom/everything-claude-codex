@@ -49,7 +49,7 @@ def written_with(agent, content):
     """The Python path in a bridge: content is the file's text, or the hook entry for Gemini CLI."""
     if agent == "gemini":
         command = content["hooks"][0]["command"]
-        return re.match(r'"([^"]+)"|(\S+)', command).group(0).strip('"') if os.name == "nt" else shlex.split(command)[0]
+        return re.match(r'(?:& )?("[^"]+"|\S+)', command).group(1).strip('"') if os.name == "nt" else shlex.split(command)[0]
     if agent == "copilot":
         return json.loads(content)["hooks"]["sessionStart"][0]["exec"]
     if agent == "cline":
