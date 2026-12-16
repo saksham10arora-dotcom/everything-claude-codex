@@ -89,9 +89,11 @@ cd ~/ecx && ./install.sh
 |---|---|---|
 | 基础 | 始终启用 | 每次会话开始时加载共享记忆（`hot.md`、最近会话、Claude 的记忆）；Agent 用 `grep` 搜索 vault |
 | 智能搜索（推荐） | `--with-search keyword` 或 `--with-search smart` | [qmd](https://github.com/tobi/qmd)（MIT 许可，本地运行）把 vault 索引为集合 `ecx-vault`，Claude Code 和 Codex 获得它的 MCP 搜索工具。`keyword` 是快速关键词搜索。`smart` 额外提供向量搜索和重排序：它会在后台运行 `qmd embed`，首次运行会下载 300 MB 以上的模型。只写 `--with-search` 等同于 `keyword` |
-| 高级 | 单独安装 | [ecx-personal-os/tools/vault-search](https://github.com/saksham10arora-dotcom/ecx-personal-os/tree/main/tools/vault-search) 中的 ChromaDB、LightRAG 和 CLIP 方案 |
+| 高级 | `--with-search advanced`（加 `--with-advanced-images` 可搜索图片） | 语义搜索 + 知识图谱（ChromaDB + 通过 Ollama 运行的 LightRAG），可选图片和 PDF 搜索（CLIP）。同时设置 qmd 关键词搜索。Claude Code 和 Codex 获得一个 MCP 工具 `ecx-vault-search`，它把每个问题交给语义搜索、知识图谱或两者。需要 Python 3.10+，`~/.ecx/venv` 中的 Python 包约占 480 MB 磁盘（首次索引另需下载约 80 MB 的模型）。知识图谱需要 [Ollama](https://ollama.com/download) 和 `nomic-embed-text`（274 MB，安装程序会帮你拉取），默认用一个免费的 Ollama 云端模型构建图谱（先运行一次 `ollama signin`；把 `ECX_LLM_MODEL` 设为本地模型即可让笔记内容不离开本机）。没有 Ollama 时仍可使用语义搜索。图片搜索会加装 torch 和 CLIP：macOS 上约 600 MB，Linux 上 2 GB 以上，另需 350 MB 模型 |
 
 如果缺少 `qmd`，安装程序会用 `npm install -g @tobilu/qmd`（或 `bun install -g @tobilu/qmd`）安装它。既没有 npm 也没有 Bun 时，它会说明原因并跳过搜索，其余部分照常安装。卸载会移除 ECX 添加的 MCP 条目和 `ecx-vault` 集合，qmd 本身保留。
+
+高级搜索会在安装时安装 Python 包（需要几分钟），然后在后台建立首个索引（日志：`~/.ecx/advanced-index.log`）。之后每次在 vault 中启动 Claude Code 会话时，都会在后台重新索引，且只在笔记有变化时才运行。卸载会移除 ECX 添加的 `ecx-vault-search` 条目、重新索引 hook、`~/.ecx/indexes` 中该 vault 的索引，以及由 ECX 创建的 `~/.ecx/venv`；Ollama 和你的笔记保留。
 
 **手机访问（强烈推荐）。** `--with-phone` 会在每次回复后把 vault 同步到 GitHub 私有仓库，让手机上的 Agent 看到同样的记忆。vault 必须是带有私有 `origin` 的 git 仓库。桌面应用的安装向导一步完成：运行 `git init`，进行首次提交（附带一个 `.gitignore`，排除 `.obsidian/workspace*`、`.DS_Store`、`.ecx-bak` 文件和 `.env` 文件），在没有 `origin` 时用 `gh repo create --private` 创建私有仓库。如果 `origin` 不是私有仓库，它会拒绝启用手机同步。
 
@@ -119,6 +121,7 @@ cd ~/ecx && ./install.sh
   - `~/.claude/skills` 和 `~/.agents/skills` 中的 skill 链接；如果 vault 中缺少 `CLAUDE.md`、`AGENTS.md` 和 `.remember/hot.md`，也会一并创建。
   - 每个 `--with-<agent>` 参数会为对应 Agent 写入一个 hook 或插件文件。`--with-mcp` 会在 Claude Desktop、Cursor 和 Windsurf 中各添加一个服务器条目。
   - `--with-search` 会在缺少 qmd 时安装它，把 vault 作为集合 `ecx-vault` 加入 qmd，在 vault 的 `.mcp.json` 中添加 `qmd` 服务器（其他服务器保留），并在 `~/.codex/config.toml` 没有 `[mcp_servers.qmd]` 表时追加一个（该文件的其他内容不变）。
+  - `--with-search advanced` 还会创建 `~/.ecx/venv`，把 `memory/advanced/requirements.txt` 用 pip 安装进去，在已安装 Ollama 时拉取 `nomic-embed-text`，以同样方式在 vault 的 `.mcp.json` 中添加 `ecx-vault-search` 服务器、在 `~/.codex/config.toml` 中添加 `[mcp_servers.ecx-vault-search]` 表，并在 vault 的 `.claude/settings.json` 中添加会话启动时的重新索引 hook。索引保存在 `~/.ecx/indexes`。
   - `--with-phone` 会在每次回复后启用 git push，并在缺少 inbox 工作流时自动添加。请务必使用私有远程仓库。
 - **Agent 之间能看到什么：** agent-sync 读取本地 Agent 会话记录的最新轮次，并传递给其他 Agent。此过程完全在本地进行。
 - **Codex 仅需确认一次：** Codex 在你信任新 hooks 之前不会运行它们。在 Codex 中打开 `/hooks` 并按 `t` 即可。
@@ -159,7 +162,7 @@ cd ~/ecx && ./install.sh
 | 包含内容 | 数量 | 能为你带来什么 |
 |---|---:|---|
 | Skills | **10** | `/boot`, `/catchup`, `/ship`, `/watchdog`, `/handoff`, `/review-before-push`, `/explain-diff`, `/pr-description`, `/debug-loop`, `/changelog` |
-| Hooks | **17** | 记忆加载、agent-sync、完成前测试、每次会话启动时的健康检查、高危命令防护、MCP 健康检查 |
+| Hooks | **18** | 记忆加载、agent-sync、完成前测试、每次会话启动时的健康检查、高危命令防护、MCP 健康检查 |
 | 共享记忆的 Agent | **9** | Claude Code 与 Codex 原生支持；Antigravity、OpenCode、Cursor、Gemini CLI、Copilot CLI、Cline 和 Amp 通过桥接接入 |
 | 测试 | **200+** | Hooks、安装程序、doctor 与各个桥接均针对真实 payload 测试，覆盖 macOS、Linux 与 Windows |
 
@@ -262,7 +265,7 @@ Claude app 会自动读取仓库的 CLAUDE.md，无需额外的一句话。Claud
 
 **它会覆盖我的配置文件吗？** 绝不会。它会合并配置，跳过已存在的内容，并预先保存一份 `.ecx-bak` 备份。
 
-**如何卸载？** 使用安装时的同一 vault 运行 `./install.sh --uninstall --vault ~/vault`。添加 `--dry-run` 可以预览。它会移除 ECX 的 hooks、状态栏、环境变量设置、桥接、MCP 条目（包括 ECX 添加的 qmd 条目和 `ecx-vault` 集合；qmd 本身保留）以及指向本仓库的 skill 链接，包括旧版本添加的部分。你的 vault、`.ecx-bak` 备份和手机工作流（vault 中的 `.github/workflows/inbox-automerge.yml`）都会保留。
+**如何卸载？** 使用安装时的同一 vault 运行 `./install.sh --uninstall --vault ~/vault`。添加 `--dry-run` 可以预览。它会移除 ECX 的 hooks、状态栏、环境变量设置、桥接、MCP 条目（包括 ECX 添加的 qmd 和高级搜索条目、`ecx-vault` 集合、高级搜索索引以及由 ECX 创建的 `~/.ecx/venv`；qmd 和 Ollama 保留）以及指向本仓库的 skill 链接，包括旧版本添加的部分。你的 vault、`.ecx-bak` 备份和手机工作流（vault 中的 `.github/workflows/inbox-automerge.yml`）都会保留。
 
 ## 维护者
 

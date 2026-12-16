@@ -20,6 +20,7 @@ This policy covers the ECX repository, the ECX plugin for Claude Code and Codex,
 | Downloading ECX | `/ecx:setup`, `git clone`, plugin install | A normal download from GitHub. |
 | Install count | Only if you answer yes, or pass `--count-install` | One download of a small file from this repository's GitHub releases. No data about you is included. GitHub sees the request as it sees any download. |
 | Phone access | Only with `--with-phone` | Your vault is pushed to a GitHub repository that you own and choose. ECX checks that it is private before pushing. |
+| Advanced search | Only with `--with-search advanced` | pip downloads the Python packages from PyPI, and the first index downloads an embedding model. If Ollama is installed, the knowledge graph is built with the model in `ECX_LLM_MODEL`; the default is an Ollama cloud model, so note text is sent to Ollama's cloud under your Ollama account. Set `ECX_LLM_MODEL` to a local model to keep it on your computer. |
 | Watchdog alerts | Only if you add your own Telegram bot | A short alert that an agent owes a reply, sent to your bot through Telegram's API. |
 
 Claude Code and Codex themselves send your conversations to Anthropic and OpenAI under your own accounts and their own privacy policies. ECX adds nothing to what they send, beyond the files it asks them to read.

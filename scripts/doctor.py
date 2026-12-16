@@ -21,8 +21,9 @@ import subprocess
 import sys
 
 if __package__:
-    from . import ecx_legacy, ecx_mcp, ecx_qmd
+    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_qmd
 else:
+    import ecx_advanced
     import ecx_legacy
     import ecx_mcp
     import ecx_qmd
@@ -175,7 +176,11 @@ def run(vault, quick=False):
         check("tests_before_done.py" in cg, "Codex: tests before done", "run scripts/install.py, then in Codex: /hooks, press t")
 
     search = ecx_qmd.vault_state(HOME, vault)
-    if search:
+    if search and search.get("qmd") is False:
+        print("Search")
+        warn("qmd keyword search is not set up", "install Node.js (npm) or Bun, then re-run "
+             f"./install.sh --vault {json.dumps(vault)} --with-search advanced")
+    elif search:
         print("Search")
         qmd = shutil.which("qmd")
         check(qmd is not None, "qmd on PATH (vault search)",
@@ -187,6 +192,9 @@ def run(vault, quick=False):
             else:
                 check(present, f"qmd collection {ecx_qmd.COLLECTION}",
                       f"re-run ./install.sh --vault {json.dumps(vault)} --with-search {search.get('level', 'keyword')}")
+
+    if search and "advanced" in search:
+        advanced_checks(vault, search, quick)
 
     print("Retired parts")
     settings = [os.path.join(HOME, ".claude", "settings.json"), os.path.join(vault, ".claude", "settings.json"),
@@ -232,6 +240,47 @@ def run(vault, quick=False):
             check(branch == "master", "vault is on master (phone sync only runs there)",
                   f"the vault is on {branch or 'no branch'}: rename it with `git branch -m master` in the vault, push "
                   "master, and make it the default branch on GitHub")
+
+
+def advanced_checks(vault, search, quick):
+    """--with-search advanced: the venv, its packages, the index, the MCP entry and Ollama (warn only)."""
+    print("Advanced search")
+    rerun = f"re-run ./install.sh --vault {json.dumps(vault)} --with-search advanced"
+    py = ecx_advanced.venv_python(HOME)
+    venv_ok = os.path.isfile(py)
+    check(venv_ok, "advanced search venv (~/.ecx/venv)", rerun)
+    if venv_ok:
+        mods = ["chromadb", "lightrag"] + (["torch", "open_clip"] if search.get("images") else [])
+        # quick (session start): is each package installed; full: does it import
+        code = ("import importlib.util, sys; sys.exit(0 if all(importlib.util.find_spec(m) for m in %r) else 1)" % mods
+                if quick else "import " + ", ".join(mods))
+        try:
+            ok = subprocess.run([py, "-c", code], capture_output=True, timeout=120).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            ok = False
+        check(ok, f"advanced search packages import in the venv ({', '.join(mods)})",
+              f"{rerun} (pip's output is in ~/.ecx/advanced-install.log)")
+    if ecx_advanced.running(HOME, vault):
+        warn("advanced search index is still being built", "search works once it finishes; progress is in ~/.ecx/advanced-index.log")
+    else:
+        chroma = os.path.join(ecx_advanced.index_dir(HOME, vault), "chroma_db")
+        check(os.path.isdir(chroma), "advanced search index",
+              f"{PYTHON} {ECX}/scripts/ecx_advanced.py reindex --vault {json.dumps(vault)} --force, then read ~/.ecx/advanced-index.log")
+    if (search.get("advanced") or {}).get("mcp_json"):
+        cfg = load(os.path.join(vault, ".mcp.json"))
+        servers = cfg.get("mcpServers") if isinstance(cfg, dict) else None
+        check(isinstance(servers, dict) and ecx_advanced.SERVER in servers,
+              f"advanced search server registered for Claude Code ({ecx_advanced.SERVER})", rerun)
+    if not shutil.which("ollama"):
+        warn("Ollama not installed (knowledge graph off)", "semantic search works without it; for the graph get Ollama at "
+             f"https://ollama.com/download, then {rerun}")
+    elif not quick:
+        models = ecx_advanced.shared.ollama_models()
+        if models is None:
+            warn("Ollama not reachable (knowledge graph off)", "open the Ollama app or run: ollama serve")
+        elif not ecx_advanced.shared.has_model(models, ecx_advanced.shared.EMBED_MODEL):
+            warn("Ollama has no embedding model (nomic-embed-text, or ECX_EMBED_MODEL)",
+                 f"run: ollama pull {ecx_advanced.shared.EMBED_MODEL}")
 
 
 if __name__ == "__main__":
