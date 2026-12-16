@@ -75,3 +75,16 @@ class Plugin(unittest.TestCase):
         manifest = json.load(open(os.path.join(ROOT, "directory", ".claude-plugin", "plugin.json"), encoding="utf-8"))
         self.assertEqual(manifest["version"], open(os.path.join(ROOT, "VERSION")).read().strip().split("+")[0])
         self.assertFalse(os.path.exists(os.path.join(ROOT, "directory", "hooks")))
+
+    def test_guard_only_plugin_ships_the_same_guard(self):
+        self.assertTrue(filecmp.cmp(os.path.join(ROOT, "hooks", "guard_dangerous.py"),
+                                    os.path.join(ROOT, "guard", "hooks", "guard_dangerous.py"), shallow=False))
+        with open(os.path.join(ROOT, "guard", "hooks", "hooks.json"), encoding="utf-8") as f:
+            self.assertIn("${CLAUDE_PLUGIN_ROOT}/hooks/guard_dangerous.py", f.read())
+        with open(os.path.join(ROOT, ".claude-plugin", "marketplace.json"), encoding="utf-8") as f:
+            sources = {p["name"]: p["source"] for p in json.load(f)["plugins"]}
+        self.assertEqual(sources["ecx-guard"], "./guard")
+        with open(os.path.join(ROOT, "guard", ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+            manifest = json.load(f)
+        with open(os.path.join(ROOT, "VERSION"), encoding="utf-8") as f:
+            self.assertEqual(manifest["version"], f.read().strip().split("+")[0])

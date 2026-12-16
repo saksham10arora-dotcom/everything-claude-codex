@@ -35,6 +35,10 @@ DRY = False   # set by --dry-run: report every change, make none
 VAULT_DIRS = ["inbox", "daily", "projects", "personal", "research", "wiki", "content", "archive", ".remember", "agents"]
 
 
+# --core: the three things to try first (shared memory, the guard, /boot)
+CORE_SKILLS = {"boot"}
+
+
 def say(sym, msg):
     print(f"  {sym} {msg}")
 
@@ -259,6 +263,7 @@ def main():
     ap.add_argument("--with-agy", action="store_true", help="Antigravity: newest Claude/Codex turns and agent mail at session start")
     ap.add_argument("--with-cursor", action="store_true", help="Cursor: newest Claude/Codex turns and agent mail at session start")
     ap.add_argument("--with-opencode", action="store_true", help="OpenCode: newest Claude/Codex turns and agent mail before every message")
+    ap.add_argument("--core", action="store_true", help="start small: shared memory, agent-sync, the danger guard and /boot only; re-run without --core to add the rest")
     ap.add_argument("--dry-run", action="store_true", help="print every file it would write, link or merge, and change nothing")
     ap.add_argument("--count-install", action="store_true", help="add this install to the public install count (one request to GitHub, no data sent)")
     a = ap.parse_args()
@@ -304,6 +309,8 @@ def main():
         mkdir(target)
         added = 0
         for name in sorted(os.listdir(os.path.join(ECX, "skills"))):
+            if a.core and name not in CORE_SKILLS:
+                continue
             dst = os.path.join(target, name)
             if is_link(dst) and not os.path.exists(dst):
                 # a link left by an ECX that was moved or deleted: point it here instead of crashing
@@ -322,14 +329,15 @@ def main():
     h = os.path.join(ECX, "hooks")
     n = 0
     n += add_hooks(g, "PreToolUse", f"{PY} {q(h + '/guard_dangerous.py')}", "Bash", 5)
-    n += add_hooks(g, "PreToolUse", f"{PY} {q(h + '/mcp_health.py')} pre", "^mcp__", 3)
-    n += add_hooks(g, "PostToolUse", f"{PY} {q(h + '/mcp_health.py')} ok", "^mcp__", 3)
-    n += add_hooks(g, "PostToolUseFailure", f"{PY} {q(h + '/mcp_health.py')} fail", "^mcp__", 3)
-    n += add_hooks(g, "PermissionRequest", f"{PY} {q(h + '/auto_allow_reads.py')}", None, 3)
-    n += add_hooks(g, "Stop", f"{PY} {q(h + '/usage_tracker.py')}", None, 15)
-    n += add_hooks(g, "Stop", f"{PY} {q(h + '/notify_done.py')}", None, 8)
-    n += add_hooks(g, "Stop", f"{PY} {q(h + '/tests_before_done.py')}", None, 600)
-    if "statusLine" not in g:
+    if not a.core:
+        n += add_hooks(g, "PreToolUse", f"{PY} {q(h + '/mcp_health.py')} pre", "^mcp__", 3)
+        n += add_hooks(g, "PostToolUse", f"{PY} {q(h + '/mcp_health.py')} ok", "^mcp__", 3)
+        n += add_hooks(g, "PostToolUseFailure", f"{PY} {q(h + '/mcp_health.py')} fail", "^mcp__", 3)
+        n += add_hooks(g, "PermissionRequest", f"{PY} {q(h + '/auto_allow_reads.py')}", None, 3)
+        n += add_hooks(g, "Stop", f"{PY} {q(h + '/usage_tracker.py')}", None, 15)
+        n += add_hooks(g, "Stop", f"{PY} {q(h + '/notify_done.py')}", None, 8)
+        n += add_hooks(g, "Stop", f"{PY} {q(h + '/tests_before_done.py')}", None, 600)
+    if "statusLine" not in g and not a.core:
         g["statusLine"] = {"type": "command", "command": f"bash {q(ECX + '/statusline/statusline.sh')}"}
         say("+", "status line: context bar + unread agent mail")
     save_json(gpath, g)
@@ -340,11 +348,13 @@ def main():
     v.setdefault("env", {}).update(env)
     n = 0
     n += add_hooks(v, "SessionStart", f"{E} bash {q(h + '/session_context.sh')}", None, 10)
-    n += add_hooks(v, "SessionStart", f"{E} bash {q(h + '/inbox_nudge.sh')}", None, 10)
+    if not a.core:
+        n += add_hooks(v, "SessionStart", f"{E} bash {q(h + '/inbox_nudge.sh')}", None, 10)
     n += add_hooks(v, "SessionStart", f"{E} {PY} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
     n += add_hooks(v, "UserPromptSubmit", f"{E} {PY} {q(ECX + '/agent-sync/sync.py')} inject --me claude", None, 5)
-    n += add_hooks(v, "PostToolUse", f"bash {q(h + '/ai_tell_guard.sh')}", "Write|Edit", 5)
-    n += add_hooks(v, "Stop", f"{E} bash {q(h + '/archive_now.sh')}", None, 5)
+    if not a.core:
+        n += add_hooks(v, "PostToolUse", f"bash {q(h + '/ai_tell_guard.sh')}", "Write|Edit", 5)
+        n += add_hooks(v, "Stop", f"{E} bash {q(h + '/archive_now.sh')}", None, 5)
     n += add_hooks(v, "PostCompact", f"{E} {PY} {q(ECX + '/memory/update_hot.py')}", None, 10)
     n += add_hooks(v, "Stop", f"{E} bash {q(ECX + '/phone-vault/remember_on_stop.sh')}", None, 5)
     if a.with_phone:
@@ -362,10 +372,11 @@ def main():
     say("+", f"{n} Codex hooks added to .codex/hooks.json (approve them once: run `codex`, type /hooks, press t)")
 
     # Codex, every project: tests run before Codex can call a task done
-    cg = load_json(cgpath)
-    n = int(add_hooks(cg, "Stop", f"{PY} {q(h + '/tests_before_done.py')}", None, 600))
-    save_json(cgpath, cg)
-    say("+", f"{n} Codex hooks added to ~/.codex/hooks.json (tests before done; approve once in Codex: /hooks, press t)")
+    if not a.core:
+        cg = load_json(cgpath)
+        n = int(add_hooks(cg, "Stop", f"{PY} {q(h + '/tests_before_done.py')}", None, 600))
+        save_json(cgpath, cg)
+        say("+", f"{n} Codex hooks added to ~/.codex/hooks.json (tests before done; approve once in Codex: /hooks, press t)")
 
     # Antigravity, Cursor and OpenCode: no per-message hook, so a bridge hands them the
     # newest Claude/Codex turns and their agent mail (agent-sync/ecx_bridge.py)
