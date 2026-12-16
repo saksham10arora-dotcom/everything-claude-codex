@@ -20,7 +20,7 @@ Everything merged since 1.1.0. ECX can now also be installed as a plugin, or in 
 
 ### Changed
 - The danger guard asks before `git reset --hard` and `git clean -fd` only when there are uncommitted changes, or when it can't tell. With uncommitted changes it now asks before `git checkout .` and `git restore .` too [#173].
-- The career and content skills (`/opps`, `/outreach`, `/email`, `/content`, `/brand`, `/resume` and `/money`) are an optional pack now. To add or keep them, run the installer with `--with-personal-os` [#192].
+- The career and content skills (`/opps`, `/outreach`, `/email`, `/content`, `/brand`, `/resume` and `/money`) are an optional pack now, and the installer adds it with `--with-personal-os` [#192]. If you already have these skills, run the installer once after updating and they stay [#182].
 
 ### Fixed
 - notify_done: the notification shows on macOS. Its title was escaped in a way AppleScript doesn't accept [#152].
