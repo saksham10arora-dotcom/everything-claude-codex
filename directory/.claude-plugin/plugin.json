@@ -1,8 +1,8 @@
 {
   "name": "ecx",
   "displayName": "ECX",
-  "version": "1.2.0",
-  "description": "A setup guide for ECX: one memory shared by Claude Code and Codex, plus a danger guard, skills, hooks and notes search. /ecx:setup explains it and links the install.",
+  "version": "2.0.0",
+  "description": "A setup guide for ECX: one memory shared by Claude Code and Codex, plus a danger guard, agent mail, skills and hooks. /ecx:setup explains it and links the install.",
   "author": {
     "name": "Saksham Arora",
     "url": "https://github.com/saksham10arora-dotcom"

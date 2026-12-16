@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Install the full ECX setup (one memory shared by Claude Code and Codex, skills, hooks, notes search). Use when the user runs /ecx:setup or asks to set up or install ECX.
+description: Install the full ECX setup (one memory shared by Claude Code and Codex, agent mail, skills, hooks). Use when the user runs /ecx:setup or asks to set up or install ECX.
 ---
 
 # Set up ECX
@@ -16,8 +16,9 @@ This installs the full ECX setup, the danger guard included, from a clone in `~/
 3. Show the plan: run `~/ecx/install.sh --vault <folder> --name <name> --dry-run` and summarize what it would write, link or merge.
    Ask whether to go ahead.
 4. On yes, run `~/ecx/install.sh --vault <folder> --name <name>`, adding `--count-install` only if they said yes to the count.
-   Offer the extras by name only if they ask what else there is: `--with-search` (notes search by meaning, graph and image),
-   `--with-cron` (nightly re-index) and `--with-phone` (phone access through a private GitHub repo).
+   Offer the extras by name only if they ask what else there is: `--with-phone` (phone access through a private GitHub repo),
+   `--with-mcp` (the shared memory as an MCP server for Claude Desktop, Cursor and Windsurf) and the `--with-<agent>` bridges
+   (`--with-agy`, `--with-cursor`, `--with-opencode`, `--with-gemini`, `--with-copilot`, `--with-cline`, `--with-amp`).
 5. Run `~/ecx/bin/ecx doctor` and report what passed and the exact fix for anything that failed.
 6. Tell them to restart Claude Code and Codex so the new hooks and skills load, then to try `/boot`.
 

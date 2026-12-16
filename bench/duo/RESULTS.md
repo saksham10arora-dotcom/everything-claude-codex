@@ -1,5 +1,8 @@
 # duo benchmark results
 
+> duo has moved out of this repo. The multi-agent room now lives in the ECX desktop app (coming soon). The runner scripts
+> went with it; this file stays as the published record of the results below (raw data in `results.json` and `swe_results.json`).
+
 ## SWE-bench Verified, hard subset (2026-11-10)
 
 Six of the 45 issues that SWE-bench Verified rates "1-4 hours" for a human, from Django, SymPy and pytest. Each
@@ -22,9 +25,9 @@ benchmark mode). Claude Code alone cost $1.17 for all six; Codex alone used abou
 
 **Reading it.** duo solved every task that either agent solved alone, and neither alone solved all of
 those. Six tasks with one run each is
-a small sample: treat this as a first signal, not a result. Rerun it with `bench/duo/swe.py` (see the docstring).
+a small sample: treat this as a first signal, not a result.
 
 ## Small tasks (2026-11-10)
 
-Three single-file tasks with hidden tests (`bench/duo/tasks/`). Every contestant scored 100% on all three, so they
+Three single-file tasks with hidden tests. Every contestant scored 100% on all three, so they
 show nothing about quality.

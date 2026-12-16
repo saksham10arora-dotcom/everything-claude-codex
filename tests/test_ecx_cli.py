@@ -38,13 +38,18 @@ class EcxCli(unittest.TestCase):
         for flag in ("help", "--help", "-h"):
             r = run(flag)
             self.assertEqual(r.returncode, 0, r.stderr)
-            for cmd in ("ecx duo", "ecx trust", "ecx doctor", "ecx --version"):
+            for cmd in ("ecx trust", "ecx doctor", "ecx --version"):
                 self.assertIn(cmd, r.stdout)
 
     def test_no_command_shows_help_and_fails(self):
         r = run()
         self.assertEqual(r.returncode, 1)
-        self.assertIn("ecx duo", r.stdout)
+        self.assertIn("ecx doctor", r.stdout)
+
+    def test_duo_points_to_the_desktop_app(self):
+        r = run("duo", "goal")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("desktop app", r.stderr)
 
     def test_unknown_command_names_it(self):
         r = run("bogus")

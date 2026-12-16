@@ -4,53 +4,55 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 
 ## Unreleased
 
-## 1.2.0 (2026-12-18)
+## 2.0.0 (2026-12-18)
 
-Everything merged since 1.1.0. ECX can now also be installed as a plugin, or in a small version with `--core`, and the danger guard covers many more commands. Most of the fixes are what ECX needed to run on Windows 10 and 11 without WSL [#69].
+Everything merged since 1.1.0. ECX is now the engine only: shared memory for every coding agent, the danger guard, agent mail, bridges to other agents, the memory server, phone sync and ten skills. duo and the personal skills moved out, which is why this is 2.0.0 and not 1.2.0. Run `./install.sh` once after updating: it removes what older versions installed and this one no longer has.
+
+### Removed
+- duo and `ecx duo`. It moves into the ECX desktop app, which isn't out yet. `ecx duo` prints where it went, and the benchmark results stay in `bench/duo/RESULTS.md` [#197].
+- The skills `/daily`, `/weekly`, `/standup`, `/inbox`, `/wiki`, `/wiki-health`, `/summary`, `/project`, `/tldr` and `/video-notes`, and the career and content skills (`/opps`, `/outreach`, `/email`, `/content`, `/brand`, `/resume` and `/money`). They live in [ecx-personal-os](https://github.com/saksham10arora-dotcom/ecx-personal-os) now [#192] [#197].
+- The old vault search (`vault-search/`), the nightly jobs and `watch-notes/`. `--with-cron` is ignored with a note [#197].
+- The hooks `ai_tell_guard`, `inbox_nudge.sh`, `archive_now.sh` and `auto_allow_reads.py` [#197].
 
 ### Added
 - ECX as a plugin for Claude Code and Codex. It brings the danger guard, and its setup skill installs the rest with you. The README has the commands [#173] [#175] [#180].
 - `ecx-guard`: the danger guard on its own, as a second plugin [#189] [#180].
 - `./install.sh --core`: a small install with the shared memory, agent-sync, the danger guard and `/boot`. Run it again without `--core` to add the rest [#189]. Doctor checks only the parts you have [#182].
+- Six skills for everyday coding work: `/review-before-push`, `/ship`, `/pr-description`, `/explain-diff`, `/debug-loop` and `/changelog` [#191].
+- Bridges for Gemini CLI, Copilot CLI, Cline and Amp: they see recent turns and mail [#193].
+- `--with-mcp`: a memory server for Cursor, Windsurf and Claude Desktop [#194].
+- `--with-search keyword|smart`: vault search with [qmd](https://github.com/tobi/qmd). It installs qmd if it's missing, and `smart` also downloads its models [#198].
+- `scripts/ecx_setup.py`: setup in steps another program can read, for the desktop app. It can prepare phone sync with a private GitHub repo [#196] [#198], show which parts are installed, and remove one part at a time [#200].
 - The danger guard asks before commands that delete cloud or Kubernetes resources, wipe a database, remove Docker volumes, or delete folders the Windows way (`rmdir /s`, `Remove-Item -Recurse`). `bench/guard` measures it on a public set of incidents: it stops 50 of 50 destructive commands, up from 24 [#173] [#179].
+- The danger guard keeps a log of the commands it blocks or asks about in `~/.ecx/guard.jsonl`, on your computer only. `ECX_GUARD_LOG` moves it [#199].
 - `directory/`: a small plugin for Claude's plugin directory. It explains ECX and links to the install page [#174] [#177] [#178] [#186]. It's [listed there](https://claude.ai/plugins/id/2c8401dd-9c00-44a9-a6ad-5a3643bd47d3%40anthropic-plugin-directory?via=directory) now [#185].
 - [PRIVACY.md](PRIVACY.md): what stays on your computer, and when ECX uses the network [#176].
 - notify_done: a desktop notification on Windows [#124] (@harshi27-droid).
 - doctor checks that the vault is on `master` when phone sync is set up, and `install --with-phone` warns when it isn't. Phone sync only runs on `master` [#153].
 
 ### Changed
+- Every install removes what older versions added and this one no longer has: hooks that run a removed script, the old search servers, the nightly crontab lines for this vault, and broken skill links into the ECX folder. It prints each one, and `--dry-run` shows them first. Doctor warns while any are left [#197].
 - The danger guard asks before `git reset --hard` and `git clean -fd` only when there are uncommitted changes, or when it can't tell. With uncommitted changes it now asks before `git checkout .` and `git restore .` too [#173].
-- The career and content skills (`/opps`, `/outreach`, `/email`, `/content`, `/brand`, `/resume` and `/money`) are an optional pack now, and the installer adds it with `--with-personal-os` [#192]. If you already have these skills, run the installer once after updating and they stay [#182].
 
 ### Fixed
 - notify_done: the notification shows on macOS. Its title was escaped in a way AppleScript doesn't accept [#152].
 - agent-sync: a message that arrives while others are being shown stays unread. It used to be marked read without being shown [#148].
 - agent-sync: watchdog pings find the Telegram token on `export` lines, on indented lines and in single quotes [#141] (@zza369111).
-- duo finds the vault's `MEMORY.md` when the vault's path has a space, a dot, `~` or `_` in it [#146].
-- `/catchup` and the image note search close the files they open [#184] (@Mugunth007).
+- `/catchup` closes the files it opens [#184] (@Mugunth007), and so do install and uninstall with the OpenCode plugin [#195] (@Moaz-Khur).
 - Windows: the Python hooks that the installer sets up start now, among them the danger guard, tests before done and agent-sync. Their commands had Python's path without quotes, and Git Bash dropped its backslashes. Doctor now notices a hook that can't start. If you already have ECX on Windows, run the installer once more after updating [#182].
-- Windows: `ecx duo`, `ecx trust` and `ecx doctor` start `python`, since `python3` opens the Microsoft Store there [#132]. Agents are told to run the right Python for agent-sync, `/catchup` and `/watchdog` [#155] (@jay23606).
+- Windows: `ecx trust` and `ecx doctor` start `python`, since `python3` opens the Microsoft Store there [#132]. Agents are told to run the right Python for agent-sync, `/catchup` and `/watchdog` [#155] (@jay23606).
 - Windows: after each reply, the remember plugin is asked to save a session summary. The hook that asks ran `python3` too, so it never got that far [#161].
-- Windows: `ecx duo` no longer crashes right after it starts, and Ctrl-C stops it [#133].
-- Windows: the vault-graph and vault-router search servers answer. They used to start and then fail on their first read [#163].
 - Windows: these are read and written as UTF-8 now, not in the system's code page:
-  - duo's report, brief, context files and protected-folders list [#134], the plan on its live screen and Codex's `config.toml` [#162];
-  - the file names and commit messages duo gets from git [#172] (@jay23606);
   - the notes loaded when a session starts [#143];
   - the input of update_hot, usage_tracker and tests_before_done [#144];
   - settings files, and the files install creates [#145];
   - the `package.json` and `pyproject.toml` that tests_before_done reads [#149];
-  - the video details and transcripts for `/video-notes` [#157] (@ayushdwivedi-stack);
-  - the tracker staleness alert [#164] (@hunkyukang);
-  - the searches vault-rag gets [#163];
-  - what the vault search indexers print, so a Japanese note name doesn't stop them [#168] (@hasitpbhatt);
   - what `/catchup` and the live mail watch print, so an arrow or an emoji in a message doesn't stop them [#147].
 
 ### Docs
-- README: how to install and use ECX on Windows [#120], and who maintains it [#101].
-- README: which advice from the makers of both tools ECX builds in, and how to try a single hook [#171]. A Chinese version, a short demo, and the measured results with the scripts behind them [#173]. The agents ECX works with, and the demo at the top [#187] [#188].
+- README: rewritten around the engine [#197], with how to install and use ECX on Windows [#120], who maintains it [#101], how to try a single hook [#171], a Chinese version, a short demo, and the measured results with the scripts behind them [#173] [#187] [#188].
 - Two guides: what six hard issues showed about using both agents on one task, and how to have one agent review the other's work [#192].
-- [Write your first skill](docs/first-skill.md), a walkthrough with `/standup` as the example [#150] (@952800710).
+- [Write your first skill](docs/first-skill.md), a walkthrough [#150] (@952800710).
 - Two pages say to use `python` on Windows, and the docs index lists the first-skill guide [#169] (@ShashankS1011).
 - The 1.1.0 section below lists six PRs it had left out [#140] (@Divyanshgupta2580).
 
@@ -59,6 +61,13 @@ Everything merged since 1.1.0. ECX can now also be installed as a plugin, or in 
 - Three more test files close the files they open [#126] (@lb1192176991-lab).
 - Text files are checked out with LF line endings on every system [#174].
 - `test_index_dir` uses a directory junction when Windows refuses a symlink ([97a70fb](https://github.com/saksham10arora-dotcom/everything-claude-codex/commit/97a70fb), Yash Gupta).
+
+### Fixes in the parts that moved out
+These were merged after 1.1.0, before duo, the old search and the personal skills left this repo. Thank you to everyone who worked on them.
+- duo: [#133] [#134] [#146] [#162].
+- `/video-notes`: [#157] (@ayushdwivedi-stack).
+- The tracker staleness alert: [#164] (@hunkyukang).
+- Vault search: [#163] [#168] (@hasitpbhatt).
 
 ## 1.1.0 (2026-12-12)
 
@@ -263,7 +272,6 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#168]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/168
 [#169]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/169
 [#171]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/171
-[#172]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/172
 [#173]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/173
 [#174]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/174
 [#175]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/175
@@ -279,4 +287,13 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#187]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/187
 [#188]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/188
 [#189]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/189
+[#191]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/191
 [#192]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/192
+[#193]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/193
+[#194]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/194
+[#195]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/195
+[#196]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/196
+[#197]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/197
+[#198]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/198
+[#199]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/199
+[#200]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/200
