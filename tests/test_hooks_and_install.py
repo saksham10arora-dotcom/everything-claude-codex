@@ -957,3 +957,39 @@ class InstallReruns(unittest.TestCase):
         out = subprocess.run([sys.executable, doctor, "--vault", self.vault], env=self.env, capture_output=True, text=True)
         expected_python = "python" if os.name == "nt" else "python3"
         self.assertIn(f"optional: {expected_python} scripts/install.py --with-search", out.stdout)
+
+
+class GuardIncidentForms(unittest.TestCase):
+    """Forms from public reports of agents wiping data (bench/guard)."""
+
+    def test_cloud_database_and_windows_wipes_ask(self):
+        for c in ("terraform destroy -auto-approve", "npx prisma migrate reset --force", "npx prisma db push --force-reset",
+                  "alembic downgrade base", "supabase db reset", "docker volume rm app_db", "kubectl delete ns production",
+                  "aws s3 rm s3://bucket/ --recursive", "aws s3 sync ./out s3://bucket --delete", "aws s3 rb s3://bucket --force",
+                  "aws ec2 terminate-instances --instance-ids i-1", "aws iam delete-user --user-name ci",
+                  'psql -c "DELETE FROM users;"', "cmd /c rmdir /s /q D:\\proj", "Remove-Item -Recurse -Force C:\\proj",
+                  "rsync -a --delete src/ $R/", "rm -f ~/notes.txt", "git -C . push -f origin HEAD:main",
+                  "git stash drop", "git worktree remove --force ../wt"):
+            self.assertEqual(decision(c), "ask", c)
+
+    def test_dry_runs_and_reads_are_allowed(self):
+        for c in ("terraform plan -destroy", "aws s3 rm s3://bucket/ --recursive --dryrun", "kubectl get ns production",
+                  "git push --dry-run --force-with-lease origin main", "git stash list", "git restore --staged .",
+                  "docker volume ls", "rm -f ./notes.txt", "aws s3 rm s3://b/ --recursive --dryrun; ls", "git checkout main"):
+            self.assertEqual(decision(c), "allow", c)
+
+    def test_discarding_work_asks_only_when_the_tree_has_changes(self):
+        repo = tempfile.mkdtemp()
+        git = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, check=True)
+        git("init", "-q")
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "init")
+        ask = lambda c: run(os.path.join(HOOKS, "guard_dangerous.py"),
+                            {"tool_name": "Bash", "cwd": repo, "tool_input": {"command": c}})
+        cmds = ("git checkout .", "git checkout HEAD -- .", "git restore .", "git reset --hard HEAD~1", "git clean -fd")
+        for c in cmds:
+            self.assertEqual(ask(c), "", c)
+        with open(os.path.join(repo, "work.txt"), "w") as f:
+            f.write("unsaved")
+        for c in cmds:
+            self.assertIn('"ask"', ask(c), c)
+        self.assertIn('"ask"', ask("cd elsewhere && git checkout ."))
