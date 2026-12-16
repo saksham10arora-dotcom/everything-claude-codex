@@ -37,7 +37,7 @@ It is not a skills pack. It runs alongside packs like Superpowers.
 | Memory | A vault and shared memory for Claude Code and Codex; every other agent through its `--with-<agent>` flag | An optimize step that pins a curated set of skills |
 | Safety | The danger guard on every Bash command | |
 | Agents together | Agent mail between any of them | The multi-agent room: Claude, Codex and Antigravity draft blind, object with evidence and verify each other read-only |
-| Extras | Memory MCP server (`--with-mcp`), phone vault (`--with-phone`), 10 core skills, `ecx doctor`, uninstall | |
+| Extras | Vault search with qmd (`--with-search`), memory MCP server (`--with-mcp`), phone vault (`--with-phone`), 10 core skills, `ecx doctor`, uninstall | |
 
 Everything in the left column is free, local and in this repo. The app is optional.
 
@@ -75,13 +75,25 @@ cd ~/ecx && ./install.sh
 
 It asks three questions (where your notes live, your first name, and whether to add your install to the public count) and wires everything in. It is safe to re-run, never overwrites your files, and backs up every settings file it touches.
 
-Bring in your other agents, the memory MCP server and phone access with flags:
+Bring in your other agents, search, the memory MCP server and phone access with flags:
 
 ```bash
 ./install.sh --vault ~/vault --name Ada \
   --with-agy --with-cursor --with-opencode --with-gemini --with-copilot --with-cline --with-amp \
-  --with-mcp --with-phone
+  --with-search smart --with-mcp --with-phone
 ```
+
+**Memory levels.** Pick how your agents find notes:
+
+| Level | How | What you get |
+|---|---|---|
+| Basic | Always on | Shared memory (`hot.md`, recent sessions, Claude's memory) at every session start; agents search the vault with `grep` |
+| Smart search (recommended) | `--with-search keyword` or `--with-search smart` | [qmd](https://github.com/tobi/qmd) (MIT, runs locally) indexes the vault as the collection `ecx-vault`, and Claude Code and Codex get its MCP search tool. `keyword` is fast keyword search. `smart` adds vector search and reranking: it runs `qmd embed` in the background, which downloads 300 MB or more of models the first time. A bare `--with-search` means `keyword` |
+| Advanced | Separate install | The ChromaDB, LightRAG and CLIP stack in [ecx-personal-os/tools/vault-search](https://github.com/saksham10arora-dotcom/ecx-personal-os/tree/main/tools/vault-search) |
+
+If `qmd` is missing, the installer installs it with `npm install -g @tobilu/qmd` (or `bun install -g @tobilu/qmd`). With neither npm nor Bun it says so and skips search; everything else still installs. Uninstall removes the MCP entries ECX added and the `ecx-vault` collection, and leaves qmd installed.
+
+**Phone access (highly recommended).** `--with-phone` syncs the vault to a private GitHub repo after every reply, so agents on your phone see the same memory. The vault must be a git repo with a private `origin`. The desktop app's setup wizard does this in one step: it runs `git init`, makes a first commit (with a `.gitignore` that keeps out `.obsidian/workspace*`, `.DS_Store`, `.ecx-bak` files and `.env` files), and creates a private repo with `gh repo create --private` if there is no `origin`. It refuses phone sync if `origin` is not private.
 
 - `--core` installs only the shared memory, agent-sync, the danger guard and `/boot`. Run `./install.sh` again later to add the rest.
 - `--dry-run` lists every file the installer would write, link or merge, and changes nothing.
@@ -96,7 +108,7 @@ Then check it and start:
 
 Open Claude Code in your vault and type `/boot`. To see two agents share a fact end to end, follow [your first handoff](docs/first-handoff.md). Something off? [Troubleshooting](docs/troubleshooting.md).
 
-**Coming from an older ECX?** Pull and run `./install.sh` again. Every install removes what ECX no longer ships (vault search and its nightly jobs, the AI-tell guard, inbox nudge, session archive and read auto-allow hooks, and skill links to skills that moved out) and prints each removal. `ecx duo` moved to the desktop app.
+**Coming from an older ECX?** Pull and run `./install.sh` again. Every install removes what ECX no longer ships (the old vault search servers and their nightly jobs, the AI-tell guard, inbox nudge, session archive and read auto-allow hooks, and skill links to skills that moved out) and prints each removal. `ecx duo` moved to the desktop app. `--with-search` now sets up qmd search (see Memory levels above); `--with-cron` and `--with-personal-os` are ignored with a note.
 
 ### Before you install
 
@@ -106,6 +118,7 @@ Open Claude Code in your vault and type `/boot`. To see two agents share a fact 
   - Your vault's `.claude/settings.json` and `.codex/hooks.json`, plus `~/.codex/hooks.json`: memory loading, agent-sync, the hot.md refresh after `/compact`, doctor at session start.
   - Skill links in `~/.claude/skills` and `~/.agents/skills`, and `CLAUDE.md`, `AGENTS.md` and `.remember/hot.md` in your vault if they are missing.
   - Each `--with-<agent>` flag writes one hook or plugin file for that agent. `--with-mcp` adds one server entry to Claude Desktop, Cursor and Windsurf.
+  - `--with-search` installs qmd if it is missing, adds the vault to qmd as the collection `ecx-vault`, adds a `qmd` server to the vault's `.mcp.json` (other servers stay) and appends a `[mcp_servers.qmd]` table to `~/.codex/config.toml` if it has none (nothing else in that file changes).
   - `--with-phone` enables a git push after each reply and adds the inbox workflow if missing. Use a private remote.
 - **What the agents see of each other:** agent-sync reads the newest turns of your local agent transcripts and hands them to the others. Nothing leaves your machine for this.
 - **Codex asks once:** Codex will not run new hooks until you trust them. In Codex, open `/hooks` and press `t`.
@@ -248,7 +261,7 @@ Want the maintainer's own personal workflow (daily notes, wiki, outreach, resume
 
 **Does it overwrite my config?** Never. It merges, skips anything already there, and saves a `.ecx-bak` copy first.
 
-**How do I remove it?** Run `./install.sh --uninstall --vault ~/vault` with the same vault you installed with. Add `--dry-run` to preview. It removes ECX's hooks, status line, environment settings, bridges, MCP entries and skill links into this repo, including pieces older versions added. Your vault, the `.ecx-bak` backups and the phone workflow (`.github/workflows/inbox-automerge.yml` in the vault) stay.
+**How do I remove it?** Run `./install.sh --uninstall --vault ~/vault` with the same vault you installed with. Add `--dry-run` to preview. It removes ECX's hooks, status line, environment settings, bridges, MCP entries (including the qmd entries it added and the `ecx-vault` collection; qmd itself stays) and skill links into this repo, including pieces older versions added. Your vault, the `.ecx-bak` backups and the phone workflow (`.github/workflows/inbox-automerge.yml` in the vault) stay.
 
 ## Maintainers
 

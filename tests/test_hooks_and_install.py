@@ -511,8 +511,9 @@ class RetiredParts(unittest.TestCase):
         self.assertIn("echo mine", text)
 
     def test_old_flags_are_ignored_with_a_note(self):
-        out = self.run_script("install.py", "--name", "Ada", "--with-search", "--with-cron", "--with-personal-os")
-        self.assertIn("--with-search is ignored", out)
+        # --with-search is a live flag again (qmd search): tests/test_ecx_qmd.py covers it with fake tools
+        out = self.run_script("install.py", "--name", "Ada", "--with-cron", "--with-personal-os")
+        self.assertIn("--with-cron is ignored", out)
         self.assertIn("ecx-personal-os", out)
 
 

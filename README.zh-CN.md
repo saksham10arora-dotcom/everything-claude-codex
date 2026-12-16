@@ -37,7 +37,7 @@
 | 记忆 | vault 与 Claude Code、Codex 共享的记忆；其他 Agent 通过各自的 `--with-<agent>` 参数接入 | 优化步骤：固定一组精选 skills |
 | 安全 | 对每条 Bash 命令生效的高危命令防护 | |
 | Agent 协作 | 任意 Agent 之间的 agent mail | 多 Agent 协作空间：Claude、Codex 和 Antigravity 先各自盲写草稿，用证据提出异议，并以只读方式互相核验 |
-| 其他 | 记忆 MCP 服务器（`--with-mcp`）、手机 vault（`--with-phone`）、10 个核心 skills、`ecx doctor`、卸载 | |
+| 其他 | 基于 qmd 的 vault 搜索（`--with-search`）、记忆 MCP 服务器（`--with-mcp`）、手机 vault（`--with-phone`）、10 个核心 skills、`ecx doctor`、卸载 | |
 
 左列的全部功能都免费、在本地运行，并且都在本仓库中。桌面应用是可选的。
 
@@ -75,13 +75,25 @@ cd ~/ecx && ./install.sh
 
 它会询问三个问题（你的笔记存放在何处、你的名字、以及是否将你的安装加入公开统计），随后自动连接所有组件。脚本可以安全地重复运行，绝不会覆盖你的文件，并会备份它改动的每个配置文件。
 
-用参数接入其他 Agent、记忆 MCP 服务器和手机访问：
+用参数接入其他 Agent、搜索、记忆 MCP 服务器和手机访问：
 
 ```bash
 ./install.sh --vault ~/vault --name Ada \
   --with-agy --with-cursor --with-opencode --with-gemini --with-copilot --with-cline --with-amp \
-  --with-mcp --with-phone
+  --with-search smart --with-mcp --with-phone
 ```
+
+**记忆级别。** 选择 Agent 查找笔记的方式：
+
+| 级别 | 方式 | 效果 |
+|---|---|---|
+| 基础 | 始终启用 | 每次会话开始时加载共享记忆（`hot.md`、最近会话、Claude 的记忆）；Agent 用 `grep` 搜索 vault |
+| 智能搜索（推荐） | `--with-search keyword` 或 `--with-search smart` | [qmd](https://github.com/tobi/qmd)（MIT 许可，本地运行）把 vault 索引为集合 `ecx-vault`，Claude Code 和 Codex 获得它的 MCP 搜索工具。`keyword` 是快速关键词搜索。`smart` 额外提供向量搜索和重排序：它会在后台运行 `qmd embed`，首次运行会下载 300 MB 以上的模型。只写 `--with-search` 等同于 `keyword` |
+| 高级 | 单独安装 | [ecx-personal-os/tools/vault-search](https://github.com/saksham10arora-dotcom/ecx-personal-os/tree/main/tools/vault-search) 中的 ChromaDB、LightRAG 和 CLIP 方案 |
+
+如果缺少 `qmd`，安装程序会用 `npm install -g @tobilu/qmd`（或 `bun install -g @tobilu/qmd`）安装它。既没有 npm 也没有 Bun 时，它会说明原因并跳过搜索，其余部分照常安装。卸载会移除 ECX 添加的 MCP 条目和 `ecx-vault` 集合，qmd 本身保留。
+
+**手机访问（强烈推荐）。** `--with-phone` 会在每次回复后把 vault 同步到 GitHub 私有仓库，让手机上的 Agent 看到同样的记忆。vault 必须是带有私有 `origin` 的 git 仓库。桌面应用的安装向导一步完成：运行 `git init`，进行首次提交（附带一个 `.gitignore`，排除 `.obsidian/workspace*`、`.DS_Store`、`.ecx-bak` 文件和 `.env` 文件），在没有 `origin` 时用 `gh repo create --private` 创建私有仓库。如果 `origin` 不是私有仓库，它会拒绝启用手机同步。
 
 - `--core` 只安装共享记忆、agent-sync、高危命令防护和 `/boot`。之后再次运行 `./install.sh` 即可添加其余部分。
 - `--dry-run` 列出安装程序将要写入、链接或合并的每个文件，不做任何更改。
@@ -96,7 +108,7 @@ cd ~/ecx && ./install.sh
 
 在你的 vault 目录中打开 Claude Code 并输入 `/boot`。若想端到端体验两个 Agent 如何共享信息，请参考[首次交接指南](docs/first-handoff.md)。遇到问题？请参阅[故障排查](docs/troubleshooting.md)。
 
-**从旧版 ECX 升级？** 拉取最新代码后再次运行 `./install.sh`。每次安装都会移除 ECX 不再提供的部分（vault 搜索及其夜间任务、AI 味防护、inbox 提醒、会话归档和自动允许读取 hooks，以及指向已迁出 skills 的链接），并逐条打印移除内容。`ecx duo` 已移至桌面应用。
+**从旧版 ECX 升级？** 拉取最新代码后再次运行 `./install.sh`。每次安装都会移除 ECX 不再提供的部分（旧的 vault 搜索服务器及其夜间任务、AI 味防护、inbox 提醒、会话归档和自动允许读取 hooks，以及指向已迁出 skills 的链接），并逐条打印移除内容。`ecx duo` 已移至桌面应用。`--with-search` 现在用于设置 qmd 搜索（见上文“记忆级别”）；`--with-cron` 和 `--with-personal-os` 会被忽略并给出提示。
 
 ### 安装前须知
 
@@ -106,6 +118,7 @@ cd ~/ecx && ./install.sh
   - 你的 vault 中的 `.claude/settings.json` 和 `.codex/hooks.json`，以及 `~/.codex/hooks.json`：记忆加载、agent-sync、`/compact` 后刷新 hot.md、会话启动时的 doctor。
   - `~/.claude/skills` 和 `~/.agents/skills` 中的 skill 链接；如果 vault 中缺少 `CLAUDE.md`、`AGENTS.md` 和 `.remember/hot.md`，也会一并创建。
   - 每个 `--with-<agent>` 参数会为对应 Agent 写入一个 hook 或插件文件。`--with-mcp` 会在 Claude Desktop、Cursor 和 Windsurf 中各添加一个服务器条目。
+  - `--with-search` 会在缺少 qmd 时安装它，把 vault 作为集合 `ecx-vault` 加入 qmd，在 vault 的 `.mcp.json` 中添加 `qmd` 服务器（其他服务器保留），并在 `~/.codex/config.toml` 没有 `[mcp_servers.qmd]` 表时追加一个（该文件的其他内容不变）。
   - `--with-phone` 会在每次回复后启用 git push，并在缺少 inbox 工作流时自动添加。请务必使用私有远程仓库。
 - **Agent 之间能看到什么：** agent-sync 读取本地 Agent 会话记录的最新轮次，并传递给其他 Agent。此过程完全在本地进行。
 - **Codex 仅需确认一次：** Codex 在你信任新 hooks 之前不会运行它们。在 Codex 中打开 `/hooks` 并按 `t` 即可。
@@ -248,7 +261,7 @@ Claude app 会自动读取仓库的 CLAUDE.md，无需额外的一句话。Claud
 
 **它会覆盖我的配置文件吗？** 绝不会。它会合并配置，跳过已存在的内容，并预先保存一份 `.ecx-bak` 备份。
 
-**如何卸载？** 使用安装时的同一 vault 运行 `./install.sh --uninstall --vault ~/vault`。添加 `--dry-run` 可以预览。它会移除 ECX 的 hooks、状态栏、环境变量设置、桥接、MCP 条目以及指向本仓库的 skill 链接，包括旧版本添加的部分。你的 vault、`.ecx-bak` 备份和手机工作流（vault 中的 `.github/workflows/inbox-automerge.yml`）都会保留。
+**如何卸载？** 使用安装时的同一 vault 运行 `./install.sh --uninstall --vault ~/vault`。添加 `--dry-run` 可以预览。它会移除 ECX 的 hooks、状态栏、环境变量设置、桥接、MCP 条目（包括 ECX 添加的 qmd 条目和 `ecx-vault` 集合；qmd 本身保留）以及指向本仓库的 skill 链接，包括旧版本添加的部分。你的 vault、`.ecx-bak` 备份和手机工作流（vault 中的 `.github/workflows/inbox-automerge.yml`）都会保留。
 
 ## 维护者
 

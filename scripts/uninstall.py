@@ -6,6 +6,8 @@
   - the ECX status line and the vault env values ECX set
   - pieces older versions installed: the vault search MCP servers, the nightly jobs,
     retired hooks and the personal OS pack's skill links
+  - qmd search (--with-search): the qmd MCP entries ECX added (the vault's .mcp.json and its
+    block in ~/.codex/config.toml) and the ecx-vault collection. qmd itself stays installed.
   - the Antigravity, Cursor and OpenCode bridges (--with-agy / --with-cursor / --with-opencode)
   - settings files ECX created from nothing, once nothing else is left in them
   - the skill links that point into this repo (skills you added yourself stay)
@@ -23,12 +25,14 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 
 if __package__:
-    from . import ecx_legacy, ecx_mcp, install
+    from . import ecx_legacy, ecx_mcp, ecx_qmd, install
 else:
     import ecx_legacy
     import ecx_mcp
+    import ecx_qmd
     import install
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -276,6 +280,42 @@ def remove_cron(vault):
         install.write_crontab(cur, updated)
 
 
+def remove_search(vault):
+    """Codex's qmd block (only the exact block install appended) and the ecx-vault collection,
+    for a vault that had search on. qmd itself is never uninstalled."""
+    tpath = os.path.join(HOME, ".codex", "config.toml")
+    if os.path.isfile(tpath):
+        with open(tpath, encoding="utf-8") as f:
+            text = f.read()
+        new = ecx_qmd.codex_remove(text)
+        if new != text:
+            created = os.path.exists(tpath + ".ecx-new")
+            if DRY:
+                say("~", f"would take the qmd search server out of {short(tpath)}")
+            elif created and not new.strip():
+                os.remove(tpath)
+                os.remove(tpath + ".ecx-new")
+                say("-", f"removed {short(tpath)} (ECX created it and nothing else is in it)")
+            else:
+                with open(tpath, "w", encoding="utf-8") as f:
+                    f.write(new)
+                say("~", f"took the qmd search server out of {short(tpath)}")
+    if ecx_qmd.vault_state(HOME, vault) is None:
+        return
+    qmd = shutil.which("qmd")
+    if qmd:
+        if DRY:
+            say("-", f"would remove the qmd collection {ecx_qmd.COLLECTION} (qmd itself stays installed)")
+        elif ecx_qmd.has_collection(qmd):
+            r = subprocess.run([qmd, "collection", "remove", ecx_qmd.COLLECTION], capture_output=True, text=True)
+            if r.returncode == 0:
+                say("-", f"removed the qmd collection {ecx_qmd.COLLECTION} (qmd itself stays installed)")
+            else:
+                say("x", f"qmd could not remove the collection {ecx_qmd.COLLECTION}: run qmd collection remove {ecx_qmd.COLLECTION}")
+    if not DRY:
+        ecx_qmd.save_state(HOME, vault, None)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--vault", default=os.path.join(HOME, "vault"))
@@ -297,7 +337,10 @@ def main():
     for path in (os.path.join(HOME, ".claude", "settings.json"), os.path.join(HOME, ".codex", "hooks.json"),
                  os.path.join(vault, ".claude", "settings.json"), os.path.join(vault, ".codex", "hooks.json")):
         clean_file(path)
-    clean_file(os.path.join(vault, ".mcp.json"), lambda cfg: ecx_legacy.strip_search(cfg, HOME, vault))
+    added_qmd = bool((ecx_qmd.vault_state(HOME, vault) or {}).get("mcp_json"))
+    clean_file(os.path.join(vault, ".mcp.json"), lambda cfg: ecx_legacy.strip_search(cfg, HOME, vault)
+               + (ecx_qmd.mcp_strip(cfg) if added_qmd else []))
+    remove_search(vault)
 
     expected_mcp = ecx_mcp.registration(ECX, install.PY, vault)
     for path in ecx_mcp.client_paths(HOME):
