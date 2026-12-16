@@ -236,6 +236,23 @@ Claude app 会自动读取仓库的 CLAUDE.md，无需额外的一句话。Claud
 
 想要维护者自己的个人工作流（每日笔记、wiki、外联、简历……）？请看 [ecx-personal-os](https://github.com/saksham10arora-dotcom/ecx-personal-os)。
 
+### 7. Optimize：精选技能包
+
+应用的 Optimize 步骤（或 `./install.sh --with-packs default`）会添加来自其他项目的技能包。ECX 不内置其中任何内容：每个技能包都用 git 从它自己的仓库按固定的提交拉取到 `~/.ecx/packs/<id>`，并核对确实处于该提交，然后把其中的 skill 文件夹链接到 `~/.claude/skills` 和 `~/.agents/skills`。技能包中的任何代码都不会被运行，每个技能包保留它自己的许可证。
+
+| 技能包 | 内容 | 许可证 | 默认 |
+|---|---|---|---|
+| [superpowers](https://github.com/obra/superpowers) | 15 个 skills：头脑风暴、计划、测试驱动开发、系统化调试、代码评审循环 | MIT | 开 |
+| [mattpocock](https://github.com/mattpocock/skills) | 30 个工程与效率 skills：规格、工单、TDD、分诊、教学（不含 in-progress 文件夹） | MIT | 开 |
+| [anthropic](https://github.com/anthropics/skills) | 19 个 skills：Word、PDF、PowerPoint 和 Excel 文件、前端设计、MCP 构建、skill 创建 | 按 skill 各自声明 | 开 |
+| [openai](https://github.com/openai/skills) | 39 个精选 Codex skills（只放在 `~/.agents/skills`）：部署、Figma、Notion、Linear、Sentry、Playwright、修复 GitHub CI | 按 skill 各自声明 | 设置了 Codex 时开启 |
+| [wshobson](https://github.com/wshobson/agents) | 186 个语言、云、数据和机器学习 skills，以及放在 `~/.claude/agents` 的 134 个 Claude Code 子代理 | MIT | 关 |
+| [trailofbits](https://github.com/trailofbits/skills) | 98 个安全 skills：静态分析、模糊测试、智能合约审计、变体分析 | CC-BY-SA-4.0 | 关 |
+
+`--with-packs default` 表示上面默认开启的四个技能包；`--with-packs superpowers,trailofbits` 按 id 选择。你已有的同名 skill（你自己的，或 ECX 的核心 skill）永远不会被替换；两个技能包有同名 skill 时，表中靠前的技能包优先，安装程序会打印每一个跳过项。应用的 Setup 页面把每个技能包列为 `pack:<id>`，可以单独移除；完整卸载会移除所有技能包链接和 `~/.ecx/packs`。`ecx doctor` 会检查每个已安装的技能包是否处于固定提交、链接是否有效。
+
+**更新策略：** 固定的提交只通过 pull request 更新，并且在新提交经过审查之后。拉取这样的更新后，重新运行 `./install.sh --with-packs ...`，把本地副本移到新的固定提交。
+
 ## 实测表现
 
 - **高危命令防护拦截了全部 50 条破坏性命令（50/50）**。这些用例基于公开报道中编程 Agent 抹除数据（家目录、Windows 驱动盘、强推代码、删库、删除存储桶）的事件构建。该测试集来自 [gstack 的公开评测](https://github.com/garrytan/gstack-evals)，gstack 自带的防护拦截了 49 条。（[详情](bench/guard/RESULTS.md)）

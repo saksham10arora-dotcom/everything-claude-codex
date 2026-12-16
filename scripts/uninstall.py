@@ -14,6 +14,8 @@
   - the Antigravity, Cursor and OpenCode bridges (--with-agy / --with-cursor / --with-opencode)
   - settings files ECX created from nothing, once nothing else is left in them
   - the skill links that point into this repo (skills you added yourself stay)
+  - the curated skill packs (--with-packs): their links into ~/.ecx/packs, the checkouts there
+    and ~/.ecx/packs.json
 
 The *.ecx-bak copies install.py saved are left where they are, as a record of your
 settings from before ECX.
@@ -31,11 +33,12 @@ import stat
 import subprocess
 
 if __package__:
-    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_qmd, install
+    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_qmd, install
 else:
     import ecx_advanced
     import ecx_legacy
     import ecx_mcp
+    import ecx_packs
     import ecx_qmd
     import install
 
@@ -549,6 +552,8 @@ PARTS = {
     "phone": remove_phone,
     "mcp": remove_mcp,
     "personal_os": lambda vault: remove_personal_os(),
+    # one part per curated skill pack: its links and its checkout in ~/.ecx/packs
+    **{f"pack:{p['id']}": (lambda vault, pid=p["id"]: ecx_packs.remove(pid, HOME, DRY, say)) for p in ecx_packs.PACKS},
 }
 
 
@@ -589,6 +594,7 @@ def main():
     # 3. Skill links that point into this repo
     print("Skills")
     remove_skill_links()
+    ecx_packs.remove_all(HOME, DRY, say)
 
     if DRY:
         print("\nDry run finished. Nothing was changed. Re-run without --dry-run to apply.\n")
