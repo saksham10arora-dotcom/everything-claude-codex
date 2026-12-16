@@ -3,10 +3,11 @@
 
   - the ECX hooks in ~/.claude/settings.json, ~/.codex/hooks.json and the vault's
     .claude/settings.json and .codex/hooks.json
-  - the ECX status line, the vault env values ECX set, and the vault-search MCP servers
+  - the ECX status line and the vault env values ECX set
+  - pieces older versions installed: the vault search MCP servers, the nightly jobs,
+    retired hooks and the personal OS pack's skill links
   - the Antigravity, Cursor and OpenCode bridges (--with-agy / --with-cursor / --with-opencode)
   - settings files ECX created from nothing, once nothing else is left in them
-  - unchanged scheduled jobs for this vault and checkout
   - the skill links that point into this repo (skills you added yourself stay)
 
 The *.ecx-bak copies install.py saved are left where they are, as a record of your
@@ -20,15 +21,14 @@ import argparse
 import json
 import os
 import re
-import shlex
 import shutil
 import stat
 
 if __package__:
-    from . import ecx_mcp, ecx_search, install
+    from . import ecx_legacy, ecx_mcp, install
 else:
+    import ecx_legacy
     import ecx_mcp
-    import ecx_search
     import install
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -53,8 +53,9 @@ def short(path):
 
 
 def ecx_scripts():
-    """dir/name of every script ECX can install as a hook, e.g. hooks/guard_dangerous.py."""
-    out = set()
+    """dir/name of every script ECX can install as a hook, e.g. hooks/guard_dangerous.py,
+    plus the retired ones older versions installed."""
+    out = set(ecx_legacy.RETIRED_SCRIPTS)
     for d in SCRIPT_DIRS:
         folder = os.path.join(ECX, d)
         if os.path.isdir(folder):
@@ -118,19 +119,6 @@ def strip_other(cfg):
         if not env:
             del cfg["env"]
     return gone
-
-
-def strip_search(cfg, vault):
-    servers = cfg.get("mcpServers")
-    if not isinstance(servers, dict):
-        return []
-    names = [n for n, script in ecx_search.SERVERS.items()
-             if ecx_search.generated(servers.get(n), script, HOME, vault)]
-    for name in names:
-        del servers[name]
-    if names and not servers:
-        del cfg["mcpServers"]
-    return ["MCP servers " + ", ".join(names)] if names else []
 
 
 def drop_ecx(entries):
@@ -258,7 +246,7 @@ def points_into_ecx(link):
         raw = raw[4:]
     target = os.path.normcase(os.path.abspath(raw))
     homes = {os.path.normcase(os.path.abspath(os.path.join(ECX, *parts)))
-             for parts in (("skills",), ("packs", "personal-os", "skills"))}
+             for parts in ecx_legacy.SKILL_HOMES}
     return os.path.dirname(target) in homes
 
 
@@ -270,24 +258,18 @@ def remove_link(link):
 
 
 def remove_cron(vault):
+    """The nightly search and staleness jobs older versions added for this vault."""
     if not shutil.which("crontab"):
         return
     cur = install.read_crontab()
     if not cur:
         return
-    data = os.path.join(HOME, ".ecx", "index")
-    # Search may have been installed after the initial cron setup.
-    generated = {line for python in (install.PY, ecx_search.interpreter(HOME))
-                 for line in install.cron_jobs(vault, data, python).values()}
     kept = []
     for raw in cur.splitlines(keepends=True):
         line = raw.rstrip("\r\n")
-        if line in generated:
+        if ecx_legacy.is_retired_cron(line, ECX, vault):
             say("-", f"{'would remove' if DRY else 'removing'} crontab line: {line}")
             continue
-        if (not line.lstrip().startswith("#") and f"ECX_VAULT={shlex.quote(vault)} " in line
-                and ("/vault-search/" in line or "/jobs/tracker_staleness.py" in line)):
-            say("!", f"Cron job left in place (use crontab -e to remove it): {line}")
         kept.append(raw)
     updated = "".join(kept)
     if not DRY and updated != cur:
@@ -315,7 +297,7 @@ def main():
     for path in (os.path.join(HOME, ".claude", "settings.json"), os.path.join(HOME, ".codex", "hooks.json"),
                  os.path.join(vault, ".claude", "settings.json"), os.path.join(vault, ".codex", "hooks.json")):
         clean_file(path)
-    clean_file(os.path.join(vault, ".mcp.json"), lambda cfg: strip_search(cfg, vault))
+    clean_file(os.path.join(vault, ".mcp.json"), lambda cfg: ecx_legacy.strip_search(cfg, HOME, vault))
 
     expected_mcp = ecx_mcp.registration(ECX, install.PY, vault)
     for path in ecx_mcp.client_paths(HOME):
