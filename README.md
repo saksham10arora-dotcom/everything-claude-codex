@@ -289,6 +289,20 @@ A message that asks for a reply stays owed until the other agent answers on its 
 ./install.sh --vault ~/vault --name Ada --with-agy --with-cursor --with-opencode
 ```
 
+**More context bridges**
+
+| Installer option | Client | When ECX adds context |
+|---|---|---|
+| `--with-gemini` | [Gemini CLI](https://geminicli.com/docs/hooks/reference/) | Session start |
+| `--with-copilot` | [GitHub Copilot CLI](https://docs.github.com/en/copilot/reference/hooks-reference) | Session start |
+| `--with-cline` | [Cline](https://cline.bot/blog/cline-v3-36-hooks) | Prompt submit, on macOS and Linux |
+| `--with-amp` | [Amp](https://ampcode.com/docs/customize/plugins) | Agent start on the local machine |
+
+These options add recent Claude and Codex turns and agent mail to that client's
+context. Enable only for clients you trust with that information. Windsurf's
+[hooks](https://docs.windsurf.com/windsurf/cascade/hooks) can display stdout in
+Cascade's UI, so ECX does not use them for automatic context injection.
+
 ### 4. Vault search, three ways
 - **By meaning:** "notes about latency" finds them even if the word never appears.
 - **By relationship:** "how does my engine relate to my competition strategy" walks a knowledge graph.

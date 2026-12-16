@@ -25,8 +25,9 @@ import shutil
 import stat
 
 if __package__:
-    from . import ecx_search, install
+    from . import ecx_bridges, ecx_search, install
 else:
+    import ecx_bridges
     import ecx_search
     import install
 
@@ -310,6 +311,31 @@ def main():
                  os.path.join(vault, ".claude", "settings.json"), os.path.join(vault, ".codex", "hooks.json")):
         clean_file(path)
     clean_file(os.path.join(vault, ".mcp.json"), lambda cfg: strip_search(cfg, vault))
+
+    for agent, path in ecx_bridges.paths(HOME).items():
+        if not path.is_file() or path.is_symlink():
+            continue
+        spec = ecx_bridges.specs(ECX, install.PY, vault)[agent]
+        if agent == "gemini":
+            def strip_gemini(cfg):
+                hooks = cfg.get("hooks")
+                starts = hooks.get("SessionStart") if isinstance(hooks, dict) else None
+                if not isinstance(starts, list) or spec not in starts:
+                    return []
+                starts.remove(spec)
+                if not starts:
+                    del hooks["SessionStart"]
+                if not hooks:
+                    del cfg["hooks"]
+                return ["ECX Gemini context hook"]
+
+            clean_file(str(path), strip_gemini)
+        elif path.read_text(encoding="utf-8", errors="replace") == spec:
+            if DRY:
+                say("-", f"would remove {path}")
+            else:
+                path.unlink()
+                say("-", f"removed {path}")
 
     # 2. Antigravity, Cursor and OpenCode bridges
     clean_file(os.path.join(HOME, ".gemini", "config", "hooks.json"), strip_agy)

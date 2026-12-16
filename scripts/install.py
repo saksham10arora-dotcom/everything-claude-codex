@@ -20,8 +20,9 @@ import sys
 import urllib.request
 
 if __package__:
-    from . import ecx_search
+    from . import ecx_bridges, ecx_search
 else:
+    import ecx_bridges
     import ecx_search
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -270,6 +271,8 @@ def main():
     ap.add_argument("--core", action="store_true", help="start small: shared memory, agent-sync, the danger guard and /boot only; re-run without --core to add the rest")
     ap.add_argument("--dry-run", action="store_true", help="print every file it would write, link or merge, and change nothing")
     ap.add_argument("--count-install", action="store_true", help="add this install to the public install count (one request to GitHub, no data sent)")
+    for agent in ("gemini", "copilot", "cline", "amp"):
+        ap.add_argument(f"--with-{agent}", action="store_true", help=f"install the {agent} context bridge")
     a = ap.parse_args()
     global DRY
     DRY = a.dry_run
@@ -294,6 +297,26 @@ def main():
         m = load_json(mpath)
         if not isinstance(m, dict) or not isinstance(m.get("mcpServers", {}), dict):
             ap.error(f"{mpath} must contain a JSON object with an optional mcpServers object")
+
+    bridge_paths = ecx_bridges.paths(HOME)
+    bridge_specs = ecx_bridges.specs(ECX, PY, vault)
+    requested_bridges = [agent for agent in bridge_paths if getattr(a, "with_" + agent)]
+    if a.with_cline and os.name == "nt":
+        ap.error("The Cline bridge requires a POSIX shell.")
+    gemini = None
+    for agent in requested_bridges:
+        path = bridge_paths[agent]
+        if agent == "gemini":
+            try:
+                gemini = load_json(str(path))
+                starts = ecx_bridges.gemini_hooks(gemini)
+            except (OSError, ValueError) as exc:
+                ap.error(str(exc))
+            if bridge_specs[agent] not in starts:
+                starts.append(bridge_specs[agent])
+        elif os.path.lexists(path) and (path.is_symlink() or not path.is_file()
+                                       or path.read_text(encoding="utf-8") != bridge_specs[agent]):
+            ap.error(f"{path} already contains a different hook or plugin")
 
     print(f"\nECX: installing for {a.name}\n  vault: {vault}\n")
     if DRY:
@@ -422,6 +445,21 @@ def main():
             with open(opath, "w") as f:
                 f.write(plugin)
             say("+", "OpenCode: plugin in ~/.config/opencode/plugin/ecx.js (mail name: opencode)")
+
+    for agent in requested_bridges:
+        path = bridge_paths[agent]
+        if agent == "gemini":
+            save_json(str(path), gemini)
+        elif DRY:
+            say("+", f"would register {agent} in {path}")
+        elif not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("x", encoding="utf-8", newline="\n") as f:
+                f.write(bridge_specs[agent])
+            if agent == "cline":
+                path.chmod(0o700)
+        if not DRY:
+            say("+", f"{agent} context bridge registered in {path}")
 
     # agent mail renders to a markdown file you can read
     mkdir(os.path.join(HOME, ".agent-sync"))
