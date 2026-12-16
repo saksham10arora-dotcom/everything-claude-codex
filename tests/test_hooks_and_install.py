@@ -950,6 +950,17 @@ class InstallReruns(unittest.TestCase):
                              env=self.env, capture_output=True, text=True)
         self.assertIn('"deny"', out.stdout, out.stderr)
 
+    def test_doctor_accepts_a_core_install(self):
+        self.install("--core")
+        core = self.doctor()
+        self.assertEqual([name for name, ok in core.items() if ok is False], [])
+        self.assertIs(core["global: guard_dangerous.py"], True)
+        self.assertNotIn("global: mcp_health.py", core)
+        self.install()                                      # the full install on top: now every part is checked
+        full = self.doctor()
+        self.assertEqual([name for name, ok in full.items() if ok is False], [])
+        self.assertIs(full["global: mcp_health.py"], True)
+
     def test_doctor_fails_a_hook_whose_python_is_gone(self):
         self.install()
         hooks = ((os.path.join(self.home, ".claude", "settings.json"), "global: guard_dangerous.py"),

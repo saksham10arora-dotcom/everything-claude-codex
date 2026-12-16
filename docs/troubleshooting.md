@@ -17,6 +17,7 @@ Start with doctor. It checks every part and prints the exact fix for anything th
 | `git` | git is not on `PATH` | Install git |
 | `hot.md (who you are, right now)` | `.remember/hot.md` is missing from the vault | Re-run `./install.sh --vault <same vault>`; it writes only missing files |
 | `skills linked for Claude (n/m)` | Some skills are not linked into `~/.claude/skills` | Re-run `./install.sh`. If you moved the ECX folder, the re-run repoints the links |
+| `small install (--core), without the other skills and hooks` | You installed with `--core`: the shared memory, agent-sync, the danger guard and `/boot` | Nothing is required. Run `./install.sh` without `--core` to add the rest |
 
 ## Hooks
 

@@ -161,22 +161,31 @@ def run(vault, quick=False):
     check(os.path.isfile(os.path.join(vault, ".remember", "hot.md")), "hot.md (who you are, right now)", "run scripts/install.py")
     skills = os.listdir(os.path.join(ECX, "skills"))
     linked = [s for s in skills if os.path.exists(os.path.join(HOME, ".claude", "skills", s))]
-    check(len(linked) == len(skills), f"skills linked for Claude ({len(linked)}/{len(skills)})", "run scripts/install.py")
+    left_out = ()
+    if linked == ["boot"]:   # install.sh --core links only /boot, and leaves these hooks out
+        left_out = ("mcp_health.py", "usage_tracker.py", "notify_done.py", "auto_allow_reads.py", "tests_before_done.py",
+                    "inbox_nudge.sh", "archive_now.sh")
+        warn("small install (--core), without the other skills and hooks", "optional: run scripts/install.py to add them")
+    else:
+        check(len(linked) == len(skills), f"skills linked for Claude ({len(linked)}/{len(skills)})", "run scripts/install.py")
 
     print("Hooks")
     g = commands(load(os.path.join(HOME, ".claude", "settings.json")))
     for script in ("guard_dangerous.py", "mcp_health.py", "usage_tracker.py", "notify_done.py", "auto_allow_reads.py",
                    "tests_before_done.py"):
-        check(hook_runs(g, script), f"global: {script}", "run scripts/install.py")
+        if script not in left_out:
+            check(hook_runs(g, script), f"global: {script}", "run scripts/install.py")
     v = commands(load(os.path.join(vault, ".claude", "settings.json")))
     for script, label in (("session_context.sh", "session context"), ("inbox_nudge.sh", "inbox nudge"), ("inject --me claude", "agent-sync"),
                           ("archive_now.sh", "session archive"), ("update_hot.py", "hot.md refresh after /compact"),
                           ("doctor.py", "session-start doctor")):
-        check(hook_runs(v, script), f"vault: {label}", "run scripts/install.py")
+        if script not in left_out:
+            check(hook_runs(v, script), f"vault: {label}", "run scripts/install.py")
     c = " ".join(commands(load(os.path.join(vault, ".codex", "hooks.json"))))
     check("--me codex" in c, "Codex: agent-sync", "run scripts/install.py, then in Codex: /hooks, press t")
     cg = " ".join(commands(load(os.path.join(HOME, ".codex", "hooks.json"))))
-    check("tests_before_done.py" in cg, "Codex: tests before done", "run scripts/install.py, then in Codex: /hooks, press t")
+    if "tests_before_done.py" not in left_out:
+        check("tests_before_done.py" in cg, "Codex: tests before done", "run scripts/install.py, then in Codex: /hooks, press t")
 
     print("Vault search")
     mcp = load(os.path.join(vault, ".mcp.json"))
