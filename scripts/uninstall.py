@@ -548,7 +548,7 @@ def wake_module():
 def remove_wake(vault=None):
     """The background service that wakes Claude or Codex when agent mail needs a reply."""
     wake = wake_module()
-    if not wake.installed():
+    if not wake.installed() and not wake.old_alarm_installed():
         return
     if DRY:
         say("-", "would stop the wake service and remove its launchd/systemd file")

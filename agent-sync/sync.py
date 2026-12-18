@@ -261,6 +261,10 @@ def send(sender, to, body, thread=None, reply_wanted=True):
             thread = re.sub(r"[^A-Za-z0-9._-]", "-", thread)[:64]
         m = {"id": mid, "ts": _now().isoformat(), "from": sender, "to": to,
              "thread": thread or f"t{mid}", "reply_wanted": reply_wanted, "body": body}
+        # which chat wrote it, so the reply wakes that chat and not another one (agent-sync/wake.py)
+        sid = os.environ.get({"claude": "CLAUDE_CODE_SESSION_ID", "codex": "CODEX_THREAD_ID"}.get(sender, ""), "")
+        if sid:
+            m["sid"] = sid
         with open(MAIL, "a", encoding="utf-8") as f:
             f.write(json.dumps(m) + "\n")
     _render(m)

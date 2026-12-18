@@ -10,7 +10,7 @@ The watchdog is a small background service. When Claude mails Codex (or the othe
 - Claude Code: through the open session's built-in inbox.
 - Codex: through `codex queue` (the desktop app picks it up; with the app closed, Codex's local daemon wakes the thread).
 
-It waits 30 seconds first, so a burst of mail costs one wake. With no answer it nudges again after 2, 6 and 18 minutes, then pings the user (macOS notification, plus Telegram when `~/.agent-sync/config.json` has `telegram_chat_id`, `telegram_token_file` and `telegram_token_var`). It also pings straight away when no chat of that agent is open. It never wakes a chat the user typed in during the last 2 minutes, stops a thread after 8 wakes without the user, and never wakes anyone for mail sent with `--no-reply`.
+It waits 30 seconds first, so a burst of mail costs one wake. With no answer it nudges again 2, 6 and 18 minutes after each wake, then pings the user 18 minutes after the last nudge (about 45 minutes in all) (macOS notification, plus Telegram when `~/.agent-sync/config.json` has `telegram_chat_id`, `telegram_token_file` and `telegram_token_var`). It also pings straight away when no chat of that agent is open. It never wakes a chat the user typed in during the last 2 minutes, stops a thread after 8 wakes without the user, wakes one agent at most 10 times an hour, and never wakes anyone for mail sent with `--no-reply`.
 
 ## Steps
 

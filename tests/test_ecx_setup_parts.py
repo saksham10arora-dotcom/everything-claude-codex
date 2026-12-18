@@ -268,6 +268,15 @@ class SetupParts(unittest.TestCase):
         open(path, "w").close()
         self.assertTrue(self.status()["wake"]["installed"])
 
+    def test_rerun_refreshes_the_wake_service_copy(self):
+        self.install()
+        path = os.path.join(self.home, "Library", "LaunchAgents", "dev.ecx.wake.plist") if sys.platform == "darwin" \
+            else os.path.join(self.home, ".config", "systemd", "user", "ecx-wake.service")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "w").close()
+        self.install()
+        self.assertTrue(os.path.isfile(os.path.join(self.home, ".agent-sync", "bin", "wake.py")))
+
     def test_remove_wake_dry_run_changes_nothing(self):
         before = self.snapshot()
         r, events = self.remove("wake", "--dry-run")

@@ -60,6 +60,22 @@ class Service(WakeCase):
         self.assertEqual(code, 0)
         self.assertEqual(calls, [])   # no service file in this HOME: the user's real service is not touched
 
+    @unittest.skipUnless(sys.platform == "darwin", "launchd is macOS only")
+    def test_off_stops_the_old_alarm_even_when_the_new_service_is_off(self):
+        old = os.path.join(self.state, "launchd", "dev.ecx.agent-sync-watchdog.plist")
+        os.makedirs(os.path.dirname(old))
+        open(old, "w").close()
+        calls = []
+        with mock.patch.object(self.wake, "_launchctl", lambda *a: calls.append(a)):
+            code, out = self.quiet(self.wake.service_off)
+        self.assertEqual(code, 0)
+        self.assertTrue(any(c[0] == "bootout" and c[1].endswith("/dev.ecx.agent-sync-watchdog") for c in calls), calls)
+        self.assertFalse(os.path.exists(old))
+        self.assertTrue(self.wake.old_alarm_installed() is False)
+
+    def test_systemd_values_are_escaped(self):
+        self.assertEqual(self.wake._systemd_quote('/a%b"c'), '"/a%%b\\"c"')
+
     def test_run_survives_tick_error(self):
         calls = []
 

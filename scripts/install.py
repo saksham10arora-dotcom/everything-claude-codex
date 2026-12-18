@@ -12,6 +12,7 @@ files, and backs up every settings file it changes (*.ecx-bak).
 """
 import argparse
 import datetime
+import importlib.util
 import json
 import os
 import re
@@ -805,13 +806,19 @@ def main():
     cfg.update({"user": a.name, "vault": vault})        # read by agent-sync/ecx_bridge.py
     save_json(cfgp, cfg)
 
+    if not a.with_wake:
+        # the service runs a copy in ~/.agent-sync/bin: refresh it, so a pull reaches an enabled service
+        spec = importlib.util.spec_from_file_location("ecx_wake", os.path.join(ECX, "agent-sync", "wake.py"))
+        wake = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(wake)
+        a.with_wake = wake.installed()
+
     if a.with_wake:
         print("Wake agents on mail")
         if DRY:
             say("+", "would turn on the wake service: mail that needs a reply wakes the other agent's open chat")
         else:
             import contextlib
-            import importlib.util
             import io
             spec = importlib.util.spec_from_file_location("ecx_wake", os.path.join(ECX, "agent-sync", "wake.py"))
             wake = importlib.util.module_from_spec(spec)

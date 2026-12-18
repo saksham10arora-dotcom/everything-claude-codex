@@ -12,6 +12,7 @@ hook, so nothing new has to be trusted. Stdlib only.
 """
 
 import importlib.util
+import contextlib
 import json
 import os
 import socket
@@ -137,11 +138,19 @@ STEPS = (30, 120, 360, 1080)
 PAGE_AFTER = 1080        # after the last wake, page the user if the reply still has not come
 HUMAN_QUIET = 120        # never wake a chat the user typed in this recently
 THREAD_CAP = 8           # automatic wakes per thread without a human prompt in between
+AGENT_HOURLY_CAP = 10    # automatic wakes per agent per hour, whatever the threads
+MAX_TARGETS = 2          # chats tried per wake before paging
+SESSION_TTL = 3 * 86400  # a chat not seen for this long is forgotten
 STATE = os.path.join(STATE_DIR, "wake-state.json")
 
 
 def _other(agent):
     return "codex" if agent == "claude" else "claude"
+
+
+def _plain(text):
+    """Mail goes into a user turn: angle brackets could close the message wrapper and pose as the user."""
+    return str(text).replace("<", "&lt;").replace(">", "&gt;")
 
 
 def wake_body(agent, msgs):
@@ -151,7 +160,7 @@ def wake_body(agent, msgs):
     lines = [f"{MARK} {len(msgs)} agent-mail message(s) from {sync.AGENT_NAMES.get(other, other)} "
              "are waiting for your reply:"]
     for m in msgs:
-        lines.append(f"#{m['id']} (thread {m['thread']}): {m['body'][:600]}")
+        lines.append(f"#{m['id']} (thread {m['thread']}): {_plain(m['body'][:600])}")
     lines.append(f'Answer on the same thread: python3 "{script}" send --from {agent} --to {other} '
                  f'--thread {msgs[0]["thread"]} "your answer"')
     lines.append("Add --no-reply unless you really need an answer back, so the two of you don't keep "
@@ -163,6 +172,32 @@ def _usable(agent, sess):
     if agent == "claude":
         return bool(sess.get("socket")) and os.path.exists(sess["socket"])
     return bool(sess.get("session_id"))
+
+
+def _prune(agent, now):
+    """Forget chats not seen for SESSION_TTL; returns the rest."""
+    keep = []
+    for s in sessions(agent):
+        seen = s.get("seen")
+        if seen and (now - sync.parse_ts(seen)).total_seconds() > SESSION_TTL:
+            try:
+                os.remove(os.path.join(SESSIONS_DIR, f"{sync.safe_name(agent)}-{sync.safe_name(s['session_id'])}.json"))
+            except OSError:
+                pass
+            continue
+        keep.append(s)
+    return keep
+
+
+def _targets(agent, wake, now):
+    """Chats to try, best first: the ones this agent wrote on these threads from, then the most recent."""
+    threads = {m["thread"] for m in wake}
+    wrote = [m.get("sid") for m in reversed(sync._mail_all())
+             if m["from"] == agent and m["thread"] in threads and m.get("sid")]
+    live = [s for s in _prune(agent, now) if _usable(agent, s)]
+    rank = {sid: i for i, sid in reversed(list(enumerate(wrote)))}
+    live.sort(key=lambda s: rank.get(s["session_id"], len(rank)))   # stable: recency order stays within ties
+    return live[:MAX_TARGETS]
 
 
 def _codex_bin():
@@ -184,23 +219,59 @@ def _ensure_codex_daemon(codex):
         pass
 
 
-def _send(agent, sess, body):
-    if agent == "claude":
-        return send_claude(sess.get("socket", ""), sess.get("token", ""), body)
-    codex = _codex_bin()
-    _ensure_codex_daemon(codex)
-    return send_codex(sess["session_id"], body, codex=codex)
+def _default_send():
+    checked = []
+
+    def send(agent, sess, body):
+        if agent == "claude":
+            return send_claude(sess.get("socket", ""), sess.get("token", ""), body)
+        codex = _codex_bin()
+        if not checked:                      # once per tick, not once per chat
+            _ensure_codex_daemon(codex)
+            checked.append(1)
+        return send_codex(sess["session_id"], body, codex=codex)
+    return send
+
+
+@contextlib.contextmanager
+def _tick_lock():
+    """One tick at a time: the service and a manual or cron `watchdog check` must not both send."""
+    try:
+        import fcntl
+    except ImportError:          # Windows: no service there, nothing to race
+        yield True
+        return
+    os.makedirs(STATE_DIR, exist_ok=True)
+    f = open(STATE + ".lock", "a")
+    try:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
+    finally:
+        f.close()
 
 
 def tick(now=None, send=None, page=None):
     """One pass over the mailbox. Returns what it did, one line per action."""
-    now = now or _now()
-    send = send or _send
-    page = page or sync._ping
+    with _tick_lock() as got:
+        if not got:
+            return ["busy"]
+        return _tick(now or _now(), send or _default_send(), page or sync._ping)
+
+
+def _tick(now, send, page):
     state = _read(STATE) or {}
     steps = state.get("msgs", {})
     threads = state.get("threads", {})
     paged = state.get("paged", [])
+    recent = {a: [t for t in v if (now - sync.parse_ts(t)).total_seconds() < 3600]
+              for a, v in state.get("agents", {}).items()}
     log = []
 
     humans = [s.get("last_human") for a in sync.AGENT_NAMES for s in sessions(a) if s.get("last_human")]
@@ -209,48 +280,59 @@ def tick(now=None, send=None, page=None):
         if latest_human > t["since"]:          # the user is back: the thread may wake again
             t.update(wakes=0, since=now.isoformat())
 
-    def page_once(msgs, why):
-        for m in msgs:
-            if m["id"] not in paged:
-                name = sync.AGENT_NAMES.get(m["to"], m["to"])
-                page(f"{name} has not answered #{m['id']} ({m['thread']}): {why}")
-                paged.append(m["id"])
-                log.append(f"paged: #{m['id']} {why}")
+    def page_once(agent, msgs, why):
+        new = [m for m in msgs if m["id"] not in paged]
+        if not new:
+            return
+        name = sync.AGENT_NAMES.get(agent, agent)
+        if len(new) == 1:
+            page(f"{name} has not answered #{new[0]['id']} ({new[0]['thread']}): {why}")
+        else:
+            ids = ", ".join(f"#{m['id']}" for m in new[:8]) + (" ..." if len(new) > 8 else "")
+            page(f"{name} has not answered {len(new)} messages ({ids}): {why}")
+        paged.extend(m["id"] for m in new)
+        log.append(f"paged: {' '.join('#' + str(m['id']) for m in new)} {why}")
 
     open_ids = set()
     for agent in sync.AGENT_NAMES:
-        owed = sync.owed(agent)
-        open_ids.update(str(m["id"]) for m in owed)
-        wake, late = [], []
+        owed = [m for m in sync.owed(agent) if m["id"] not in paged]
+        open_ids.update(str(m["id"]) for m in sync.owed(agent))
+        due, late = [], []
         for m in owed:
-            if m["id"] in paged:
-                continue
             s = steps.get(str(m["id"]), {"step": 0, "at": m["ts"]})
             wait = STEPS[s["step"]] if s["step"] < len(STEPS) else PAGE_AFTER
             if (now - sync.parse_ts(s["at"])).total_seconds() < wait:
                 continue
             capped = threads.get(m["thread"], {}).get("wakes", 0) >= THREAD_CAP
-            (late if s["step"] >= len(STEPS) or capped else wake).append(m)
-        page_once(late, "no answer after every wake, or the thread hit its wake limit")
-        if not wake:
+            (late if s["step"] >= len(STEPS) or capped else due).append(m)
+        page_once(agent, late, "no answer after every wake, or the thread hit its wake limit")
+        if not due:
             continue
-        targets = [s for s in sessions(agent) if _usable(agent, s)]
+        # a burst is one wake: take every owed message that has not been sent yet along with the due ones
+        ids = {m["id"] for m in due}
+        wake = due + [m for m in owed if m["id"] not in ids and str(m["id"]) not in steps and m not in late]
+        if len(recent.get(agent, [])) >= AGENT_HOURLY_CAP:
+            page_once(agent, wake, f"{sync.AGENT_NAMES[agent]} was already woken {AGENT_HOURLY_CAP} times this hour")
+            continue
+        targets = _targets(agent, wake, now)
         if not targets:
-            page_once(wake, f"no open {sync.AGENT_NAMES[agent]} chat to wake")
+            page_once(agent, wake, f"no open {sync.AGENT_NAMES[agent]} chat to wake")
             continue
         first = targets[0]
         if first.get("last_human") and (now - sync.parse_ts(first["last_human"])).total_seconds() < HUMAN_QUIET:
             continue                            # the user is in that chat right now
-        if agent == "claude" and first.get("permission_mode") == "bypassPermissions":
-            page_once(wake, "Claude is in bypass mode, which holds incoming messages")
-            continue
+        if agent == "claude":
+            targets = [t for t in targets if t.get("permission_mode") != "bypassPermissions"]
+            if not targets:
+                page_once(agent, wake, "Claude is in bypass mode, which holds incoming messages")
+                continue
         still = {m["id"] for m in sync.owed(agent)}   # answered while we looked: send nothing for it
         wake = [m for m in wake if m["id"] in still]
         if not wake:
             continue
         body = wake_body(agent, wake)
-        if not any(send(agent, s, body) for s in targets):
-            page_once(wake, f"could not reach any open {sync.AGENT_NAMES[agent]} chat")
+        if not any(send(agent, t, body) for t in targets):
+            page_once(agent, wake, f"could not reach any open {sync.AGENT_NAMES[agent]} chat")
             continue
         for m in wake:
             s = steps.get(str(m["id"]), {"step": 0})
@@ -258,10 +340,14 @@ def tick(now=None, send=None, page=None):
         for thread in {m["thread"] for m in wake}:
             t = threads.setdefault(thread, {"wakes": 0, "since": now.isoformat()})
             t["wakes"] += 1
+        recent.setdefault(agent, []).append(now.isoformat())
         log.append(f"woke {agent}: " + " ".join(f"#{m['id']}" for m in wake))
 
     steps = {k: v for k, v in steps.items() if k in open_ids}
-    _write_private(STATE, {"msgs": steps, "threads": threads, "paged": paged[-500:]})
+    open_threads = {m["thread"] for a in sync.AGENT_NAMES for m in sync.owed(a)}
+    threads = {k: v for k, v in threads.items()
+               if k in open_threads or (now - sync.parse_ts(v["since"])).total_seconds() < 86400}
+    _write_private(STATE, {"msgs": steps, "threads": threads, "paged": paged[-500:], "agents": recent})
     return log
 
 
@@ -330,7 +416,7 @@ def service_on(dry_run=False):
             print(p["plist"])
             return 0
         domain = f"gui/{os.getuid()}"
-        _launchctl("bootout", f"{domain}/{OLD_LABEL}")
+        _stop_old_alarm()
         _launchctl("bootout", f"{domain}/{LABEL}")
         r = _launchctl("bootstrap", domain, p["plist"])
         if r.returncode:
@@ -338,10 +424,10 @@ def service_on(dry_run=False):
             return 1
     else:
         os.makedirs(os.path.dirname(p["unit"]), exist_ok=True)
-        envs = "".join(f'Environment="{k}={v}"\n' for k, v in env.items())
+        envs = "".join(f"Environment={_systemd_quote(f'{k}={v}')}\n" for k, v in env.items())
         with open(p["unit"], "w", encoding="utf-8") as f:
             f.write(f"[Unit]\nDescription=ECX: wake Claude or Codex when agent mail needs a reply\n\n"
-                    f"[Service]\n{envs}ExecStart=\"{sys.executable}\" \"{script}\" run\nRestart=always\n\n"
+                    f"[Service]\n{envs}ExecStart={_systemd_quote(sys.executable)} {_systemd_quote(script)} run\nRestart=always\n\n"
                     f"[Install]\nWantedBy=default.target\n")
         if dry_run:
             print(p["unit"])
@@ -355,6 +441,31 @@ def service_on(dry_run=False):
     return 0
 
 
+def _systemd_quote(value):
+    """One systemd unit value: % starts a specifier and \\ and " are escapes."""
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%") + '"'
+
+
+def _old_plist():
+    return os.path.join(STATE_DIR, "launchd", OLD_LABEL + ".plist")
+
+
+def old_alarm_installed():
+    return sys.platform == "darwin" and os.path.exists(_old_plist())
+
+
+def _stop_old_alarm():
+    """The 5-minute alarm from before: unload it and delete its plist (it lived in ~/.agent-sync/launchd)."""
+    if not old_alarm_installed():
+        return False
+    _launchctl("bootout", f"gui/{os.getuid()}/{OLD_LABEL}")
+    try:
+        os.remove(_old_plist())
+    except OSError:
+        pass
+    return True
+
+
 def installed():
     """Is the service file in this home? (launchd and systemd are per user, not per HOME, so tests and
     other homes check the file, never the running job.)"""
@@ -364,13 +475,13 @@ def installed():
 
 def service_off():
     p = _paths()
+    old = _stop_old_alarm()
     if not installed():
-        print("watchdog off (it was not on)")
+        print("watchdog off" + (" (stopped the old 5-minute alarm)" if old else " (it was not on)"))
         return 0
     if sys.platform == "darwin":
         domain = f"gui/{os.getuid()}"
         _launchctl("bootout", f"{domain}/{LABEL}")
-        _launchctl("bootout", f"{domain}/{OLD_LABEL}")
         if os.path.exists(p["plist"]):
             os.remove(p["plist"])
     elif sys.platform.startswith("linux"):
@@ -394,6 +505,8 @@ def is_running():
 
 def service_status():
     print(f"watchdog: {'on' if is_running() else 'off'}")
+    if old_alarm_installed():
+        print("the old 5-minute alarm is still installed: `watchdog on` or `watchdog off` removes it")
     try:
         with open(LOG, encoding="utf-8", errors="replace") as f:
             lines = [x.strip() for x in f if x.strip()]
