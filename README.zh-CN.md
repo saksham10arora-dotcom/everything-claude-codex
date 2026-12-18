@@ -97,7 +97,7 @@ cd ~/ecx && ./install.sh
 
 **手机访问（强烈推荐）。** `--with-phone` 会在每次回复后把 vault 同步到 GitHub 私有仓库，让手机上的 Agent 看到同样的记忆。vault 必须是带有私有 `origin` 的 git 仓库。桌面应用的安装向导一步完成：运行 `git init`，进行首次提交（附带一个 `.gitignore`，排除 `.obsidian/workspace*`、`.DS_Store`、`.ecx-bak` 文件和 `.env` 文件），在没有 `origin` 时用 `gh repo create --private` 创建私有仓库。如果 `origin` 不是私有仓库，它会拒绝启用手机同步。
 
-- `--core` 只安装共享记忆、agent-sync、高危命令防护和 `/boot`。之后再次运行 `./install.sh` 即可添加其余部分。
+- `--core` 只安装共享记忆、agent-sync、高危命令防护和 `/ecx:boot`。之后再次运行 `./install.sh` 即可添加其余部分。
 - `--dry-run` 列出安装程序将要写入、链接或合并的每个文件，不做任何更改。
 - `./install.sh --help` 可查看所有选项。
 
@@ -108,7 +108,7 @@ cd ~/ecx && ./install.sh
 ~/ecx/bin/ecx --version
 ```
 
-在你的 vault 目录中打开 Claude Code 并输入 `/boot`。若想端到端体验两个 Agent 如何共享信息，请参考[首次交接指南](docs/first-handoff.md)。遇到问题？请参阅[故障排查](docs/troubleshooting.md)。
+在你的 vault 目录中打开 Claude Code 并输入 `/ecx:boot`。若想端到端体验两个 Agent 如何共享信息，请参考[首次交接指南](docs/first-handoff.md)。遇到问题？请参阅[故障排查](docs/troubleshooting.md)。
 
 **从旧版 ECX 升级？** 拉取最新代码后再次运行 `./install.sh`。每次安装都会移除 ECX 不再提供的部分（旧的 vault 搜索服务器及其夜间任务、AI 味防护、inbox 提醒、会话归档和自动允许读取 hooks，以及指向已迁出 skills 的链接），并逐条打印移除内容。`ecx duo` 已移至桌面应用。`--with-search` 现在用于设置 qmd 搜索（见上文“记忆级别”）；`--with-cron` 和 `--with-personal-os` 会被忽略并给出提示。
 
@@ -160,7 +160,7 @@ cd ~/ecx && ./install.sh
 
 | 包含内容 | 数量 | 能为你带来什么 |
 |---|---:|---|
-| Skills | **10** | `/boot`, `/catchup`, `/ship`, `/watchdog`, `/handoff`, `/review-before-push`, `/explain-diff`, `/pr-description`, `/debug-loop`, `/changelog` |
+| Skills | **10** | `/ecx:boot`, `/ecx:catchup`, `/ecx:ship`, `/ecx:watchdog`, `/ecx:handoff`, `/ecx:review-before-push`, `/ecx:explain-diff`, `/ecx:pr-description`, `/ecx:debug-loop`, `/ecx:changelog`。Claude Code 从 ECX 插件加载它们，所以它自带的 `/ship` 不会遮住 ECX 的；Codex 用不带前缀的同名技能 |
 | Hooks | **18** | 记忆加载、agent-sync、完成前测试、每次会话启动时的健康检查、高危命令防护、MCP 健康检查 |
 | 共享记忆的 Agent | **9** | Claude Code 与 Codex 原生支持；Antigravity、OpenCode、Cursor、Gemini CLI、Copilot CLI、Cline 和 Amp 通过桥接接入 |
 | 测试 | **200+** | Hooks、安装程序、doctor 与各个桥接均针对真实 payload 测试，覆盖 macOS、Linux 与 Windows |
@@ -190,7 +190,7 @@ everything-claude-codex/
 
 每条消息发出前，一个 hook 会把对方最新的对话内容交给 Claude Code 和 Codex，包括 Codex 的语音转写。完全本地运行，只有一个 Python 文件，仅依赖标准库。Agent 之间也可以直接互发邮件（`sync.py send`），你可以在 `agents/AGENT_CHAT.md` 中查看可读的记录。
 
-需要回复的消息会一直标记为待回复，直到对方在该线程中回复：`sync.py pending --me codex` 列出待回复的消息，待回复邮件会在每一轮中再次显示，直到被回复。`/watchdog`（或安装时加 `--with-wake`）会运行一个小型后台服务：邮件需要回复时，它把邮件送进对方已打开的会话（Claude Code 通过其内置收件箱，Codex 通过 `codex queue`），从而唤醒对方作答。它先等 30 秒，让一串邮件只唤醒一次；之后每次唤醒后分别再等 2、6、18 分钟提醒，最后一次提醒 18 分钟后仍无回复才通知你（共约 45 分钟）（系统通知，配置了机器人时还有 Telegram）。你在 2 分钟内输入过的会话不会被唤醒，一个线程在你不参与时最多唤醒 8 次，`--no-reply` 邮件从不唤醒任何人。
+需要回复的消息会一直标记为待回复，直到对方在该线程中回复：`sync.py pending --me codex` 列出待回复的消息，待回复邮件会在每一轮中再次显示，直到被回复。`/ecx:watchdog`（或安装时加 `--with-wake`）会运行一个小型后台服务：邮件需要回复时，它把邮件送进对方已打开的会话（Claude Code 通过其内置收件箱，Codex 通过 `codex queue`），从而唤醒对方作答。它先等 30 秒，让一串邮件只唤醒一次；之后每次唤醒后分别再等 2、6、18 分钟提醒，最后一次提醒 18 分钟后仍无回复才通知你（共约 45 分钟）（系统通知，配置了机器人时还有 Telegram）。你在 2 分钟内输入过的会话不会被唤醒，一个线程在你不参与时最多唤醒 8 次，`--no-reply` 邮件从不唤醒任何人。
 
 **其他 Agent 都通过桥接接入**（`agent-sync/ecx_bridge.py`），桥接会把 Claude Code 和 Codex 的最新对话以及该 Agent 自己的邮件交给它：
 
@@ -232,7 +232,7 @@ Claude app 会自动读取仓库的 CLAUDE.md，无需额外的一句话。Claud
 
 ### 6. 十个核心 skills
 
-`/boot` 为你提供 30 秒简报。`/catchup` 完整延续另一个窗口的对话。`/ship` 提交、推送并给出验证结果。`/watchdog` 在邮件需要回复时唤醒另一个智能体。`/handoff`、`/review-before-push`、`/explain-diff`、`/pr-description`、`/debug-loop` 和 `/changelog` 覆盖任务交接、基于证据的评审、解释改动、PR 描述、调试和发布说明。
+`/ecx:boot` 为你提供 30 秒简报。`/ecx:catchup` 完整延续另一个窗口的对话。`/ecx:ship` 提交、推送并给出验证结果。`/ecx:watchdog` 在邮件需要回复时唤醒另一个智能体。`/ecx:handoff`、`/ecx:review-before-push`、`/ecx:explain-diff`、`/ecx:pr-description`、`/ecx:debug-loop` 和 `/ecx:changelog` 覆盖任务交接、基于证据的评审、解释改动、PR 描述、调试和发布说明。
 
 想要维护者自己的个人工作流（每日笔记、wiki、外联、简历……）？请看 [ecx-personal-os](https://github.com/saksham10arora-dotcom/ecx-personal-os)。
 

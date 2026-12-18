@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Use when the user says "/ship", "ship it", "commit and push", "is it committed", or at the end of a work chunk that touched a repo. Commits, pushes and reports proof in one pass.
+description: Use when the user says "/ecx:ship", "/ship", "ship it", "commit and push", "is it committed", or at the end of a work chunk that touched a repo. Commits, pushes and reports proof in one pass.
 ---
 
 # /ship: commit, push, prove

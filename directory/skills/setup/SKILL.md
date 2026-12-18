@@ -14,4 +14,4 @@ ECX is installed from its own page, not by this plugin. Do not run any commands,
 2. Send them to the install page: https://github.com/saksham10arora-dotcom/everything-claude-codex#install-in-30-seconds
    Say that it starts with a dry run that changes nothing, and that it needs a notes folder (an existing one is fine; nothing in it is overwritten).
 3. If they come back with questions or paste output from the install or from `ecx doctor`, explain it in plain words and give the exact fix it names.
-4. When they are done, tell them to restart Claude Code and Codex so the new hooks and skills load, then to try `/boot`.
+4. When they are done, tell them to restart Claude Code and Codex so the new hooks and skills load, then to try `/ecx:boot`.

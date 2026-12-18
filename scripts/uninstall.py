@@ -33,12 +33,13 @@ import stat
 import subprocess
 
 if __package__:
-    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_qmd, install
+    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd, install
 else:
     import ecx_advanced
     import ecx_legacy
     import ecx_mcp
     import ecx_packs
+    import ecx_plugin
     import ecx_qmd
     import install
 
@@ -618,6 +619,7 @@ def main():
 
     # 3. Skill links that point into this repo
     print("Skills")
+    ecx_plugin.unregister(DRY, say)
     remove_skill_links()
     ecx_packs.remove_all(HOME, DRY, say)
 

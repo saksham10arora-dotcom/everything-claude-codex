@@ -14,7 +14,7 @@ from fake_tools import SKIP_WINDOWS, FakeTools  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETUP = os.path.join(ROOT, "scripts", "ecx_setup.py")
-SKILLS = sorted(os.listdir(os.path.join(ROOT, "skills")))
+SKILLS = sorted(s for s in os.listdir(os.path.join(ROOT, "plugin", "skills")) if s != "setup")
 PACKS = ["pack:superpowers", "pack:mattpocock", "pack:anthropic", "pack:openai", "pack:wshobson", "pack:trailofbits"]
 REMOVABLE = ["agy", "opencode", "cursor", "gemini", "copilot", "cline", "amp", "search", "phone", "mcp",
              "wake", "personal_os"] + PACKS

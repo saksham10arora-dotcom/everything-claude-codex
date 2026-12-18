@@ -90,6 +90,34 @@ elif name == "gh":
         src = args[args.index("--source") + 1]
         subprocess.run(["git", "-C", src, "remote", "add", "origin", f"https://github.com/someone/{args[2]}.git"],
                        check=True)
+elif name == "claude":
+    # plugin list/install/uninstall and marketplace list/add/remove, kept in plugins.json
+    if os.environ.get("FAKE_CLAUDE_FAILS") == "1":
+        sys.stderr.write("Error: claude failed\n")
+        sys.exit(1)
+    path = os.path.join(state, "plugins.json")
+    st = json.load(open(path)) if os.path.exists(path) else {
+        "plugins": [p for p in os.environ.get("FAKE_CLAUDE_PLUGINS", "").split(",") if p], "markets": {}}
+    if args[:3] == ["plugin", "list", "--json"]:
+        print(json.dumps([{"id": p, "enabled": True, "scope": "user"} for p in st["plugins"]]))
+    elif args[:4] == ["plugin", "marketplace", "list", "--json"]:
+        print(json.dumps([{"name": n, "source": "directory", "path": d} for n, d in st["markets"].items()]))
+    elif args[:3] == ["plugin", "marketplace", "add"]:
+        st["markets"]["ecx"] = args[3]
+    elif args[:3] == ["plugin", "marketplace", "remove"]:
+        st["markets"].pop(args[3], None)
+    elif args[:2] == ["plugin", "install"]:
+        st["plugins"].append(args[2])
+    elif args[:2] == ["plugin", "uninstall"]:
+        st["plugins"].remove(args[2])
+    json.dump(st, open(path, "w"))
+    if args[:2] in (["plugin", "install"], ["plugin", "uninstall"]):   # like the real one: user settings
+        sp = os.path.join(os.environ["HOME"], ".claude", "settings.json")
+        cfg = json.load(open(sp)) if os.path.exists(sp) else {}
+        on = cfg.setdefault("enabledPlugins", {})
+        on.pop(args[2], None) if args[1] == "uninstall" else on.__setitem__(args[2], True)
+        os.makedirs(os.path.dirname(sp), exist_ok=True)
+        json.dump(cfg, open(sp, "w"), indent=2)
 elif name == "codex":
     if args[:1] == ["queue"]:
         if os.environ.get("FAKE_CODEX_FAILS") == "1":

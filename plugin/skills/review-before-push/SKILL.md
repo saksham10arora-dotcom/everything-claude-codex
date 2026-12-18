@@ -1,6 +1,6 @@
 ---
 name: review-before-push
-description: Use when the user says "/review-before-push", "review before I push", "check my outgoing changes", or "get a second opinion on this diff".
+description: Use when the user says "/ecx:review-before-push", "/review-before-push", "review before I push", "check my outgoing changes", or "get a second opinion on this diff".
 ---
 
 # /review-before-push

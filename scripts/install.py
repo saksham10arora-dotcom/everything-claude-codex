@@ -24,12 +24,13 @@ import sys
 import urllib.request
 
 if __package__:
-    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_qmd
+    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd
 else:
     import ecx_advanced
     import ecx_legacy
     import ecx_mcp
     import ecx_packs
+    import ecx_plugin
     import ecx_qmd
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -90,6 +91,25 @@ def link_dir(src, dst):
             raise
         import _winapi
         _winapi.CreateJunction(src, dst)
+
+
+def ecx_skill_link(path):
+    """A link to one of this checkout's skill folders (made by this or an older install)."""
+    if not is_link(path):
+        return False
+    raw = os.readlink(path)
+    if raw.startswith("\\\\?\\"):   # Windows reports links with a \\?\ prefix
+        raw = raw[4:]
+    target = os.path.normcase(os.path.abspath(os.path.join(os.path.dirname(path), raw)))
+    homes = {os.path.normcase(os.path.abspath(os.path.join(ECX, *parts))) for parts in ecx_legacy.SKILL_HOMES}
+    return os.path.dirname(target) in homes
+
+
+def unlink_dir(link):
+    if os.name == "nt" and os.path.isdir(link):
+        os.rmdir(link)   # directory symlinks and junctions on Windows are removed with rmdir
+    else:
+        os.unlink(link)
 
 
 def memory_dir(vault):
@@ -636,13 +656,26 @@ def main():
     render(os.path.join(ECX, "templates", "AGENTS.md"), os.path.join(vault, "AGENTS.md"), values)
     render(os.path.join(ECX, "templates", "hot.md"), os.path.join(vault, ".remember", "hot.md"), values)
 
-    # 2. Skills, linked for Claude Code and for Codex / other agents
+    # 2. Skills: Claude Code loads them from the ECX plugin (/ecx:boot, so Claude Code's own /ship never
+    #    hides ECX's); Codex and other agents get folder links. No claude command: links for Claude too.
     print("Skills")
-    for target in (os.path.join(HOME, ".claude", "skills"), os.path.join(HOME, ".agents", "skills")):
+    plugin = ecx_plugin.register(DRY, say)
+    claude_skills = os.path.join(HOME, ".claude", "skills")
+    if plugin and os.path.isdir(claude_skills):
+        old = [n for n in sorted(os.listdir(claude_skills)) if ecx_skill_link(os.path.join(claude_skills, n))]
+        for n in old:
+            if not DRY:
+                unlink_dir(os.path.join(claude_skills, n))
+        if old:
+            say("-", f"{len(old)} old skill links {'would be ' if DRY else ''}removed from ~/.claude/skills (the plugin has them)")
+    targets = [os.path.join(HOME, ".agents", "skills")]
+    if not plugin:
+        targets.insert(0, claude_skills)
+    for target in targets:
         mkdir(target)
         added = 0
-        src_dir = os.path.join(ECX, "skills")
-        for name in sorted(os.listdir(src_dir)):
+        src_dir = ecx_plugin.SKILLS
+        for name in ecx_plugin.skills():
             if a.core and name not in CORE_SKILLS:
                 continue
             dst = os.path.join(target, name)

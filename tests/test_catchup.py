@@ -1,4 +1,4 @@
-"""Tests for skills/catchup/catchup.py: fake session transcripts in a temp folder."""
+"""Tests for plugin/skills/catchup/catchup.py: fake session transcripts in a temp folder."""
 
 import importlib.util
 import io
@@ -13,7 +13,7 @@ import time
 import unittest
 from contextlib import redirect_stdout
 
-CATCHUP = os.path.join(os.path.dirname(__file__), "..", "skills", "catchup", "catchup.py")
+CATCHUP = os.path.join(os.path.dirname(__file__), "..", "plugin", "skills", "catchup", "catchup.py")
 
 _spec = importlib.util.spec_from_file_location("catchup", CATCHUP)
 catchup = importlib.util.module_from_spec(_spec)

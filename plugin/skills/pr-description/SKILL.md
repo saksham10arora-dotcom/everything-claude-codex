@@ -1,6 +1,6 @@
 ---
 name: pr-description
-description: Use when the user says "/pr-description", "draft the PR body", "write a PR description", or "summarize this branch for reviewers".
+description: Use when the user says "/ecx:pr-description", "/pr-description", "draft the PR body", "write a PR description", or "summarize this branch for reviewers".
 ---
 
 # /pr-description

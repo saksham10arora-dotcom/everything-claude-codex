@@ -1,6 +1,6 @@
 ---
 name: watchdog
-description: Use when the user types "/watchdog", "/watchdog on", "/watchdog off", "/watchdog status" or "/watchdog test", or asks to turn agent-mail waking on or off, or whether it is running.
+description: Use when the user types "/ecx:watchdog", "/watchdog", "/watchdog on", "/watchdog off", "/watchdog status" or "/watchdog test", or asks to turn agent-mail waking on or off, or whether it is running.
 ---
 
 # /watchdog: wake the other agent when mail needs a reply
@@ -14,10 +14,10 @@ It waits 30 seconds first, so a burst of mail costs one wake. With no answer it 
 
 ## Steps
 
-1. Find ECX from this skill's link:
+1. Find ECX from the skill link the installer made for Codex (it is there for Claude Code users too):
 
    ```bash
-   ECX="$(cd "$(dirname "$(readlink ~/.claude/skills/watchdog || readlink ~/.agents/skills/watchdog)")/.." && pwd)"
+   ECX="$(cd "$(dirname "$(readlink ~/.agents/skills/watchdog)")/../.." && pwd)"
    ```
 
 2. Run the command for what follows `/watchdog` with `python3` (`python` on Windows, where `python3` only opens the Microsoft Store):

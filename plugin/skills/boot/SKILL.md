@@ -1,6 +1,6 @@
 ---
 name: boot
-description: Use when the user says "/boot", "start session", "boot up", "what's the situation", or starts a session wanting a full briefing
+description: Use when the user says "/ecx:boot", "/boot", "start session", "boot up", "what's the situation", or starts a session wanting a full briefing
 ---
 
 # /boot: the 30-second session briefing

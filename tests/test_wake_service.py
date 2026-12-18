@@ -101,7 +101,7 @@ class Service(WakeCase):
 
 class Skill(unittest.TestCase):
     def test_skill_has_no_live_watch(self):
-        with open(os.path.join(ROOT, "skills", "watchdog", "SKILL.md"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "plugin", "skills", "watchdog", "SKILL.md"), encoding="utf-8") as f:
             text = f.read()
         self.assertNotIn("Monitor", text)
         self.assertNotIn("watch.py", text)
