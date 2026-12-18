@@ -1,7 +1,7 @@
 {
   "name": "ecx",
   "displayName": "ECX",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "description": "Danger guard on every Bash command, plus /ecx:setup to install the full ECX setup: one memory shared by Claude Code and Codex, agent mail, skills and hooks.",
   "author": {
     "name": "Saksham Arora",

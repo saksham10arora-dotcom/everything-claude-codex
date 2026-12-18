@@ -1,6 +1,6 @@
 {
   "name": "ecx",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "description": "Install ECX from Codex: one memory shared by Codex and Claude Code, agent mail, skills and hooks.",
   "author": {
     "name": "Saksham Arora",
