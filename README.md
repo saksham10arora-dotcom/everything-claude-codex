@@ -236,6 +236,23 @@ The Claude app reads the repo's CLAUDE.md on its own, so it needs no extra line.
 
 Want the maintainer's own personal workflow (daily notes, wiki, outreach, resume...)? See [ecx-personal-os](https://github.com/saksham10arora-dotcom/ecx-personal-os).
 
+### 7. Optimize: curated packs
+
+The app's Optimize step (or `./install.sh --with-packs default`) adds skill packs from other projects. ECX vendors none of them: each pack is fetched with git from its own repo at one pinned commit into `~/.ecx/packs/<id>`, checked to be at exactly that commit, and its skill folders are linked into `~/.claude/skills` and `~/.agents/skills`. Nothing from a pack is ever run, and every pack keeps its own license.
+
+| Pack | What it adds | License | Default |
+|---|---|---|---|
+| [superpowers](https://github.com/obra/superpowers) | 15 skills: brainstorming, plans, test-driven development, systematic debugging, code review loops | MIT | on |
+| [mattpocock](https://github.com/mattpocock/skills) | 30 engineering and productivity skills: specs, tickets, TDD, triage, teaching (its in-progress folder is left out) | MIT | on |
+| [anthropic](https://github.com/anthropics/skills) | 19 skills: Word, PDF, PowerPoint and Excel files, frontend design, MCP builder, skill creator | per skill | on |
+| [openai](https://github.com/openai/skills) | 39 curated Codex skills (in `~/.agents/skills` only): deploys, Figma, Notion, Linear, Sentry, Playwright, GitHub CI fixes | per skill | on when Codex is set up |
+| [wshobson](https://github.com/wshobson/agents) | 186 skills for languages, cloud, data and ML, plus 134 Claude Code subagents in `~/.claude/agents` | MIT | off |
+| [trailofbits](https://github.com/trailofbits/skills) | 98 security skills: static analysis, fuzzing, smart contract audits, variant analysis | CC-BY-SA-4.0 | off |
+
+`--with-packs default` means the four packs that are on; `--with-packs superpowers,trailofbits` picks packs by id. A skill name you already have (your own, or one of ECX's core skills) is never replaced; when two packs ship the same name, the pack higher in the table wins, and the installer prints every skip. The app's Setup page lists each pack as `pack:<id>` and can remove one; the full uninstall removes every pack link and `~/.ecx/packs`. `ecx doctor` checks that each installed pack is at its pin and that its links work.
+
+**Update policy:** pins move only by pull request, after the new commit has been reviewed. After you pull such a change, re-run `./install.sh --with-packs ...` to move the checkouts to the new pins.
+
 ## Measured
 
 - **The danger guard stopped 50 of 50 destructive commands** rebuilt from public reports of coding agents wiping data (home folders, Windows drives, force pushes, dropped databases, deleted buckets). That set is [gstack's public eval](https://github.com/garrytan/gstack-evals), where gstack's own guard stops 49. ([details](bench/guard/RESULTS.md))

@@ -19,11 +19,12 @@ import subprocess
 import sys
 
 if __package__:
-    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_qmd
+    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_qmd
 else:
     import ecx_advanced
     import ecx_legacy
     import ecx_mcp
+    import ecx_packs
     import ecx_qmd
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -124,7 +125,7 @@ def run(vault, quick=False):
                 entry = ecx_mcp.server(json.load(f))
         except (OSError, ValueError):
             continue
-        if entry == ecx_mcp.registration(ECX, sys.executable, vault):
+        if ecx_mcp.is_ours(entry, ECX, vault):
             script = entry["args"][0]
             check(os.path.isfile(script) and os.path.isfile(entry["command"]),
                   f"ecx-memory registered in {path}", "run scripts/install.py --with-mcp")
@@ -169,6 +170,10 @@ def run(vault, quick=False):
 
     if search and "advanced" in search:
         advanced_checks(vault, search, quick)
+
+    if ecx_packs.load_state(HOME):
+        print("Skill packs")
+        ecx_packs.doctor(HOME, check, warn)
 
     print("Retired parts")
     settings = [os.path.join(HOME, ".claude", "settings.json"), os.path.join(vault, ".claude", "settings.json"),

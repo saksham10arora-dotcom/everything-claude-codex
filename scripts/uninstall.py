@@ -14,6 +14,8 @@
   - the Antigravity, Cursor and OpenCode bridges (--with-agy / --with-cursor / --with-opencode)
   - settings files ECX created from nothing, once nothing else is left in them
   - the skill links that point into this repo (skills you added yourself stay)
+  - the curated skill packs (--with-packs): their links into ~/.ecx/packs, the checkouts there
+    and ~/.ecx/packs.json
 
 The *.ecx-bak copies install.py saved are left where they are, as a record of your
 settings from before ECX.
@@ -31,11 +33,12 @@ import stat
 import subprocess
 
 if __package__:
-    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_qmd, install
+    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_qmd, install
 else:
     import ecx_advanced
     import ecx_legacy
     import ecx_mcp
+    import ecx_packs
     import ecx_qmd
     import install
 
@@ -413,9 +416,8 @@ def strip_reindex(cfg):
 
 def remove_mcp(vault):
     """ecx-memory, from every client it is registered in for this vault."""
-    expected = ecx_mcp.registration(ECX, install.PY, vault)
     for path in ecx_mcp.client_paths(HOME):
-        clean_file(path, lambda cfg: ecx_mcp.strip(cfg, expected))
+        clean_file(path, lambda cfg: ecx_mcp.strip(cfg, ECX, vault))
 
 
 def remove_agy():
@@ -427,18 +429,21 @@ def remove_cursor():
 
 
 def remove_bridge(agent, vault):
-    """The Gemini CLI, Copilot CLI, Cline or Amp bridge, only when it is exactly what install wrote."""
+    """The Gemini CLI, Copilot CLI, Cline or Amp bridge, only when install wrote it."""
     path = ecx_bridges.paths(HOME)[agent]
+    spec = ecx_bridges.specs(ECX, install.PY, vault)[agent]
+    if agent == "cline":
+        ecx_bridges.remove_old_cline(HOME, spec, DRY, say)
     if not path.is_file() or path.is_symlink():
         return
-    spec = ecx_bridges.specs(ECX, install.PY, vault)[agent]
     if agent == "gemini":
         def strip_gemini(cfg):
             hooks = cfg.get("hooks")
             starts = hooks.get("SessionStart") if isinstance(hooks, dict) else None
-            if not isinstance(starts, list) or spec not in starts:
+            kept = [e for e in starts if not ecx_bridges.is_ours(agent, e, ECX, vault)] if isinstance(starts, list) else starts
+            if kept == starts:
                 return []
-            starts.remove(spec)
+            starts[:] = kept
             if not starts:
                 del hooks["SessionStart"]
             if not hooks:
@@ -446,7 +451,7 @@ def remove_bridge(agent, vault):
             return ["ECX Gemini context hook"]
 
         clean_file(str(path), strip_gemini)
-    elif path.read_text(encoding="utf-8", errors="replace") == spec:
+    elif ecx_bridges.is_ours(agent, path.read_text(encoding="utf-8", errors="replace"), ECX, vault):
         if DRY:
             say("-", f"would remove {path}")
         else:
@@ -510,7 +515,7 @@ def personal_os_links():
         for name in sorted(os.listdir(d)):
             path = os.path.join(d, name)
             try:
-                if is_link(path) and PERSONAL_OS in link_target(path):
+                if is_link(path) and {PERSONAL_OS, PERSONAL_OS + "-main"} & set(link_target(path).split(os.sep)):   # -main: GitHub's ZIP
                     out.append(path)
             except OSError:
                 continue
@@ -547,6 +552,8 @@ PARTS = {
     "phone": remove_phone,
     "mcp": remove_mcp,
     "personal_os": lambda vault: remove_personal_os(),
+    # one part per curated skill pack: its links and its checkout in ~/.ecx/packs
+    **{f"pack:{p['id']}": (lambda vault, pid=p["id"]: ecx_packs.remove(pid, HOME, DRY, say)) for p in ecx_packs.PACKS},
 }
 
 
@@ -587,6 +594,7 @@ def main():
     # 3. Skill links that point into this repo
     print("Skills")
     remove_skill_links()
+    ecx_packs.remove_all(HOME, DRY, say)
 
     if DRY:
         print("\nDry run finished. Nothing was changed. Re-run without --dry-run to apply.\n")

@@ -15,7 +15,9 @@ from fake_tools import SKIP_WINDOWS, FakeTools  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETUP = os.path.join(ROOT, "scripts", "ecx_setup.py")
 SKILLS = sorted(os.listdir(os.path.join(ROOT, "skills")))
-REMOVABLE = ["agy", "opencode", "cursor", "gemini", "copilot", "cline", "amp", "search", "phone", "mcp", "personal_os"]
+PACKS = ["pack:superpowers", "pack:mattpocock", "pack:anthropic", "pack:openai", "pack:wshobson", "pack:trailofbits"]
+REMOVABLE = ["agy", "opencode", "cursor", "gemini", "copilot", "cline", "amp", "search", "phone", "mcp",
+             "personal_os"] + PACKS
 
 
 def hook_commands(path):
@@ -103,7 +105,7 @@ class SetupParts(unittest.TestCase):
     def test_status_on_a_fresh_home_then_after_install(self):
         parts = self.status()
         self.assertEqual(list(parts), ["core", "claude", "codex", "agy", "opencode", "cursor", "gemini", "copilot",
-                                       "cline", "amp", "search", "phone", "mcp", "personal_os"])
+                                       "cline", "amp", "search", "phone", "mcp", "personal_os"] + PACKS)
         self.assertFalse(any(p["installed"] for p in parts.values()), parts)
         self.assertEqual([i for i, p in parts.items() if p["removable"]], REMOVABLE)
         self.assertEqual(parts["search"]["level"], "none")

@@ -7,6 +7,7 @@ files, and backs up every settings file it changes (*.ecx-bak).
     python3 scripts/install.py --vault ~/vault --name "Ada" --with-search smart   (or keyword)
     python3 scripts/install.py --vault ~/vault --name "Ada" --with-search advanced [--with-advanced-images]
     python3 scripts/install.py --vault ~/vault --name "Ada" --with-agy --with-cursor --with-opencode
+    python3 scripts/install.py --vault ~/vault --name "Ada" --with-packs default   (or superpowers,anthropic,...)
     python3 scripts/install.py --vault ~/vault --name "Ada" --dry-run     (print the plan, change nothing)
 """
 import argparse
@@ -22,11 +23,12 @@ import sys
 import urllib.request
 
 if __package__:
-    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_qmd
+    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_qmd
 else:
     import ecx_advanced
     import ecx_legacy
     import ecx_mcp
+    import ecx_packs
     import ecx_qmd
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -541,6 +543,9 @@ def main():
     ap.add_argument("--with-agy", action="store_true", help="Antigravity: newest Claude/Codex turns and agent mail at session start")
     ap.add_argument("--with-cursor", action="store_true", help="Cursor: newest Claude/Codex turns and agent mail at session start")
     ap.add_argument("--with-opencode", action="store_true", help="OpenCode: newest Claude/Codex turns and agent mail before every message")
+    ap.add_argument("--with-packs", metavar="IDS",
+                    help="curated skill packs, each pinned to one commit: default, or ids from "
+                         + ", ".join(ecx_packs.BY_ID) + " (comma separated)")
     ap.add_argument("--core", action="store_true", help="start small: shared memory, agent-sync, the danger guard and /boot only; re-run without --core to add the rest")
     ap.add_argument("--dry-run", action="store_true", help="print every file it would write, link or merge, and change nothing")
     ap.add_argument("--count-install", action="store_true", help="add this install to the public install count (one request to GitHub, no data sent)")
@@ -557,6 +562,10 @@ def main():
         a.with_search = "advanced"
     global DRY
     DRY = a.dry_run
+    try:
+        packs = ecx_packs.resolve(a.with_packs, codex=True)   # install always sets up Codex
+    except ValueError as e:
+        ap.error(str(e))
 
     vault = os.path.realpath(os.path.expanduser(a.vault))
     data = os.path.join(HOME, ".ecx", "index")   # ECX_DATA: unused now, kept so hooks from older installs still match
@@ -580,7 +589,7 @@ def main():
         if not isinstance(cfg, dict) or not isinstance(cfg.get("mcpServers", {}), dict):
             ap.error(f"{path} must contain a JSON object with an optional mcpServers object")
         servers = cfg.setdefault("mcpServers", {})
-        if "ecx-memory" in servers and servers["ecx-memory"] != mcp_registration:
+        if "ecx-memory" in servers and not ecx_mcp.is_ours(servers["ecx-memory"], ECX, vault):
             ap.error(f"{path} already defines a different ecx-memory server")
         mcp_configs[path] = cfg
     check_json_files([gpath, vpath, cpath, cgpath, cfgp])
@@ -599,10 +608,15 @@ def main():
                 starts = ecx_bridges.gemini_hooks(gemini)
             except (OSError, ValueError) as exc:
                 ap.error(str(exc))
-            if bridge_specs[agent] not in starts:
+            ours = [i for i, entry in enumerate(starts) if ecx_bridges.is_ours(agent, entry, ECX, vault)]
+            if ours:
+                starts[ours[0]] = bridge_specs[agent]   # in place, in case Python's path changed
+                for i in reversed(ours[1:]):
+                    del starts[i]
+            else:
                 starts.append(bridge_specs[agent])
         elif os.path.lexists(path) and (path.is_symlink() or not path.is_file()
-                                       or path.read_text(encoding="utf-8") != bridge_specs[agent]):
+                                       or not ecx_bridges.is_ours(agent, path.read_text(encoding="utf-8"), ECX, vault)):
             ap.error(f"{path} already contains a different hook or plugin")
 
     print(f"\nECX: installing for {a.name}\n  vault: {vault}\n")
@@ -639,6 +653,11 @@ def main():
                 link_dir(os.path.join(src_dir, name), dst)
             added += 1
         say("+", f"{added} skills {'would be ' if DRY else ''}linked into {target.replace(HOME, '~')}")
+
+    # 2b. Curated skill packs: fetched at their pinned commit, linked, never run
+    if packs:
+        print("Skill packs")
+        ecx_packs.install(packs, HOME, DRY, say)
 
     # 3. Global hooks: work in every project
     print("Hooks")
@@ -704,14 +723,16 @@ def main():
                     say("!", "Gemini CLI's ecx-context hook is disabled in hooksConfig.disabled. Use /hooks enable ecx-context to enable it.")
         elif DRY:
             say("+", f"would register {agent} in {path}")
-        elif not path.exists():
+        elif not path.exists() or path.read_text(encoding="utf-8") != bridge_specs[agent]:
             path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("x", encoding="utf-8", newline="\n") as f:
+            with path.open("w", encoding="utf-8", newline="\n") as f:
                 f.write(bridge_specs[agent])
             if agent == "cline":
                 path.chmod(0o700)
         if not DRY:
             say("+", f"{agent} context bridge registered in {path}")
+        if agent == "cline":
+            ecx_bridges.remove_old_cline(HOME, bridge_specs[agent], DRY, say)
 
     if a.with_agy or a.with_cursor or a.with_opencode:
         print("Other agents")

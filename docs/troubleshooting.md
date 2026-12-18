@@ -49,6 +49,14 @@ Start with doctor. It checks every part and prints the exact fix for anything th
 | `Ollama not reachable` | Ollama is installed but not running | Open the Ollama app or run `ollama serve` |
 | `Ollama has no embedding model` | `nomic-embed-text` (or your `ECX_EMBED_MODEL`) is not pulled | Run `ollama pull nomic-embed-text` |
 
+## Skill packs (only when installed with `--with-packs`)
+
+| Doctor line | Meaning | Fix |
+|---|---|---|
+| `skill pack at its pinned commit (id at sha)` | The pack's checkout in `~/.ecx/packs/<id>` is at the commit ECX pins | Nothing to do |
+| `skill pack not at its pinned commit (id)` | The checkout is at another commit, or gone. After you pull a newer ECX this is a pin that was bumped | Re-run `./install.sh --with-packs <id>`: it fetches the pinned commit and relinks |
+| `broken skill pack links (id: n)` | Links ECX made into the pack's checkout point at folders that are gone | Re-run `./install.sh --with-packs <id>` |
+
 ## Retired parts
 
 | Doctor line | Meaning | Fix |
