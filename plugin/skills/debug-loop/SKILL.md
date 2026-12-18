@@ -3,12 +3,14 @@ name: debug-loop
 description: Use when the user says "/ecx:debug-loop", "/debug-loop", "debug this failure", "find the root cause", or "figure out why this broke".
 ---
 
-# /debug-loop
+# /ecx:debug-loop
 
-1. Capture the expected behavior, actual result, exact command, inputs, environment and relevant regression range. Reduce the reproduction to the smallest repeatable case. If it cannot be reproduced, state what was attempted and which evidence is missing.
-2. Write down one hypothesis, one predicted observation and one experiment. Run it without changing unrelated variables. Save the exact command and relevant output. Say whether the evidence confirmed, rejected or left the hypothesis unresolved.
-3. For a failed hypothesis, revert only temporary changes you made and use the new evidence to choose the next hypothesis. After three failed hypotheses, stop and ask the user for the specific evidence or decision needed to continue. If a second ECX agent is reviewing, share the evidence on the task thread only within the user's authorized scope.
-4. Once the cause is supported, apply the smallest in-scope fix. Rerun the original reproduction, a relevant neighboring case and any required repo checks. Report whether the fix actually changed the observed behavior.
+If the `superpowers:systematic-debugging` skill is installed, follow it for the method and use this skill for the reproduction check and the report. If it is not, use the steps below.
+
+1. **Build a reproduction loop first.** Capture expected vs actual, the exact command, inputs and environment. The loop must be: able to go red on the bug, deterministic, fast (seconds, not minutes) and runnable by you without the user. Pick the smallest that qualifies: a failing test, a script, a `curl`, or `git bisect run` over a regression range. If you can't build one, say what you tried and which evidence is missing.
+2. **One hypothesis at a time.** Write the hypothesis, the predicted observation and one experiment. Change one variable. Save the exact command and output, and say whether it confirmed, rejected or left the hypothesis open.
+3. **After a failed hypothesis**, revert only your temporary changes and let the new evidence choose the next one. After three failed fixes, stop guessing: offer `/codex:rescue` for an independent diagnosis from Codex (when the Codex plugin is installed), or ask the user for the specific evidence needed.
+4. **Fix and prove.** Apply the smallest in-scope fix, rerun the reproduction loop, one neighbouring case and the repo's required checks. Report whether the observed behaviour actually changed.
 
 ## Output
 
@@ -24,6 +26,6 @@ Next action: <remaining risk or specific question, if needed>
 
 ## Rules
 
-- One hypothesis and one variable at a time. An unrelated green test is not a reproduction.
-- Do not disable validation, swallow errors or redesign adjacent code to make a failure disappear.
-- Keep the user's working changes intact. Use isolated state for experiments that create files or modify data.
+- An unrelated green test is not a reproduction.
+- Don't disable validation, swallow errors or redesign adjacent code to make a failure disappear.
+- Keep the user's working changes intact. Run experiments that create files or touch data in isolated state.

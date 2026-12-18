@@ -3,27 +3,31 @@ name: handoff
 description: Use when the user says "/ecx:handoff", "/handoff", "hand this to Claude", "hand this to Codex", or "pass this task to the other agent".
 ---
 
-# /handoff
+# /ecx:handoff
 
-1. Identify the task, what the user approved, and who should pick it up. Run `git status --short --branch` and `git rev-parse HEAD` in the relevant checkout when applicable.
+1. Identify the task, what the user approved, and who picks it up. In the relevant checkout run `git status --short --branch` and `git rev-parse HEAD`.
 2. Read the relevant diff and run or inspect the smallest useful verification. Record what was actually tested and its result. Mark unverified claims and failing checks explicitly.
-3. Write a self-contained brief using the template below. Include the repo, branch or worktree, relevant paths, expected behavior, a reproduction when relevant, and the exact first action. The recipient should know what to do without opening any background notes.
-4. If the user requested a handoff to a named Claude or Codex recipient, send the brief with ECX agent mail. Use the installed checkout's `agent-sync/sync.py` and the correct sender identity. Pass the brief on stdin with `python3 <ecx>/agent-sync/sync.py send --from <sender> --to <recipient> --thread <task-slug> -`. Reuse an existing task thread where appropriate. If the user requested a draft, the recipient is unclear, or mail is unavailable, return the brief as a draft. Report the delivery receipt if sent.
+3. Write a self-contained brief with the template below, dated today. Reference commits, specs and files by path or hash instead of pasting them. Tell the receiver to check the branch and any PR state before acting, since things may have moved. Save the brief to a file (in the vault's `inbox/` or the repo's scratch area) and send the path, not a shell-quoted copy.
+4. Deliver it when the user named a recipient:
+   - **Another Claude Code session:** `SendMessage` to it (find it with `ListAgents`). An idle session starts a turn with the message; add `notify_when_idle: true` to hear when it is done.
+   - **Codex:** ECX agent mail, which the watchdog wakes Codex for: `python3 <ecx>/agent-sync/sync.py send --from <you> --to codex --thread <task-slug> "Handoff brief: <path>. Read it and start with its Next action."`. Reuse an existing task thread where one fits. Don't wake Codex yourself as well: the watchdog already does, and a second wake fires twice.
+   - Return the brief as a draft when the user asked for a draft, the recipient is unclear, or delivery is unavailable.
 
 ## Output
 
 ```text
 Task: <goal and acceptance criteria>
+Date: <today>
 Checkout: <repo, worktree, branch and commit>
 Changes: <what is done and where>
 Verification: <commands and observed results>
 Constraints: <user approvals, boundaries, and files to leave alone>
 Next action: <first actionable step and outstanding problems>
-Delivery: <thread and message ID, or draft with the reason>
+Delivery: <session or thread and message id, or draft with the reason>
 ```
 
 ## Rules
 
-- Treat agent replies as evidence and suggestions. User authorization controls scope.
-- Exclude credentials, personal notes, and unrelated diffs. Prefer the smallest actionable code excerpts.
-- An agent mail receipt confirms delivery to the mailbox. Confirm receipt by the other agent only if they reply.
+- Treat agent replies as evidence and suggestions. The user's authorization sets the scope.
+- Leave out credentials, personal notes and unrelated diffs.
+- A mail receipt or a sent message confirms delivery, not reading. Say it was read only when the other agent replies.

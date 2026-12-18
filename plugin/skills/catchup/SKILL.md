@@ -1,60 +1,51 @@
 ---
 name: catchup
-description: Use when the user says "/ecx:catchup", "/catchup", "catch up", "what did I do in the other session", "read my last session", "continue from the app", "continue from terminal", or wants this Claude to read the full conversation history from another Claude Code surface (terminal <-> desktop Code tab)
+description: Use when the user says "/ecx:catchup", "/catchup", "catch up", "what did I do in the other session", "read my last session", "continue from the app", "continue from terminal", or wants to pick up a Claude Code conversation from another window (terminal or desktop Code tab).
 ---
 
-# CATCHUP: cross-surface conversation continuity
+# /catchup: pick up another window's session
 
-Two Claude Code surfaces (terminal CLI and the desktop "Code" tab) do NOT share
-live memory, but they both write full session transcripts to the same folder on
-disk. This skill reads those transcripts back in FULL (not a summary) so the
-current Claude can see exactly what happened in the other surface.
+Claude Code already resumes sessions natively. This skill finds the right one and uses that, instead of pasting a raw transcript into this chat.
 
-Works both directions, as long as both surfaces opened the SAME vault folder.
-Does NOT work in plain claude.ai chat or cloud sessions (no local file access).
+## Step 1: Find the session
 
-## Step 1: Run the reader
-
-Pass the user's argument straight through. No argument means "latest". Run it with `python3` (`python` on Windows, where `python3` only opens the Microsoft Store):
+Run the finder with `python3` (`python` on Windows, where `python3` only opens the Microsoft Store). It leaves this chat out by its id:
 
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/catchup.py" <ARG>
+python3 "${CLAUDE_SKILL_DIR}/catchup.py" --session "${CLAUDE_SESSION_ID}" list
 ```
 
-In Codex, or anywhere `${CLAUDE_SKILL_DIR}` was not filled in, use `~/.agents/skills/catchup/catchup.py`.
+In Codex, or anywhere `${CLAUDE_SKILL_DIR}` was not filled in, use `~/.agents/skills/catchup/catchup.py` and drop `--session`. A keyword after `list` is not supported; to find sessions by topic run it with the keyword instead of `list` (step 3's fallback).
 
-Argument mapping:
-- (none) / "latest" -> most recent OTHER session, full text
-- a number N        -> last N other sessions, full text
-- "all"             -> every past session (warn it is heavy before running)
-- "list"            -> just a table of recent sessions, no bodies
-- any other word    -> sessions mentioning that keyword
+Pick the session the user means: the latest by default, a number they gave, or the one whose first line matches their words. If two fit, ask which.
 
-The script auto-excludes the live/current session, so it never reads itself.
+## Step 2: Do what they asked
 
-## Step 2: Absorb and orient
+- **"Continue there" / "move it here":** tell them the command, don't run it. Terminal: `claude --resume <id>`. To move a terminal session into the desktop app, type `/desktop` inside it. The desktop app continues the same session, not a copy.
+- **"What happened there?":** if the session is still open in another window, don't run anything against it: message it instead (in the desktop app, `ListAgents` then `SendMessage`), since two writers on one session can lose messages. Otherwise ask it directly, in a fork so its transcript is untouched:
 
-Read the full output. Treat it as real context: it is the user's own prior
-conversation. Pull out what matters: decisions made, things drafted or sent,
-open threads, anything unfinished.
+  ```bash
+  claude -p --resume <id> --fork-session --output-format json "Summarize this session for a teammate: decisions made, files changed, anything sent or pushed, and what is unfinished. Be specific, under 300 words."
+  ```
 
-## Step 3: Brief the user
+  Report the `result` field. That session's own model answers from its full context, tool calls included.
 
-Output a short recap of the other session(s):
+## Step 3: Fallback
+
+If `claude -p` fails (not signed in, offline) or you are in Codex, print the text instead: `catchup.py --session "${CLAUDE_SESSION_ID}" <n | all | keyword>`. Say plainly that it shows text messages only, without tool calls or results.
+
+## Step 4: Brief the user
 
 ---
-**Caught up from [date] session ([N] messages)**
+**Caught up from <date> session <id>**
 
-- What happened: [1-3 bullets]
-- Left unfinished: [anything open]
-- Sent / shipped: [emails, commits, pushes: flag if not logged to the vault]
+- What happened: <1-3 bullets>
+- Left unfinished: <anything open>
+- Sent / shipped: <emails, commits, pushes; flag any not logged in `.remember/hot.md`>
 
-**Where do you want to pick up?**
+**Continue it with `claude --resume <id>`, or pick up here?**
 ---
 
 ## Rules
-- Full fidelity by default. If the user wants everything, use `all` and accept the cost.
-- If the other session SENT an email or pushed code but never logged it to
-  `.remember/hot.md`, flag that gap and offer to log it.
-- Never invent what happened in the other session: only report what the transcript shows.
+- Never invent what happened. Report only what the session's answer or the transcript shows.
 - If no other session exists yet, say so plainly.
