@@ -648,6 +648,12 @@ def main():
         except Exception:
             hook = {}
         session_id = hook.get("session_id") or "unknown"
+        try:   # remember where this chat can be woken (wake.py); never let it break the hook
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import wake
+            wake.record(me, hook if isinstance(hook, dict) else {}, os.environ)
+        except Exception:
+            pass
         context = inject(me, session_id)
         if context:
             print(json.dumps({"hookSpecificOutput": {
