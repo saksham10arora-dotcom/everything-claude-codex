@@ -143,5 +143,11 @@ class CodexSender(WakeCase):
             self.assertFalse(self.wake.send_codex("th1", "hi", codex=codex))
 
 
+class DefaultSend(WakeCase):
+    def test_codex_daemon_check_is_a_no_op_off_macos(self):
+        with mock.patch.object(self.wake.sys, "platform", "linux"):
+            self.assertIsNone(self.wake._ensure_codex_daemon("codex"))
+
+
 if __name__ == "__main__":
     unittest.main()
