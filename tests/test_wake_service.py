@@ -52,6 +52,14 @@ class Service(WakeCase):
         self.assertEqual(code, 1)
         self.assertIn("not supported", out)
 
+    def test_off_leaves_a_service_from_another_home_alone(self):
+        calls = []
+        with mock.patch.object(self.wake, "_launchctl", lambda *a: calls.append(a)), \
+                mock.patch.object(self.wake.subprocess, "run", lambda *a, **k: calls.append(a)):
+            code, out = self.quiet(self.wake.service_off)
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [])   # no service file in this HOME: the user's real service is not touched
+
     def test_run_survives_tick_error(self):
         calls = []
 

@@ -306,7 +306,10 @@ def _copy_scripts():
 
 
 def _launchctl(*args):
-    return subprocess.run(["launchctl", *args], capture_output=True, text=True)
+    try:
+        return subprocess.run(["launchctl", *args], capture_output=True, text=True)
+    except OSError as e:   # launchctl missing from PATH
+        return subprocess.CompletedProcess(args, 127, "", str(e))
 
 
 def service_on(dry_run=False):
@@ -352,8 +355,18 @@ def service_on(dry_run=False):
     return 0
 
 
+def installed():
+    """Is the service file in this home? (launchd and systemd are per user, not per HOME, so tests and
+    other homes check the file, never the running job.)"""
+    p = _paths()
+    return os.path.exists(p["plist"] if sys.platform == "darwin" else p["unit"])
+
+
 def service_off():
     p = _paths()
+    if not installed():
+        print("watchdog off (it was not on)")
+        return 0
     if sys.platform == "darwin":
         domain = f"gui/{os.getuid()}"
         _launchctl("bootout", f"{domain}/{LABEL}")
@@ -372,7 +385,10 @@ def is_running():
     if sys.platform == "darwin":
         return _launchctl("print", f"gui/{os.getuid()}/{LABEL}").returncode == 0
     if sys.platform.startswith("linux"):
-        return subprocess.run(["systemctl", "--user", "is-active", "--quiet", "ecx-wake"]).returncode == 0
+        try:
+            return subprocess.run(["systemctl", "--user", "is-active", "--quiet", "ecx-wake"]).returncode == 0
+        except OSError:
+            return False
     return False
 
 

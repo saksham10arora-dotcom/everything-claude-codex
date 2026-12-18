@@ -535,6 +535,8 @@ def main():
     ap.add_argument("--name", default=os.environ.get("USER", "me"))
     ap.add_argument("--with-mcp", action="store_true", help="register the local ecx-memory server for Claude Desktop, Cursor and Windsurf")
     ap.add_argument("--with-phone", action="store_true", help="sync the vault to its GitHub remote after every reply")
+    ap.add_argument("--with-wake", action="store_true",
+                    help="background service: wake Claude or Codex when agent mail needs a reply (macOS, Linux)")
     ap.add_argument("--with-search", nargs="?", const="keyword", choices=ecx_qmd.LEVELS + ("advanced",),
                     help="search the vault with qmd: keyword (the default) or smart (also downloads models, in the "
                          "background); advanced adds ChromaDB semantic search and a LightRAG knowledge graph")
@@ -802,6 +804,25 @@ def main():
     cfg.setdefault("chat_md", os.path.join(vault, "agents", "AGENT_CHAT.md"))
     cfg.update({"user": a.name, "vault": vault})        # read by agent-sync/ecx_bridge.py
     save_json(cfgp, cfg)
+
+    if a.with_wake:
+        print("Wake agents on mail")
+        if DRY:
+            say("+", "would turn on the wake service: mail that needs a reply wakes the other agent's open chat")
+        else:
+            import contextlib
+            import importlib.util
+            import io
+            spec = importlib.util.spec_from_file_location("ecx_wake", os.path.join(ECX, "agent-sync", "wake.py"))
+            wake = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(wake)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = wake.service_on()
+            if code == 0:
+                say("+", "wake service on: mail that needs a reply wakes the other agent's open chat")
+            else:
+                say("!", "wake service not started: " + buf.getvalue().strip())
 
     if a.with_phone:
         print("Phone vault")
