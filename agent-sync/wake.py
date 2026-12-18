@@ -17,6 +17,7 @@ import os
 import socket
 import subprocess
 import sys
+import time
 import uuid
 from datetime import datetime, timezone
 
@@ -262,3 +263,152 @@ def tick(now=None, send=None, page=None):
     steps = {k: v for k, v in steps.items() if k in open_ids}
     _write_private(STATE, {"msgs": steps, "threads": threads, "paged": paged[-500:]})
     return log
+
+
+# The background service.
+LABEL = "dev.ecx.wake"
+OLD_LABEL = "dev.ecx.agent-sync-watchdog"   # the 5-minute alarm this replaces
+LOG = os.path.join(STATE_DIR, "wake.log")
+
+
+def _log(line):
+    os.makedirs(STATE_DIR, exist_ok=True)
+    with open(LOG, "a", encoding="utf-8") as f:
+        f.write(f"{_now().isoformat(timespec='seconds')} {line}\n")
+
+
+def run(poll=15.0):
+    """Follow the mailbox for as long as the service runs."""
+    while True:
+        try:
+            for line in tick():
+                _log(line)
+        except Exception as e:   # one bad pass must not stop the service
+            _log(f"error: {e!r}")
+        time.sleep(poll)
+
+
+def _paths():
+    home = os.path.expanduser("~")
+    return {"bin": os.path.join(STATE_DIR, "bin"),
+            "plist": os.path.join(home, "Library", "LaunchAgents", LABEL + ".plist"),
+            "unit": os.path.join(home, ".config", "systemd", "user", "ecx-wake.service")}
+
+
+def _copy_scripts():
+    """launchd and systemd run a copy: macOS blocks background jobs from reading ~/Desktop and similar."""
+    import shutil
+    p = _paths()
+    os.makedirs(p["bin"], exist_ok=True)
+    for name in ("wake.py", "sync.py"):
+        shutil.copy2(os.path.join(HERE, name), os.path.join(p["bin"], name))
+    return os.path.join(p["bin"], "wake.py")
+
+
+def _launchctl(*args):
+    return subprocess.run(["launchctl", *args], capture_output=True, text=True)
+
+
+def service_on(dry_run=False):
+    if sys.platform not in ("darwin",) and not sys.platform.startswith("linux"):
+        print("Waking agents in the background is not supported on this system yet (macOS and Linux only).")
+        return 1
+    script = _copy_scripts()
+    env = {"AGENT_SYNC_DIR": STATE_DIR, "PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+    p = _paths()
+    if sys.platform == "darwin":
+        import plistlib
+        os.makedirs(os.path.dirname(p["plist"]), exist_ok=True)
+        with open(p["plist"], "wb") as f:
+            plistlib.dump({"Label": LABEL, "ProgramArguments": [sys.executable, script, "run"],
+                           "EnvironmentVariables": env, "RunAtLoad": True, "KeepAlive": True,
+                           "StandardOutPath": LOG, "StandardErrorPath": LOG}, f)
+        if dry_run:
+            print(p["plist"])
+            return 0
+        domain = f"gui/{os.getuid()}"
+        _launchctl("bootout", f"{domain}/{OLD_LABEL}")
+        _launchctl("bootout", f"{domain}/{LABEL}")
+        r = _launchctl("bootstrap", domain, p["plist"])
+        if r.returncode:
+            print(f"could not start the wake service: {r.stderr.strip()}")
+            return 1
+    else:
+        os.makedirs(os.path.dirname(p["unit"]), exist_ok=True)
+        envs = "".join(f'Environment="{k}={v}"\n' for k, v in env.items())
+        with open(p["unit"], "w", encoding="utf-8") as f:
+            f.write(f"[Unit]\nDescription=ECX: wake Claude or Codex when agent mail needs a reply\n\n"
+                    f"[Service]\n{envs}ExecStart=\"{sys.executable}\" \"{script}\" run\nRestart=always\n\n"
+                    f"[Install]\nWantedBy=default.target\n")
+        if dry_run:
+            print(p["unit"])
+            return 0
+        r = subprocess.run(["systemctl", "--user", "enable", "--now", "ecx-wake"], capture_output=True, text=True)
+        if r.returncode:
+            print(f"could not start the wake service: {r.stderr.strip()}")
+            return 1
+    print("watchdog on: when one agent mails the other and needs a reply, the other agent's open chat is "
+          "woken to answer. You are pinged only if it can't be reached. Stays on after a restart.")
+    return 0
+
+
+def service_off():
+    p = _paths()
+    if sys.platform == "darwin":
+        domain = f"gui/{os.getuid()}"
+        _launchctl("bootout", f"{domain}/{LABEL}")
+        _launchctl("bootout", f"{domain}/{OLD_LABEL}")
+        if os.path.exists(p["plist"]):
+            os.remove(p["plist"])
+    elif sys.platform.startswith("linux"):
+        subprocess.run(["systemctl", "--user", "disable", "--now", "ecx-wake"], capture_output=True)
+        if os.path.exists(p["unit"]):
+            os.remove(p["unit"])
+    print("watchdog off")
+    return 0
+
+
+def is_running():
+    if sys.platform == "darwin":
+        return _launchctl("print", f"gui/{os.getuid()}/{LABEL}").returncode == 0
+    if sys.platform.startswith("linux"):
+        return subprocess.run(["systemctl", "--user", "is-active", "--quiet", "ecx-wake"]).returncode == 0
+    return False
+
+
+def service_status():
+    print(f"watchdog: {'on' if is_running() else 'off'}")
+    try:
+        with open(LOG, encoding="utf-8", errors="replace") as f:
+            lines = [x.strip() for x in f if x.strip()]
+        if lines:
+            print(f"last action: {lines[-1]}")
+    except OSError:
+        pass
+    for me in sync.AGENT_NAMES:
+        msgs = sync.owed(me)
+        print(f"{sync.AGENT_NAMES[me]} owes {len(msgs)} repl{'y' if len(msgs) == 1 else 'ies'}")
+    return 0
+
+
+def main(argv):
+    action = argv[0] if argv else "status"
+    if action == "run":
+        run()
+        return 0
+    if action == "on":
+        return service_on(dry_run="--dry-run" in argv)
+    if action == "off":
+        return service_off()
+    if action == "status":
+        return service_status()
+    if action == "check":
+        log = tick()
+        print("\n".join(log) if log else "nothing to do")
+        return 0
+    print("usage: wake.py run|on|off|status|check [--dry-run]")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

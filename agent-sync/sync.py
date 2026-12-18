@@ -289,7 +289,6 @@ def mark_read(me, msgs):
 
 
 OWED_WINDOW = timedelta(hours=48)   # older unanswered mail is history, not a debt
-WATCHDOG_LABEL = "dev.ecx.agent-sync-watchdog"
 
 
 def owed(me):
@@ -368,97 +367,6 @@ def _ping(text):
     return _ping_telegram(f"agent-sync: {text}")
 
 
-def watchdog_check(limit, notify):
-    """Report replies owed for `limit`+ minutes; with notify, one macOS notification per message."""
-    late = [(me, m) for me in AGENT_NAMES for m in owed(me) if _age_min(m) >= limit]
-    seen_path = os.path.join(STATE_DIR, "watchdog-notified.json")
-    seen = set((load_state(seen_path) or {}).get("ids", []))
-    for me, m in late:
-        text = f"{AGENT_NAMES[me]} has not replied to #{m['id']} ({m['thread']}) for {_age_min(m)} min"
-        print(text)
-        if notify and m["id"] not in seen:
-            _ping(text)
-            seen.add(m["id"])
-    save_state(seen_path, {"ids": sorted(seen)[-500:]})
-    if not late:
-        print("all replies on time")
-    return 0
-
-
-def _watchdog_paths():
-    return (os.path.join(STATE_DIR, "bin", "sync.py"),
-            os.path.join(STATE_DIR, "launchd", WATCHDOG_LABEL + ".plist"),
-            os.path.join(STATE_DIR, "watchdog.log"))
-
-
-def _launchctl(*args):
-    import subprocess
-    return subprocess.run(["launchctl", *args], capture_output=True, text=True)
-
-
-def watchdog_on(limit, dry_run=False):
-    """Load the watchdog for this login session only (it is off again after a restart)."""
-    if sys.platform != "darwin":
-        print("watchdog on/off needs macOS launchd. Elsewhere, run 'sync.py watchdog check --notify' from cron.")
-        return 1
-    import plistlib
-    import shutil
-    script, plist, log = _watchdog_paths()
-    os.makedirs(os.path.dirname(script), exist_ok=True)
-    os.makedirs(os.path.dirname(plist), exist_ok=True)
-    # launchd jobs cannot read protected folders such as ~/Desktop, so run a copy from the state dir.
-    shutil.copy2(os.path.abspath(__file__), script)
-    with open(plist, "wb") as f:
-        plistlib.dump({
-            "Label": WATCHDOG_LABEL,
-            "ProgramArguments": [sys.executable, script, "watchdog", "check",
-                                 "--max-minutes", str(limit), "--notify"],
-            "EnvironmentVariables": {"AGENT_SYNC_DIR": STATE_DIR},
-            "StartInterval": 300,
-            "RunAtLoad": True,
-            "StandardOutPath": log,
-            "StandardErrorPath": log,
-        }, f)
-    if dry_run:
-        print(plist)
-        return 0
-    domain = f"gui/{os.getuid()}"
-    _launchctl("bootout", f"{domain}/{WATCHDOG_LABEL}")
-    result = _launchctl("bootstrap", domain, plist)
-    if result.returncode:
-        print(f"could not start the watchdog: {result.stderr.strip()}")
-        return 1
-    print(f"watchdog on: checks every 5 min and notifies when a reply is {limit}+ min late. "
-          "It stays off after a restart until you turn it on again.")
-    return 0
-
-
-def watchdog_off():
-    if sys.platform != "darwin":
-        print("watchdog on/off needs macOS launchd.")
-        return 1
-    _launchctl("bootout", f"gui/{os.getuid()}/{WATCHDOG_LABEL}")
-    print("watchdog off")
-    return 0
-
-
-def watchdog_status():
-    running = sys.platform == "darwin" and _launchctl("print", f"gui/{os.getuid()}/{WATCHDOG_LABEL}").returncode == 0
-    print(f"watchdog: {'on' if running else 'off'}")
-    log = _watchdog_paths()[2]
-    if os.path.exists(log):
-        with open(log, encoding="utf-8", errors="replace") as f:
-            lines = [line.strip() for line in f if line.strip()]
-        if lines:
-            print(f"last check: {lines[-1]}")
-    for me in AGENT_NAMES:
-        msgs = owed(me)
-        oldest = max((_age_min(m) for m in msgs), default=0)
-        print(f"{AGENT_NAMES[me]} owes {len(msgs)} repl{'y' if len(msgs) == 1 else 'ies'}"
-              + (f", oldest {oldest} min" if msgs else ""))
-    return 0
-
-
 def fmt_mail(me, msgs):
     other = "codex" if me == "claude" else "claude"
     script = os.path.abspath(__file__)
@@ -500,21 +408,15 @@ def mail_cli(args):
         return 0
     if args[0] == "watchdog":
         action = args[1] if len(args) > 1 and not args[1].startswith("--") else "check"
-        raw = _arg(args, "--max-minutes") or "20"
-        if not raw.isdigit():
-            print("--max-minutes needs a whole number of minutes, e.g. --max-minutes 30")
-            return 2
-        limit = int(raw)
-        if action == "on":
-            return watchdog_on(limit, dry_run="--dry-run" in args)
-        if action == "off":
-            return watchdog_off()
-        if action == "status":
-            return watchdog_status()
         if action == "test":
             print("test ping sent" + (" (Telegram too)" if _ping("watchdog test: pings reach you here") else ""))
             return 0
-        return watchdog_check(limit, notify="--notify" in args)
+        if action not in ("on", "off", "status", "check"):
+            print("usage: sync.py watchdog on|off|status|check|test")
+            return 2
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import wake
+        return wake.main([action] + (["--dry-run"] if "--dry-run" in args else []))
     if args[0] == "inbox":
         me = _arg(args, "--me")
         msgs = unread(me, mark=False)
