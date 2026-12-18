@@ -1,4 +1,4 @@
-"""Fake qmd, npm, bun, gh, ollama and python for tests, on a PATH of their own. Nothing real is installed or
+"""Fake qmd, npm, bun, gh, ollama, codex and python for tests, on a PATH of their own. Nothing real is installed or
 contacted: each fake logs its argv (one JSON list per line) and keeps its state in a folder.
 git is a thin wrapper around the real git, so repos are real but nothing is pushed anywhere.
 
@@ -13,6 +13,7 @@ Behaviour is set with environment variables:
   FAKE_PY_VERSION=3.9     what python -c reports as its version (otherwise 3.12)
   FAKE_IMPORT_FAILS=1     any other python -c fails (doctor's import check)
   FAKE_OLLAMA_FAILS=1     ollama pull fails
+  FAKE_CODEX_FAILS=1      codex queue fails
 
 A fake named python3.12 (pass it as ECX_VENV_PYTHON) makes a fake venv with `-m venv DIR`: DIR's
 python is this same fake, so pip installs and background index runs are only logged. Calls
@@ -89,6 +90,13 @@ elif name == "gh":
         src = args[args.index("--source") + 1]
         subprocess.run(["git", "-C", src, "remote", "add", "origin", f"https://github.com/someone/{args[2]}.git"],
                        check=True)
+elif name == "codex":
+    if args[:1] == ["queue"]:
+        if os.environ.get("FAKE_CODEX_FAILS") == "1":
+            sys.stderr.write("Error: No active session found\n")
+            sys.exit(1)
+        print(f"Queued message m1 for thread {args[args.index('--thread') + 1]}.")
+        sys.exit(0)
 '''
 
 
@@ -122,7 +130,7 @@ class FakeTools:
         for k in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "GH_TOKEN", "GITHUB_TOKEN", "FAKE_GH_AUTH", "FAKE_GH_STALE_OTHER", "FAKE_GH_OLD", "FAKE_GH_PRIVATE",
                   "FAKE_GH_TAKEN", "FAKE_INSTALL_FAILS", "ECX_VAULT", "ECX_DATA", "AGENT_SYNC_USER", "AGENT_SYNC_DIR",
                   "CLAUDE_CONFIG_DIR", "CODEX_HOME", "ECX_ALLOW_PUBLIC_VAULT", "ECX_VENV_PYTHON", "ECX_LLM_MODEL",
-                  "ECX_EMBED_MODEL", "FAKE_PIP_FAILS", "FAKE_PY_VERSION", "FAKE_IMPORT_FAILS", "FAKE_OLLAMA_FAILS",
+                  "ECX_EMBED_MODEL", "FAKE_PIP_FAILS", "FAKE_PY_VERSION", "FAKE_IMPORT_FAILS", "FAKE_OLLAMA_FAILS", "FAKE_CODEX_FAILS",
                   "ECX_PACKS_BASE_URL", "ECX_PACKS_PINS"):
             env.pop(k, None)
         return env

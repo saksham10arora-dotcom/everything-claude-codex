@@ -149,7 +149,7 @@ cd ~/ecx && ./install.sh
 **可以使用的功能：** 记忆与会话 hooks、完成通知、agent-sync 与状态栏、skills、doctor 和卸载。当 Windows 拒绝创建符号链接时，skills 会以目录联接（junction）方式链接，因此无需开发者模式或管理员权限。
 
 **已知限制**
-- watchdog 的 `launchd` 服务仅支持 macOS（[#107](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/107)）。
+- watchdog 支持 macOS（launchd）和 Linux（systemd 用户服务），暂不支持 Windows。
 - Cline 桥接需要 POSIX shell，因此在 Windows 上会拒绝 `--with-cline`。
 - 手机同步（`--with-phone`）使用 `rsync` 将会话摘要和 Claude 的记忆复制到 vault 仓库，而 Git for Windows 不包含 `rsync`。没有它时笔记仍会同步，但这两个目录不会。
 - Hooks 每次调用都会启动 Git Bash 和 Python，在 Windows 上大约需要 0.1 秒。
@@ -190,7 +190,7 @@ everything-claude-codex/
 
 每条消息发出前，一个 hook 会把对方最新的对话内容交给 Claude Code 和 Codex，包括 Codex 的语音转写。完全本地运行，只有一个 Python 文件，仅依赖标准库。Agent 之间也可以直接互发邮件（`sync.py send`），你可以在 `agents/AGENT_CHAT.md` 中查看可读的记录。
 
-需要回复的消息会一直标记为待回复，直到对方在该线程中回复：`sync.py pending --me codex` 列出待回复的消息，待回复邮件会在每一轮中再次显示，直到被回复。`agent-sync/watch.py` 实时跟踪邮箱。`/watchdog` 会开启 Agent 的实时邮件监听，以及一个后台检查（macOS），在回复迟到 20 分钟以上时通过系统通知提醒你；如果你配置了机器人，也会通过 Telegram 提醒。
+需要回复的消息会一直标记为待回复，直到对方在该线程中回复：`sync.py pending --me codex` 列出待回复的消息，待回复邮件会在每一轮中再次显示，直到被回复。`/watchdog`（或安装时加 `--with-wake`）会运行一个小型后台服务：邮件需要回复时，它把邮件送进对方已打开的会话（Claude Code 通过其内置收件箱，Codex 通过 `codex queue`），从而唤醒对方作答。它先等 30 秒，让一串邮件只唤醒一次；之后每次唤醒后分别再等 2、6、18 分钟提醒，最后一次提醒 18 分钟后仍无回复才通知你（共约 45 分钟）（系统通知，配置了机器人时还有 Telegram）。你在 2 分钟内输入过的会话不会被唤醒，一个线程在你不参与时最多唤醒 8 次，`--no-reply` 邮件从不唤醒任何人。
 
 **其他 Agent 都通过桥接接入**（`agent-sync/ecx_bridge.py`），桥接会把 Claude Code 和 Codex 的最新对话以及该 Agent 自己的邮件交给它：
 
@@ -232,7 +232,7 @@ Claude app 会自动读取仓库的 CLAUDE.md，无需额外的一句话。Claud
 
 ### 6. 十个核心 skills
 
-`/boot` 为你提供 30 秒简报。`/catchup` 完整延续另一个窗口的对话。`/ship` 提交、推送并给出验证结果。`/watchdog` 开启实时邮件监听。`/handoff`、`/review-before-push`、`/explain-diff`、`/pr-description`、`/debug-loop` 和 `/changelog` 覆盖任务交接、基于证据的评审、解释改动、PR 描述、调试和发布说明。
+`/boot` 为你提供 30 秒简报。`/catchup` 完整延续另一个窗口的对话。`/ship` 提交、推送并给出验证结果。`/watchdog` 在邮件需要回复时唤醒另一个智能体。`/handoff`、`/review-before-push`、`/explain-diff`、`/pr-description`、`/debug-loop` 和 `/changelog` 覆盖任务交接、基于证据的评审、解释改动、PR 描述、调试和发布说明。
 
 想要维护者自己的个人工作流（每日笔记、wiki、外联、简历……）？请看 [ecx-personal-os](https://github.com/saksham10arora-dotcom/ecx-personal-os)。
 

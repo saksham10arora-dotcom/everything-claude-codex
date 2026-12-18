@@ -149,7 +149,7 @@ cd ~/ecx && ./install.sh
 **What works:** memory and the session hooks, the completion notification, agent-sync and the status line, the skills, doctor, and uninstall. Skills are linked with a directory junction when Windows refuses a symlink, so you don't need Developer Mode or admin rights.
 
 **Known limits**
-- The watchdog's `launchd` service is macOS-only ([#107](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/107)).
+- The watchdog runs on macOS (launchd) and Linux (systemd user service), not yet on Windows.
 - The Cline bridge needs a POSIX shell, so `--with-cline` is refused on Windows.
 - Phone sync (`--with-phone`) copies your session summaries and Claude's memory into the vault repo with `rsync`, which Git for Windows doesn't include. Without it, your notes still sync, but those two folders don't.
 - Hooks start Git Bash and Python on every call, which takes about 0.1 s on Windows.
@@ -190,7 +190,7 @@ everything-claude-codex/
 
 Before every message, a hook hands Claude Code and Codex the newest lines of each other's chats, Codex voice transcripts included. Local, one Python file, standard library only. Agents can also mail each other directly (`sync.py send`), and you get a readable log in `agents/AGENT_CHAT.md`.
 
-A message that asks for a reply stays owed until the other agent answers on its thread: `sync.py pending --me codex` lists what is owed, and owed mail is shown again on every turn until it is answered. `agent-sync/watch.py` follows the mailbox live. `/watchdog` turns on the agent's live mail watch and a background check (macOS) that pings you when a reply is 20+ minutes late, by notification and, if you set up a bot, Telegram.
+A message that asks for a reply stays owed until the other agent answers on its thread: `sync.py pending --me codex` lists what is owed, and owed mail is shown again on every turn until it is answered. `/watchdog` (or `--with-wake` at install) runs a small background service that wakes the other agent when mail needs its reply: it delivers the mail into the open Claude Code session through its built-in inbox, and into Codex with `codex queue`. It waits 30 seconds so a burst of mail costs one wake, nudges again 2, 6 and 18 minutes after each wake, and pings you only if there is still no answer 18 minutes after the last one (about 45 minutes in all) (notification and, if you set up a bot, Telegram). It never wakes a chat you typed in during the last 2 minutes, stops a thread after 8 wakes without you, wakes one agent at most 10 times an hour, prefers the chat that started the thread, and never wakes anyone for `--no-reply` mail.
 
 **Every other agent joins through a bridge** (`agent-sync/ecx_bridge.py`), which hands it the newest Claude Code and Codex turns plus its own agent mail:
 
@@ -232,7 +232,7 @@ The Claude app reads the repo's CLAUDE.md on its own, so it needs no extra line.
 
 ### 6. Ten core skills
 
-`/boot` gives you a 30-second briefing. `/catchup` continues another window's chat in full. `/ship` commits, pushes and proves it. `/watchdog` turns on live mail watching. `/handoff`, `/review-before-push`, `/explain-diff`, `/pr-description`, `/debug-loop` and `/changelog` cover task transfer, evidence-based reviews, explaining changes, PR drafts, debugging and release notes.
+`/boot` gives you a 30-second briefing. `/catchup` continues another window's chat in full. `/ship` commits, pushes and proves it. `/watchdog` wakes the other agent when mail needs a reply. `/handoff`, `/review-before-push`, `/explain-diff`, `/pr-description`, `/debug-loop` and `/changelog` cover task transfer, evidence-based reviews, explaining changes, PR drafts, debugging and release notes.
 
 Want the maintainer's own personal workflow (daily notes, wiki, outreach, resume...)? See [ecx-personal-os](https://github.com/saksham10arora-dotcom/ecx-personal-os).
 

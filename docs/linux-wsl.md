@@ -6,7 +6,7 @@ ECX's Bash and Python components run on Linux and inside Windows Subsystem for L
 
 - Python 3.9 or newer
 - Git and Bash
-- `crontab` and a running cron service only if you schedule the watchdog check (see below)
+- A systemd user session for the watchdog, or `crontab` as a fallback (see below)
 
 On Ubuntu or Ubuntu in WSL, install the base tools with:
 
@@ -62,19 +62,11 @@ The completion notification hook (`hooks/notify_done.py`) uses:
 
 On Ubuntu, install the command with `sudo apt install -y libnotify-bin`. A working desktop notification service is also required. In WSL, desktop notifications depend on a working WSLg/GUI notification session; without one, the hook exits quietly and the rest of ECX continues to work.
 
-The agent-mail watchdog's local alarm is different: its automatic `watchdog on/off` service uses macOS `launchd` and cannot register itself on Linux. On Linux or WSL, schedule its check with cron instead. Create the log directory before opening your crontab:
-
-```bash
-mkdir -p "$HOME/.agent-sync"
-```
-
-Open the crontab with `crontab -e` and add this line (adjust the ECX path and Python path for your machine):
+The agent-mail watchdog runs as a systemd user service on Linux: `python3 agent-sync/sync.py watchdog on` writes `~/.config/systemd/user/ecx-wake.service` and starts it with `systemctl --user enable --now ecx-wake`. It needs a running systemd user session (most desktops have one; WSL needs `systemd=true` in `/etc/wsl.conf`). Without systemd, run one pass from cron instead:
 
 ```cron
-*/5 * * * * /usr/bin/python3 "$HOME/ecx/agent-sync/sync.py" watchdog check --max-minutes 20 --notify >> "$HOME/.agent-sync/watchdog.log" 2>&1
+* * * * * /usr/bin/python3 "$HOME/ecx/agent-sync/sync.py" watchdog check >> "$HOME/.agent-sync/wake.log" 2>&1
 ```
-
-This checks for replies that have been waiting at least 20 minutes. The check writes any alerts to the log and can send Telegram messages when Telegram is configured in `~/.agent-sync/config.json`; it does not produce a Linux desktop notification. The `/watchdog` skill's live mail watch is separate and still needs to be started in the agent session.
 
 ## Run the tests
 
