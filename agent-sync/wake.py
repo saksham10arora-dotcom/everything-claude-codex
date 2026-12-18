@@ -432,7 +432,10 @@ def service_on(dry_run=False):
         if dry_run:
             print(p["unit"])
             return 0
-        r = subprocess.run(["systemctl", "--user", "enable", "--now", "ecx-wake"], capture_output=True, text=True)
+        try:
+            r = subprocess.run(["systemctl", "--user", "enable", "--now", "ecx-wake"], capture_output=True, text=True)
+        except OSError as e:      # no systemd: the unit is written, but nothing can start it
+            r = subprocess.CompletedProcess([], 127, "", f"systemctl not found ({e}); see docs/linux-wsl.md for cron")
         if r.returncode:
             print(f"could not start the wake service: {r.stderr.strip()}")
             return 1
@@ -485,7 +488,10 @@ def service_off():
         if os.path.exists(p["plist"]):
             os.remove(p["plist"])
     elif sys.platform.startswith("linux"):
-        subprocess.run(["systemctl", "--user", "disable", "--now", "ecx-wake"], capture_output=True)
+        try:
+            subprocess.run(["systemctl", "--user", "disable", "--now", "ecx-wake"], capture_output=True)
+        except OSError:
+            pass
         if os.path.exists(p["unit"]):
             os.remove(p["unit"])
     print("watchdog off")

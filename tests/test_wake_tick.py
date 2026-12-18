@@ -1,6 +1,7 @@
 """wake.tick(): grace, one wake per agent, backoff, paging, the human-typing and thread-cap guards."""
 import io
 import os
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -225,12 +226,13 @@ class Tick(unittest.TestCase):
             with mock.patch.object(self.sync, "_now", return_value=now - timedelta(seconds=35)):
                 self.mail(f"round {i}", thread=f"a{i}")
             self.tick(now)
-            with mock.patch.object(self.sync, "_now", return_value=now):
+            with mock.patch.object(self.sync, "_now", return_value=now), redirect_stdout(io.StringIO()):
                 for m in self.sync.owed("codex"):
                     self.sync.send("codex", "claude", "ok", m["thread"], False)
         self.assertEqual(len(self.sent), self.wake.AGENT_HOURLY_CAP)
         self.assertGreaterEqual(len(self.pages), 1)
 
+    @unittest.skipIf(sys.platform == "win32", "no fcntl and no service on Windows")
     def test_a_second_tick_at_the_same_time_does_nothing(self):
         m, t = self.mail()
         self.session(at=t)

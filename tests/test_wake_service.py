@@ -76,6 +76,13 @@ class Service(WakeCase):
     def test_systemd_values_are_escaped(self):
         self.assertEqual(self.wake._systemd_quote('/a%b"c'), '"/a%%b\\"c"')
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "systemd is Linux only")
+    def test_on_without_systemctl_reports_instead_of_crashing(self):
+        with mock.patch.object(self.wake.subprocess, "run", side_effect=FileNotFoundError("systemctl")):
+            code, out = self.quiet(self.wake.service_on)
+        self.assertEqual(code, 1)
+        self.assertIn("systemctl not found", out)
+
     def test_run_survives_tick_error(self):
         calls = []
 
