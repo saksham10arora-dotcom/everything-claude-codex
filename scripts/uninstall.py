@@ -14,6 +14,8 @@
   - the Antigravity, Cursor and OpenCode bridges (--with-agy / --with-cursor / --with-opencode)
   - settings files ECX created from nothing, once nothing else is left in them
   - the skill links that point into this repo (skills you added yourself stay)
+  - the curated skill packs (--with-packs): their links into ~/.ecx/packs, the checkouts there
+    and ~/.ecx/packs.json
 
 The *.ecx-bak copies install.py saved are left where they are, as a record of your
 settings from before ECX.
@@ -31,11 +33,13 @@ import stat
 import subprocess
 
 if __package__:
-    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_qmd, install
+    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd, install
 else:
     import ecx_advanced
     import ecx_legacy
     import ecx_mcp
+    import ecx_packs
+    import ecx_plugin
     import ecx_qmd
     import install
 
@@ -226,6 +230,10 @@ def clean_file(path, strip=strip_claude):
     what = ", ".join(strip(cfg))
     if what:
         restore_empty(cfg, path)
+    if created:   # claude leaves these behind, emptied, after the ECX plugin is removed
+        for key in ("enabledPlugins", "extraKnownMarketplaces"):
+            if cfg.get(key) == {}:
+                del cfg[key]
     if created and not cfg:
         if DRY:
             say("-", f"would remove {short(path)} (ECX created it and nothing else is in it)")
@@ -413,9 +421,8 @@ def strip_reindex(cfg):
 
 def remove_mcp(vault):
     """ecx-memory, from every client it is registered in for this vault."""
-    expected = ecx_mcp.registration(ECX, install.PY, vault)
     for path in ecx_mcp.client_paths(HOME):
-        clean_file(path, lambda cfg: ecx_mcp.strip(cfg, expected))
+        clean_file(path, lambda cfg: ecx_mcp.strip(cfg, ECX, vault))
 
 
 def remove_agy():
@@ -427,18 +434,21 @@ def remove_cursor():
 
 
 def remove_bridge(agent, vault):
-    """The Gemini CLI, Copilot CLI, Cline or Amp bridge, only when it is exactly what install wrote."""
+    """The Gemini CLI, Copilot CLI, Cline or Amp bridge, only when install wrote it."""
     path = ecx_bridges.paths(HOME)[agent]
+    spec = ecx_bridges.specs(ECX, install.PY, vault)[agent]
+    if agent == "cline":
+        ecx_bridges.remove_old_cline(HOME, spec, DRY, say)
     if not path.is_file() or path.is_symlink():
         return
-    spec = ecx_bridges.specs(ECX, install.PY, vault)[agent]
     if agent == "gemini":
         def strip_gemini(cfg):
             hooks = cfg.get("hooks")
             starts = hooks.get("SessionStart") if isinstance(hooks, dict) else None
-            if not isinstance(starts, list) or spec not in starts:
+            kept = [e for e in starts if not ecx_bridges.is_ours(agent, e, ECX, vault)] if isinstance(starts, list) else starts
+            if kept == starts:
                 return []
-            starts.remove(spec)
+            starts[:] = kept
             if not starts:
                 del hooks["SessionStart"]
             if not hooks:
@@ -446,7 +456,7 @@ def remove_bridge(agent, vault):
             return ["ECX Gemini context hook"]
 
         clean_file(str(path), strip_gemini)
-    elif path.read_text(encoding="utf-8", errors="replace") == spec:
+    elif ecx_bridges.is_ours(agent, path.read_text(encoding="utf-8", errors="replace"), ECX, vault):
         if DRY:
             say("-", f"would remove {path}")
         else:
@@ -510,7 +520,7 @@ def personal_os_links():
         for name in sorted(os.listdir(d)):
             path = os.path.join(d, name)
             try:
-                if is_link(path) and PERSONAL_OS in link_target(path):
+                if is_link(path) and {PERSONAL_OS, PERSONAL_OS + "-main"} & set(link_target(path).split(os.sep)):   # -main: GitHub's ZIP
                     out.append(path)
             except OSError:
                 continue
@@ -532,6 +542,29 @@ def remove_search_part(vault):
     remove_search(vault)
 
 
+def wake_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ecx_wake", os.path.join(ECX, "agent-sync", "wake.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def remove_wake(vault=None):
+    """The background service that wakes Claude or Codex when agent mail needs a reply."""
+    wake = wake_module()
+    if not wake.installed() and not wake.old_alarm_installed():
+        return
+    if DRY:
+        say("-", "would stop the wake service and remove its launchd/systemd file")
+        return
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        wake.service_off()
+    say("-", "stopped the wake service and removed its launchd/systemd file")
+
+
 # What ecx_setup.py remove --part can take out on its own. claude, codex and the core go only
 # with the full uninstall, because everything else is built on them.
 OPTIONAL_AGENTS = ("agy", "opencode", "cursor", "gemini", "copilot", "cline", "amp")
@@ -546,7 +579,10 @@ PARTS = {
     "search": remove_search_part,
     "phone": remove_phone,
     "mcp": remove_mcp,
+    "wake": remove_wake,
     "personal_os": lambda vault: remove_personal_os(),
+    # one part per curated skill pack: its links and its checkout in ~/.ecx/packs
+    **{f"pack:{p['id']}": (lambda vault, pid=p["id"]: ecx_packs.remove(pid, HOME, DRY, say)) for p in ecx_packs.PACKS},
 }
 
 
@@ -569,9 +605,12 @@ def main():
         print("  DRY RUN: nothing below is changed on disk.\n")
 
     remove_cron(vault)
+    remove_wake(vault)
 
-    # 1. Settings files: only ECX's own entries come out
+    # 1. Settings files: only ECX's own entries come out. The plugin goes first: claude edits
+    #    ~/.claude/settings.json to remove it, and the cleanup below then sees the result.
     print("Settings")
+    ecx_plugin.unregister(DRY, say)
     clean_settings(vault)
     remove_vault_mcp(vault)
     remove_search(vault)
@@ -587,6 +626,7 @@ def main():
     # 3. Skill links that point into this repo
     print("Skills")
     remove_skill_links()
+    ecx_packs.remove_all(HOME, DRY, say)
 
     if DRY:
         print("\nDry run finished. Nothing was changed. Re-run without --dry-run to apply.\n")

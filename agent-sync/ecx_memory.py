@@ -138,7 +138,7 @@ def main():
     vault = Path(os.path.abspath(Path(raw).expanduser()))
     if any(parent.is_symlink() for parent in (*reversed(vault.parents), vault)) or not vault.is_dir():
         sys.exit("ECX_VAULT must point to a real vault directory.")
-    for line in sys.stdin:
+    for line in sys.stdin.buffer:   # UTF-8: as text, Windows would read it in its own code page
         try:
             reply = response(vault, json.loads(line))
         except (AttributeError, TypeError, ValueError):

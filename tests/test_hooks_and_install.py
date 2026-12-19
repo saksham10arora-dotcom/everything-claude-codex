@@ -48,6 +48,19 @@ class Guard(unittest.TestCase):
         self.assertEqual(rows[0]["command"], "rm -rf ~")
         self.assertEqual(rows[0]["cwd"], "/w")
 
+    def test_log_masks_every_usual_way_to_pass_a_password(self):
+        path = os.path.join(tempfile.mkdtemp(), "g.jsonl")
+        for c in ("git push --force https://ada:hunter2@example.com/a/b", "git push --force https://ghp_hunter2hunter2@example.com/a/b",
+                  "DB_PASSWORD=\"two hunter2\" rm -rf build", "curl -u ada:hunter2 x; rm -rf build", "echo sk-hunter2hunter2; rm -rf build",
+                  "curl -H 'Authorization: Basic hunter2' x; rm -rf build", "curl -d '{\"password\": \"hunter2\"}' x; rm -rf build",
+                  "mysqladmin -uroot -phunter2 status; rm -rf build"):
+            run(os.path.join(HOOKS, "guard_dangerous.py"), {"tool_name": "Bash", "tool_input": {"command": c}}, env={"ECX_GUARD_LOG": path})
+        with open(path, encoding="utf-8") as f:
+            commands = [json.loads(line)["command"] for line in f]
+        self.assertEqual(len(commands), 8)
+        self.assertEqual([c for c in commands if "hunter2" in c], [])
+        self.assertTrue(all("rm -rf build" in c or "git push --force https://***@example.com/a/b" == c for c in commands), commands)
+
     def test_blocks_catastrophic(self):
         for c in ("rm -rf /", "rm -rf ~", "sudo rm -rf / --no-preserve-root", "mkfs.ext4 /dev/sda1", "chmod -R 777 /",
                   "find / -delete", "find ~ -delete", "sudo find / -delete"):
@@ -148,6 +161,17 @@ class McpHealthAndUsage(unittest.TestCase):
             row = json.loads(f.read().splitlines()[-1])
         self.assertEqual(row["models"]["claude-x"]["output_tokens"], 5)
         self.assertEqual(row["models"]["claude-x"]["messages"], 1)
+
+    def test_usage_tracker_closes_its_state_file(self):
+        transcript = os.path.join(self.home, "t.jsonl")
+        with open(transcript, "w") as f:
+            f.write(json.dumps({"type": "assistant", "message": {"id": "m1", "model": "claude-x", "usage": {"output_tokens": 5}}}) + "\n")
+        payload = json.dumps({"session_id": "s1", "transcript_path": transcript, "cwd": "/p/demo"})
+        for step in ("write", "read"):  # the first run writes the state file, the second one reads it back
+            out = subprocess.run([sys.executable, "-W", "always::ResourceWarning", os.path.join(HOOKS, "usage_tracker.py")],
+                                 input=payload, capture_output=True, text=True, encoding="utf-8", env={**os.environ, **self.env})
+            with self.subTest(step):
+                self.assertNotIn("unclosed file", out.stderr)
 
 
 class TestsBeforeDone(unittest.TestCase):
@@ -789,9 +813,10 @@ class DoctorVaultSync(unittest.TestCase):
             os.chmod(os.path.join(fake, "gh"), 0o755)
         env = {**os.environ, "HOME": home, "USERPROFILE": home, "PATH": fake + os.pathsep + os.environ["PATH"]}
         env.pop("ECX_ALLOW_PUBLIC_VAULT", None)
-        out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "doctor.py"), "--vault", vault, "--json"],
-                             capture_output=True, text=True, env=env).stdout
-        return {c["name"]: c for c in json.loads(out)["checks"]}
+        out = subprocess.run([sys.executable, "-W", "always::ResourceWarning", os.path.join(ROOT, "scripts", "doctor.py"),
+                              "--vault", vault, "--json"], capture_output=True, text=True, env=env)
+        self.stderr = out.stderr
+        return {c["name"]: c for c in json.loads(out.stdout)["checks"]}
 
     def test_signed_out_gh_is_a_failing_check(self):
         checks = self.run_doctor(gh_exit=1)
@@ -803,6 +828,10 @@ class DoctorVaultSync(unittest.TestCase):
         checks = self.run_doctor(gh_exit=0)
         last = [c for n, c in checks.items() if n.startswith("last sync:")]
         self.assertEqual([c["ok"] for c in last], [False])
+
+    def test_closes_the_sync_log(self):
+        self.run_doctor(gh_exit=0)
+        self.assertNotIn("unclosed file", self.stderr)
 
 
 if __name__ == "__main__":
@@ -1050,6 +1079,20 @@ class GuardIncidentForms(unittest.TestCase):
                   "docker volume ls", "rm -f ./notes.txt", "aws s3 rm s3://b/ --recursive --dryrun; ls", "git checkout main"):
             self.assertEqual(decision(c), "allow", c)
 
+    def test_a_namespace_or_options_before_the_verb_still_ask(self):
+        # -n is the namespace for kubectl and helm, a name for az, a database number for redis-cli.
+        for c in ("kubectl delete deployment api -n production", "kubectl -n production delete pod web-1",
+                  "kubectl --context prod --namespace=web delete ns shop", "helm uninstall shop -n production",
+                  "helm -n production uninstall shop", "az group delete -n prod --yes", "redis-cli -n 0 flushdb",
+                  "terraform -chdir=infra destroy -auto-approve", "pulumi -C infra destroy --yes",
+                  "docker --context prod volume rm data", "alembic -c prod.ini downgrade base"):
+            self.assertEqual(decision(c), "ask", c)
+        for c in ("kubectl -n production get pods", "kubectl auth can-i delete pods -n production",
+                  "kubectl -n web delete pod x --dry-run=server", "helm uninstall shop -n production --dry-run",
+                  "terraform -chdir=infra plan -destroy", "redis-cli -n 0 get key", "docker --context prod volume ls",
+                  "git push -n --force origin main"):
+            self.assertEqual(decision(c), "allow", c)
+
     def test_discarding_work_asks_only_when_the_tree_has_changes(self):
         repo = tempfile.mkdtemp()
         git = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, check=True)
@@ -1065,3 +1108,14 @@ class GuardIncidentForms(unittest.TestCase):
         for c in cmds:
             self.assertIn('"ask"', ask(c), c)
         self.assertIn('"ask"', ask("cd elsewhere && git checkout ."))
+
+    def test_changes_in_a_file_with_a_non_english_name_count(self):
+        # With core.quotepath off, git prints the name as it is, and it may not fit the Windows code page.
+        repo = tempfile.mkdtemp()
+        for args in (["init", "-q"], ["config", "core.quotepath", "false"]):
+            subprocess.run(["git", "-C", repo, *args], capture_output=True, check=True)
+        with open(os.path.join(repo, "Ky\u014dto.txt"), "w") as f:
+            f.write("unsaved")
+        out = run(os.path.join(HOOKS, "guard_dangerous.py"),
+                  {"tool_name": "Bash", "cwd": repo, "tool_input": {"command": "git reset --hard"}})
+        self.assertIn('"ask"', out)

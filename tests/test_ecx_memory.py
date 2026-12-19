@@ -46,6 +46,20 @@ class MemoryMCP(unittest.TestCase):
         self.assertEqual(matches["result"]["content"][0]["text"], ".remember/hot.md:1: apple from the vault")
         self.assertTrue(denied["result"]["isError"])
 
+    def test_reads_requests_as_utf8(self):
+        vault = self.installation.vault
+        vault.mkdir(parents=True, exist_ok=True)
+        (vault / "places.md").write_text("caf\u00e9 on the corner", encoding="utf-8")
+        request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                   "params": {"name": "search_notes", "arguments": {"query": "caf\u00e9"}}}
+        result = subprocess.run(
+            [sys.executable, test_install_flow.ROOT / "agent-sync/ecx_memory.py"],
+            env={**self.installation.env, "ECX_VAULT": str(vault), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"},
+            input=json.dumps(request, ensure_ascii=False).encode("utf-8") + b"\n",
+            capture_output=True, check=True, timeout=10,
+        )
+        self.assertEqual(json.loads(result.stdout)["result"]["content"][0]["text"], "places.md:1: caf\u00e9 on the corner")
+
     @unittest.skipIf(os.name == "nt", "POSIX shell installer")
     def test_install_and_remove_only_owned_entries(self):
         inst = self.installation

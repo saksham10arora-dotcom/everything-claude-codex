@@ -16,7 +16,8 @@ Start with doctor. It checks every part and prints the exact fix for anything th
 | `python 3.x` | ECX needs Python 3.9 or newer | Install Python 3.9+. On Git Bash, make sure `python3` is not the Microsoft Store placeholder |
 | `git` | git is not on `PATH` | Install git |
 | `hot.md (who you are, right now)` | `.remember/hot.md` is missing from the vault | Re-run `./install.sh --vault <same vault>`; it writes only missing files |
-| `skills linked for Claude (n/m)` | Some skills are not linked into `~/.claude/skills` | Re-run `./install.sh`. If you moved the ECX folder, the re-run repoints the links |
+| `skills: ECX plugin on in Claude Code (/ecx:boot, ...)` | Claude Code loads ECX's skills from the ECX plugin, as `/ecx:boot`, `/ecx:ship` and so on | Nothing to do |
+| `skills linked for Claude (n/m)` | There is no ECX plugin (the `claude` command was missing at install), and some skills are not linked into `~/.claude/skills` | Re-run `./install.sh`. With `claude` on your `PATH`, the re-run registers the plugin instead. If you moved the ECX folder, the re-run repoints the links |
 
 ## Hooks
 
@@ -49,6 +50,14 @@ Start with doctor. It checks every part and prints the exact fix for anything th
 | `Ollama not installed` | No `ollama` command, so the knowledge graph is off; semantic search still works | Optional: get Ollama at https://ollama.com/download, then re-run the install |
 | `Ollama not reachable` | Ollama is installed but not running | Open the Ollama app or run `ollama serve` |
 | `Ollama has no embedding model` | `nomic-embed-text` (or your `ECX_EMBED_MODEL`) is not pulled | Run `ollama pull nomic-embed-text` |
+
+## Skill packs (only when installed with `--with-packs`)
+
+| Doctor line | Meaning | Fix |
+|---|---|---|
+| `skill pack at its pinned commit (id at sha)` | The pack's checkout in `~/.ecx/packs/<id>` is at the commit ECX pins | Nothing to do |
+| `skill pack not at its pinned commit (id)` | The checkout is at another commit, or gone. After you pull a newer ECX this is a pin that was bumped | Re-run `./install.sh --with-packs <id>`: it fetches the pinned commit and relinks |
+| `broken skill pack links (id: n)` | Links ECX made into the pack's checkout point at folders that are gone | Re-run `./install.sh --with-packs <id>` |
 
 ## Retired parts
 

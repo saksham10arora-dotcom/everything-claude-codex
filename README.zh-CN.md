@@ -89,7 +89,7 @@ cd ~/ecx && ./install.sh
 |---|---|---|
 | 基础 | 始终启用 | 每次会话开始时加载共享记忆（`hot.md`、最近会话、Claude 的记忆）；Agent 用 `grep` 搜索 vault |
 | 智能搜索（推荐） | `--with-search keyword` 或 `--with-search smart` | [qmd](https://github.com/tobi/qmd)（MIT 许可，本地运行）把 vault 索引为集合 `ecx-vault`，Claude Code 和 Codex 获得它的 MCP 搜索工具。`keyword` 是快速关键词搜索。`smart` 额外提供向量搜索和重排序：它会在后台运行 `qmd embed`，首次运行会下载 300 MB 以上的模型。只写 `--with-search` 等同于 `keyword` |
-| 高级 | `--with-search advanced`（加 `--with-advanced-images` 可搜索图片） | 语义搜索 + 知识图谱（ChromaDB + 通过 Ollama 运行的 LightRAG），可选图片和 PDF 搜索（CLIP）。同时设置 qmd 关键词搜索。Claude Code 和 Codex 获得一个 MCP 工具 `ecx-vault-search`，它把每个问题交给语义搜索、知识图谱或两者。需要 Python 3.10+，`~/.ecx/venv` 中的 Python 包约占 480 MB 磁盘（首次索引另需下载约 80 MB 的模型）。知识图谱需要 [Ollama](https://ollama.com/download) 和 `nomic-embed-text`（274 MB，安装程序会帮你拉取），默认用一个免费的 Ollama 云端模型构建图谱（先运行一次 `ollama signin`；把 `ECX_LLM_MODEL` 设为本地模型即可让笔记内容不离开本机）。没有 Ollama 时仍可使用语义搜索。图片搜索会加装 torch 和 CLIP：macOS 上约 600 MB，Linux 上 2 GB 以上，另需 350 MB 模型 |
+| 高级 | `--with-search advanced`（加 `--with-advanced-images` 可搜索图片） | 语义搜索 + 知识图谱（ChromaDB + 通过 Ollama 运行的 LightRAG），可选图片和 PDF 搜索（CLIP）。同时设置 qmd 关键词搜索。Claude Code 和 Codex 获得一个 MCP 工具 `ecx-vault-search`，它把每个问题交给语义搜索、知识图谱或两者。需要 Python 3.10+，`~/.ecx/venv` 中的 Python 包约占 480 MB 磁盘（首次索引另需下载约 80 MB 的模型）。知识图谱需要 [Ollama](https://ollama.com/download) 和 `nomic-embed-text`（274 MB，安装程序会帮你拉取），默认用一个免费的 Ollama 云端模型构建图谱（先运行一次 `ollama signin`；运行安装程序时把 `ECX_LLM_MODEL` 设为本地模型即可让笔记内容不离开本机）。没有 Ollama 时仍可使用语义搜索。图片搜索会加装 torch 和 CLIP：macOS 上约 600 MB，Linux 上 2 GB 以上，另需 350 MB 模型 |
 
 如果缺少 `qmd`，安装程序会用 `npm install -g @tobilu/qmd`（或 `bun install -g @tobilu/qmd`）安装它。既没有 npm 也没有 Bun 时，它会说明原因并跳过搜索，其余部分照常安装。卸载会移除 ECX 添加的 MCP 条目和 `ecx-vault` 集合，qmd 本身保留。
 
@@ -97,7 +97,7 @@ cd ~/ecx && ./install.sh
 
 **手机访问（强烈推荐）。** `--with-phone` 会在每次回复后把 vault 同步到 GitHub 私有仓库，让手机上的 Agent 看到同样的记忆。vault 必须是带有私有 `origin` 的 git 仓库。桌面应用的安装向导一步完成：运行 `git init`，进行首次提交（附带一个 `.gitignore`，排除 `.obsidian/workspace*`、`.DS_Store`、`.ecx-bak` 文件和 `.env` 文件），在没有 `origin` 时用 `gh repo create --private` 创建私有仓库。如果 `origin` 不是私有仓库，它会拒绝启用手机同步。
 
-- `--core` 只安装共享记忆、agent-sync、高危命令防护和 `/boot`。之后再次运行 `./install.sh` 即可添加其余部分。
+- `--core` 只安装共享记忆、agent-sync、高危命令防护和 `/ecx:boot`（Codex 只链接 `boot`；Claude Code 的 ECX 插件始终包含全部十个技能）。之后再次运行 `./install.sh` 即可添加其余部分。
 - `--dry-run` 列出安装程序将要写入、链接或合并的每个文件，不做任何更改。
 - `./install.sh --help` 可查看所有选项。
 
@@ -108,7 +108,7 @@ cd ~/ecx && ./install.sh
 ~/ecx/bin/ecx --version
 ```
 
-在你的 vault 目录中打开 Claude Code 并输入 `/boot`。若想端到端体验两个 Agent 如何共享信息，请参考[首次交接指南](docs/first-handoff.md)。遇到问题？请参阅[故障排查](docs/troubleshooting.md)。
+在你的 vault 目录中打开 Claude Code 并输入 `/ecx:boot`。若想端到端体验两个 Agent 如何共享信息，请参考[首次交接指南](docs/first-handoff.md)。遇到问题？请参阅[故障排查](docs/troubleshooting.md)。
 
 **从旧版 ECX 升级？** 拉取最新代码后再次运行 `./install.sh`。每次安装都会移除 ECX 不再提供的部分（旧的 vault 搜索服务器及其夜间任务、AI 味防护、inbox 提醒、会话归档和自动允许读取 hooks，以及指向已迁出 skills 的链接），并逐条打印移除内容。`ecx duo` 已移至桌面应用。`--with-search` 现在用于设置 qmd 搜索（见上文“记忆级别”）；`--with-cron` 和 `--with-personal-os` 会被忽略并给出提示。
 
@@ -149,7 +149,7 @@ cd ~/ecx && ./install.sh
 **可以使用的功能：** 记忆与会话 hooks、完成通知、agent-sync 与状态栏、skills、doctor 和卸载。当 Windows 拒绝创建符号链接时，skills 会以目录联接（junction）方式链接，因此无需开发者模式或管理员权限。
 
 **已知限制**
-- watchdog 的 `launchd` 服务仅支持 macOS（[#107](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/107)）。
+- watchdog 支持 macOS（launchd）和 Linux（systemd 用户服务），暂不支持 Windows。
 - Cline 桥接需要 POSIX shell，因此在 Windows 上会拒绝 `--with-cline`。
 - 手机同步（`--with-phone`）使用 `rsync` 将会话摘要和 Claude 的记忆复制到 vault 仓库，而 Git for Windows 不包含 `rsync`。没有它时笔记仍会同步，但这两个目录不会。
 - 在 Windows 上，Codex 暂时还无法启动 agent-sync 和 doctor 的 hook（[#181](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/181)）。在 Claude Code 中两者均可正常工作。
@@ -161,7 +161,7 @@ cd ~/ecx && ./install.sh
 
 | 包含内容 | 数量 | 能为你带来什么 |
 |---|---:|---|
-| Skills | **10** | `/boot`, `/catchup`, `/ship`, `/watchdog`, `/handoff`, `/review-before-push`, `/explain-diff`, `/pr-description`, `/debug-loop`, `/changelog` |
+| Skills | **10** | `/ecx:boot`, `/ecx:catchup`, `/ecx:ship`, `/ecx:watchdog`, `/ecx:handoff`, `/ecx:review-before-push`, `/ecx:explain-diff`, `/ecx:pr-description`, `/ecx:debug-loop`, `/ecx:changelog`。Claude Code 从 ECX 插件加载它们，所以它自带的 `/ship` 不会遮住 ECX 的；Codex 用不带前缀的同名技能 |
 | Hooks | **18** | 记忆加载、agent-sync、完成前测试、每次会话启动时的健康检查、高危命令防护、MCP 健康检查 |
 | 共享记忆的 Agent | **9** | Claude Code 与 Codex 原生支持；Antigravity、OpenCode、Cursor、Gemini CLI、Copilot CLI、Cline 和 Amp 通过桥接接入 |
 | 测试 | **200+** | Hooks、安装程序、doctor 与各个桥接均针对真实 payload 测试，覆盖 macOS、Linux 与 Windows |
@@ -174,7 +174,7 @@ everything-claude-codex/
 |-- hooks/           danger guard, tests before done, MCP health, session memory, notifications, usage
 |-- memory/          keeps hot.md current after every /compact
 |-- phone-vault/     after-every-reply GitHub sync, phone capture auto-merge, cloud boot rules
-|-- skills/          10 skills: boot, catchup, ship, watchdog, handoff, review-before-push,
+|-- plugin/skills/   10 skills: boot, catchup, ship, watchdog, handoff, review-before-push,
 |                    explain-diff, pr-description, debug-loop, changelog
 |-- statusline/      context bar + unread agent mail
 |-- templates/       CLAUDE.md, AGENTS.md (every agent boots knowing what Claude knows), hot.md
@@ -191,7 +191,7 @@ everything-claude-codex/
 
 每条消息发出前，一个 hook 会把对方最新的对话内容交给 Claude Code 和 Codex，包括 Codex 的语音转写。完全本地运行，只有一个 Python 文件，仅依赖标准库。Agent 之间也可以直接互发邮件（`sync.py send`），你可以在 `agents/AGENT_CHAT.md` 中查看可读的记录。
 
-需要回复的消息会一直标记为待回复，直到对方在该线程中回复：`sync.py pending --me codex` 列出待回复的消息，待回复邮件会在每一轮中再次显示，直到被回复。`agent-sync/watch.py` 实时跟踪邮箱。`/watchdog` 会开启 Agent 的实时邮件监听，以及一个后台检查（macOS），在回复迟到 20 分钟以上时通过系统通知提醒你；如果你配置了机器人，也会通过 Telegram 提醒。
+需要回复的消息会一直标记为待回复，直到对方在该线程中回复：`sync.py pending --me codex` 列出待回复的消息，待回复邮件会在每一轮中再次显示，直到被回复。`/ecx:watchdog`（或安装时加 `--with-wake`）会运行一个小型后台服务：邮件需要回复时，它把邮件送进对方已打开的会话（Claude Code 通过其内置收件箱，Codex 通过 `codex queue`），从而唤醒对方作答。它先等 30 秒，让一串邮件只唤醒一次；之后每次唤醒后分别再等 2、6、18 分钟提醒，最后一次提醒 18 分钟后仍无回复才通知你（共约 45 分钟）（系统通知，配置了机器人时还有 Telegram）。你在 2 分钟内输入过的会话不会被唤醒，一个线程在你不参与时最多唤醒 8 次，`--no-reply` 邮件从不唤醒任何人。
 
 **其他 Agent 都通过桥接接入**（`agent-sync/ecx_bridge.py`），桥接会把 Claude Code 和 Codex 的最新对话以及该 Agent 自己的邮件交给它：
 
@@ -233,9 +233,26 @@ Claude app 会自动读取仓库的 CLAUDE.md，无需额外的一句话。Claud
 
 ### 6. 十个核心 skills
 
-`/boot` 为你提供 30 秒简报。`/catchup` 完整延续另一个窗口的对话。`/ship` 提交、推送并给出验证结果。`/watchdog` 开启实时邮件监听。`/handoff`、`/review-before-push`、`/explain-diff`、`/pr-description`、`/debug-loop` 和 `/changelog` 覆盖任务交接、基于证据的评审、解释改动、PR 描述、调试和发布说明。
+`/ecx:boot` 为你提供 30 秒简报。`/ecx:catchup` 完整延续另一个窗口的对话。`/ecx:ship` 提交、推送并给出验证结果。`/ecx:watchdog` 在邮件需要回复时唤醒另一个智能体。`/ecx:handoff`、`/ecx:review-before-push`、`/ecx:explain-diff`、`/ecx:pr-description`、`/ecx:debug-loop` 和 `/ecx:changelog` 覆盖任务交接、基于证据的评审、解释改动、PR 描述、调试和发布说明。
 
 想要维护者自己的个人工作流（每日笔记、wiki、外联、简历……）？请看 [ecx-personal-os](https://github.com/saksham10arora-dotcom/ecx-personal-os)。
+
+### 7. Optimize：精选技能包
+
+应用的 Optimize 步骤（或 `./install.sh --with-packs default`）会添加来自其他项目的技能包。ECX 不内置其中任何内容：每个技能包都用 git 从它自己的仓库按固定的提交拉取到 `~/.ecx/packs/<id>`，并核对确实处于该提交，然后把其中的 skill 文件夹链接到 `~/.claude/skills` 和 `~/.agents/skills`。技能包中的任何代码都不会被运行，每个技能包保留它自己的许可证。
+
+| 技能包 | 内容 | 许可证 | 默认 |
+|---|---|---|---|
+| [superpowers](https://github.com/obra/superpowers) | 15 个 skills：头脑风暴、计划、测试驱动开发、系统化调试、代码评审循环 | MIT | 开 |
+| [mattpocock](https://github.com/mattpocock/skills) | 30 个工程与效率 skills：规格、工单、TDD、分诊、教学（不含 in-progress 文件夹） | MIT | 开 |
+| [anthropic](https://github.com/anthropics/skills) | 19 个 skills：Word、PDF、PowerPoint 和 Excel 文件、前端设计、MCP 构建、skill 创建 | 按 skill 各自声明 | 开 |
+| [openai](https://github.com/openai/skills) | 39 个精选 Codex skills（只放在 `~/.agents/skills`）：部署、Figma、Notion、Linear、Sentry、Playwright、修复 GitHub CI | 按 skill 各自声明 | 设置了 Codex 时开启 |
+| [wshobson](https://github.com/wshobson/agents) | 186 个语言、云、数据和机器学习 skills，以及放在 `~/.claude/agents` 的 134 个 Claude Code 子代理 | MIT | 关 |
+| [trailofbits](https://github.com/trailofbits/skills) | 98 个安全 skills：静态分析、模糊测试、智能合约审计、变体分析 | CC-BY-SA-4.0 | 关 |
+
+`--with-packs default` 表示上面默认开启的四个技能包；`--with-packs superpowers,trailofbits` 按 id 选择。你已有的同名 skill（你自己的，或 ECX 的核心 skill）永远不会被替换；两个技能包有同名 skill 时，表中靠前的技能包优先，安装程序会打印每一个跳过项。应用的 Setup 页面把每个技能包列为 `pack:<id>`，可以单独移除；完整卸载会移除所有技能包链接和 `~/.ecx/packs`。`ecx doctor` 会检查每个已安装的技能包是否处于固定提交、链接是否有效。
+
+**更新策略：** 固定的提交只通过 pull request 更新，并且在新提交经过审查之后。拉取这样的更新后，重新运行 `./install.sh --with-packs ...`，把本地副本移到新的固定提交。
 
 ## 实测表现
 
@@ -282,7 +299,7 @@ Claude app 会自动读取仓库的 CLAUDE.md，无需额外的一句话。Claud
 - 请先在 issue 下回复 “I'll take this”，且一次只认领一个 issue。若认领的 issue 超过 7 天没有提交 PR，将被重新开放认领。
 
 **添加 Skill**（无需写代码）：对 skill 还不熟悉？请先阅读[编写你的第一个 Skill](docs/first-skill.md)，其中端到端讲解了 `/standup` 的实现。
-1. 创建 `skills/<name>/SKILL.md`。从 [`skills/boot/SKILL.md`](skills/boot/SKILL.md) 复制 frontmatter：包含 `name`，以及列出触发短语的 `description`。
+1. 创建 `plugin/skills/<name>/SKILL.md`。从 [`plugin/skills/boot/SKILL.md`](plugin/skills/boot/SKILL.md) 复制 frontmatter：包含 `name`，以及列出触发短语的 `description`。
 2. 编写 Agent 应当遵循的执行步骤以及具体的输出格式。
 3. 重新运行 `./install.sh`。它会链接 `skills/` 下的每个文件夹，这样你的 skill 就会立即在 Claude Code 和 Codex 中生效。
 

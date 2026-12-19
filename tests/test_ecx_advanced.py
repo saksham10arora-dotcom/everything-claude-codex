@@ -52,6 +52,48 @@ class Helpers(unittest.TestCase):
             server = tomllib.loads(added)["mcp_servers"]["ecx-vault-search"]
             self.assertEqual(server, reg)
 
+    @unittest.skipIf(sys.version_info < (3, 11), "tomllib")
+    def test_codex_block_is_valid_toml_for_a_vault_named_with_an_emoji(self):
+        import tomllib
+        reg = ecx_advanced.registration("/home/ada", "/home/ada/\U0001F9E0 vault")
+        self.assertEqual(tomllib.loads(ecx_advanced.codex_block(reg))["mcp_servers"]["ecx-vault-search"], reg)
+
+    def test_settings_come_from_the_environment_then_the_install_then_the_defaults(self):
+        shared = ecx_advanced.shared
+        self.addCleanup(shared.load_settings)
+        with tempfile.TemporaryDirectory() as home:
+            vault = os.path.realpath(os.path.join(home, "notes"))
+            shared.save_json(os.path.join(home, ".ecx", "search.json"),
+                             {vault: {"advanced": {"settings": {"ECX_LLM_MODEL": "local"}}}})
+            with mock.patch.dict(os.environ, {"HOME": home, "USERPROFILE": home, "ECX_VAULT": vault}):
+                for k in shared.DEFAULTS:
+                    os.environ.pop(k, None)
+                shared.load_settings()
+                self.assertEqual((shared.LLM_MODEL, shared.EMBED_MODEL), ("local", "nomic-embed-text"))
+                shared.load_settings(os.path.join(home, "other"))
+                self.assertEqual(shared.LLM_MODEL, shared.DEFAULTS["ECX_LLM_MODEL"])
+                os.environ["ECX_LLM_MODEL"] = "mine"
+                shared.load_settings()
+                self.assertEqual(shared.LLM_MODEL, "mine")
+
+    def test_a_graph_that_was_not_built_is_tried_again_once_ollama_is_ready(self):
+        shared = ecx_advanced.shared
+        with tempfile.TemporaryDirectory() as home:
+            vault = os.path.join(home, "notes")
+            os.makedirs(vault)
+            python = ecx_advanced.venv_python(home)
+            os.makedirs(os.path.dirname(python))
+            open(python, "w").close()
+            stamp = ecx_advanced.stamp_path(home, vault)
+            fp = shared.fingerprint(vault)
+            with mock.patch.object(ecx_advanced.subprocess, "Popen") as popen:
+                popen.return_value.poll.return_value = 0
+                for graph, ready, expected in ((True, True, "unchanged"), (False, False, "unchanged"), (False, True, "started")):
+                    shared.save_json(stamp, {"fingerprint": fp, "graph": graph})
+                    with mock.patch.object(ecx_advanced, "graph_possible", return_value=ready):
+                        self.assertEqual(ecx_advanced.start_index(home, vault, False), expected, (graph, ready))
+                self.assertEqual(popen.call_count, 1)
+
     def test_a_table_of_your_own_is_never_removed(self):
         own = '[mcp_servers.ecx-vault-search]\ncommand = "/mine"\n'
         self.assertIs(ecx_advanced.codex_has(own), True)
@@ -234,11 +276,19 @@ class AdvancedInstall(unittest.TestCase):
         self.assertIn("ollama signin", out)
         state = self.state()
         self.assertEqual((state["level"], state["images"], state["qmd"]), ("advanced", False, True))
-        self.assertEqual(state["advanced"], {"venv_created": True, "mcp_json": True})
+        self.assertEqual(state["advanced"], {"venv_created": True, "mcp_json": True,
+                                             "settings": {"ECX_OLLAMA_HOST": self.env["ECX_OLLAMA_HOST"]}})
         runs = self.wait_for_index_runs()
         self.assertEqual(len(runs), 1)
-        self.assertIn("--force", runs[0])
+        self.assertNotIn("--force", runs[0])
         self.assertNotIn("--images", runs[0])
+
+    def test_install_keeps_a_local_model_and_a_rerun_without_it_does_not_lose_it(self):
+        self.env["ECX_LLM_MODEL"] = "llama3"
+        self.assertIn("the graph's LLM is llama3, saved for this vault", self.install("--with-search", "advanced"))
+        del self.env["ECX_LLM_MODEL"]
+        self.assertNotIn("cloud", self.install("--with-search", "advanced"))
+        self.assertEqual(self.state()["advanced"]["settings"]["ECX_LLM_MODEL"], "llama3")
 
     def test_rerun_adds_nothing_twice(self):
         self.install("--with-search", "advanced")
