@@ -3,7 +3,12 @@
 import filecmp
 import json
 import os
+import subprocess
+import sys
+import tempfile
 import unittest
+
+from tests import git_bash
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
@@ -26,6 +31,37 @@ class Plugin(unittest.TestCase):
         self.assertIn("${CLAUDE_PLUGIN_ROOT}/hooks/guard_dangerous.py", hook["hooks"][0]["command"])
         self.assertTrue(os.path.isfile(os.path.join(ROOT, "plugin", "skills", "setup", "SKILL.md")))
 
+    def test_guard_runs_whichever_python_works(self):
+        # On Windows python3 is usually the Microsoft Store placeholder, which prints a hint and exits with 49.
+        # On macOS there is often only python3.
+        with open(os.path.join(ROOT, "plugin", "hooks", "hooks.json"), encoding="utf-8") as f:
+            command = json.load(f)["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        for works, broken in (("python", "python3"), ("python3", "python")):
+            with tempfile.TemporaryDirectory() as folder:
+                for name, line in ((works, f'exec "{sys.executable}" "$@"'), (broken, "echo Python was not found >&2; exit 49")):
+                    with open(os.path.join(folder, name), "w", newline="\n") as f:
+                        f.write(f"#!/bin/sh\n{line}\n")
+                    os.chmod(os.path.join(folder, name), 0o755)
+                env = {**os.environ, "CLAUDE_PLUGIN_ROOT": os.path.join(os.path.abspath(ROOT), "plugin"),
+                       "PATH": folder + os.pathsep + os.environ["PATH"]}
+                for cmd, expected in (("rm -rf ~", "deny"), ("terraform destroy", "ask"), ("ls", None)):
+                    r = subprocess.run([git_bash.BASH, "-c", command], env=env, capture_output=True, text=True, timeout=60,
+                                       input=json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}}))
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    got = json.loads(r.stdout)["hookSpecificOutput"]["permissionDecision"] if r.stdout else None
+                    self.assertEqual(got, expected, f"{cmd} with only {works}")
+
+    @unittest.skipUnless(os.name == "nt", "commandWindows is for Windows")
+    def test_guard_runs_in_powershell_and_cmd(self):
+        # Codex uses commandWindows on Windows and runs it with PowerShell or cmd, neither of which reads Bash syntax.
+        with open(os.path.join(ROOT, "plugin", "hooks", "hooks.json"), encoding="utf-8") as f:
+            command = json.load(f)["hooks"]["PreToolUse"][0]["hooks"][0]["commandWindows"]
+        command = command.replace("${CLAUDE_PLUGIN_ROOT}", os.path.join(os.path.abspath(ROOT), "plugin"))
+        for shell in (["powershell", "-NoProfile", "-Command", command], f'cmd.exe /C "{command}"'):
+            r = subprocess.run(shell, capture_output=True, text=True, timeout=60,
+                               input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "rm -rf ~"}}))
+            self.assertIn('"deny"', r.stdout, r.stderr)
+
     def test_directory_listing_is_the_setup_skill_without_hooks(self):
         # The Claude plugin directory takes hooks and scripts only from Verified organizations,
         # and refuses set-up steps that fetch unpinned code, so directory/ ships a guide that points to the
@@ -43,8 +79,8 @@ class Plugin(unittest.TestCase):
     def test_guard_only_plugin_ships_the_same_guard(self):
         self.assertTrue(filecmp.cmp(os.path.join(ROOT, "hooks", "guard_dangerous.py"),
                                     os.path.join(ROOT, "guard", "hooks", "guard_dangerous.py"), shallow=False))
-        with open(os.path.join(ROOT, "guard", "hooks", "hooks.json"), encoding="utf-8") as f:
-            self.assertIn("${CLAUDE_PLUGIN_ROOT}/hooks/guard_dangerous.py", f.read())
+        self.assertTrue(filecmp.cmp(os.path.join(ROOT, "plugin", "hooks", "hooks.json"),   # so the tests above cover both
+                                    os.path.join(ROOT, "guard", "hooks", "hooks.json"), shallow=False))
         with open(os.path.join(ROOT, ".claude-plugin", "marketplace.json"), encoding="utf-8") as f:
             sources = {p["name"]: p["source"] for p in json.load(f)["plugins"]}
         self.assertEqual(sources["ecx-guard"], "./guard")
