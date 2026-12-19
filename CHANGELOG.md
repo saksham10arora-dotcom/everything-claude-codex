@@ -29,6 +29,7 @@ ECX is now a clean engine: shared memory for every coding agent, the danger guar
 - `docs/superpowers/` and `AUDIT_REPORT.md`.
 
 ### Changed
+- The skills now hand work to Claude Code's and Codex's own tools: `/ecx:catchup` resumes or forks the other session (its reader lists session ids and leaves this chat out by id), `/ecx:review-before-push` runs `/code-review` and `codex review`, `/ecx:handoff` messages another Claude session directly and Codex through agent mail, `/ecx:debug-loop` follows the systematic-debugging skill when it is installed, `/ecx:changelog` uses git-cliff or the repo's release tool, and `/ecx:ship` leaves GitHub pull requests to the built-in `/ship`.
 - Every install now removes what older versions added and this one no longer ships: hooks that run a retired script (from `~/.claude/settings.json`, the vault's `.claude/settings.json` and both Codex hooks files), the generated vault search servers in the vault's `.mcp.json`, the nightly crontab lines for this vault, and broken skill links into the ECX checkout. Each removal is printed, and `--dry-run` shows them first.
 - `--with-cron` and `--with-personal-os` are ignored with a note instead of failing, so old install commands keep working. (`--with-search` is live again, now for qmd search.)
 - Uninstall still removes all of the retired pieces from older installs.
