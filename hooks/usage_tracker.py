@@ -23,7 +23,8 @@ def main():
     cur_path = os.path.join(DIR, "cursors", sid + ".json")
     os.makedirs(os.path.dirname(cur_path), exist_ok=True)
     try:
-        cur = json.load(open(cur_path))
+        with open(cur_path) as f:
+            cur = json.load(f)
     except Exception:
         cur = {"offset": 0, "last_id": None, "models": {}}
     size = os.path.getsize(path)
@@ -50,7 +51,8 @@ def main():
             for k in KEYS:
                 m[k] += usage.get(k) or 0
             m["messages"] += 1
-    json.dump(cur, open(cur_path, "w"))
+    with open(cur_path, "w") as f:
+        json.dump(cur, f)
     row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "session": sid,
            "project": os.path.basename((hook.get("cwd") or "").rstrip("/")), "models": cur["models"]}
     with open(LOG, "a") as f:

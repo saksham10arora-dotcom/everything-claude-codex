@@ -148,6 +148,17 @@ class McpHealthAndUsage(unittest.TestCase):
         self.assertEqual(row["models"]["claude-x"]["output_tokens"], 5)
         self.assertEqual(row["models"]["claude-x"]["messages"], 1)
 
+    def test_usage_tracker_closes_its_state_file(self):
+        transcript = os.path.join(self.home, "t.jsonl")
+        with open(transcript, "w") as f:
+            f.write(json.dumps({"type": "assistant", "message": {"id": "m1", "model": "claude-x", "usage": {"output_tokens": 5}}}) + "\n")
+        payload = json.dumps({"session_id": "s1", "transcript_path": transcript, "cwd": "/p/demo"})
+        for step in ("write", "read"):  # the first run writes the state file, the second one reads it back
+            out = subprocess.run([sys.executable, "-W", "always::ResourceWarning", os.path.join(HOOKS, "usage_tracker.py")],
+                                 input=payload, capture_output=True, text=True, encoding="utf-8", env={**os.environ, **self.env})
+            with self.subTest(step):
+                self.assertNotIn("unclosed file", out.stderr)
+
 
 class TestsBeforeDone(unittest.TestCase):
     """Stop hook: the agent can't call it done while the project's tests fail."""
@@ -788,9 +799,10 @@ class DoctorVaultSync(unittest.TestCase):
             os.chmod(os.path.join(fake, "gh"), 0o755)
         env = {**os.environ, "HOME": home, "USERPROFILE": home, "PATH": fake + os.pathsep + os.environ["PATH"]}
         env.pop("ECX_ALLOW_PUBLIC_VAULT", None)
-        out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "doctor.py"), "--vault", vault, "--json"],
-                             capture_output=True, text=True, env=env).stdout
-        return {c["name"]: c for c in json.loads(out)["checks"]}
+        out = subprocess.run([sys.executable, "-W", "always::ResourceWarning", os.path.join(ROOT, "scripts", "doctor.py"),
+                              "--vault", vault, "--json"], capture_output=True, text=True, env=env)
+        self.stderr = out.stderr
+        return {c["name"]: c for c in json.loads(out.stdout)["checks"]}
 
     def test_signed_out_gh_is_a_failing_check(self):
         checks = self.run_doctor(gh_exit=1)
@@ -802,6 +814,10 @@ class DoctorVaultSync(unittest.TestCase):
         checks = self.run_doctor(gh_exit=0)
         last = [c for n, c in checks.items() if n.startswith("last sync:")]
         self.assertEqual([c["ok"] for c in last], [False])
+
+    def test_closes_the_sync_log(self):
+        self.run_doctor(gh_exit=0)
+        self.assertNotIn("unclosed file", self.stderr)
 
 
 if __name__ == "__main__":
