@@ -57,11 +57,12 @@ import subprocess
 import sys
 
 if __package__:
-    from . import ecx_bridges, ecx_mcp, ecx_packs, ecx_qmd, uninstall
+    from . import ecx_bridges, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd, uninstall
 else:
     import ecx_bridges
     import ecx_mcp
     import ecx_packs
+    import ecx_plugin
     import ecx_qmd
     import uninstall
 
@@ -308,7 +309,8 @@ def stream(cmd):
 # Status and remove: the app's Setup page, after the first setup.
 
 PART_NAMES = {"core": "ECX core", "search": "Vault search (qmd)", "phone": "Phone sync",
-              "mcp": "Memory server (ecx-memory)", "personal_os": "Personal OS skills"}
+              "mcp": "Memory server (ecx-memory)", "wake": "Wake agents on mail",
+              "personal_os": "Personal OS skills"}
 GLOBAL_HOOKS = ("guard_dangerous.py", "mcp_health.py", "usage_tracker.py", "notify_done.py", "tests_before_done.py")
 VAULT_FILES = ("CLAUDE.md", "AGENTS.md", os.path.join(".remember", "hot.md"))
 FULL_UNINSTALL = "./install.sh --uninstall --vault"
@@ -383,12 +385,14 @@ def status(vault):
     hooks = sum(s in gcmds for s in GLOBAL_HOOKS)
     line = g.get("statusLine")
     statusline = isinstance(line, dict) and "statusline/statusline.sh" in str(line.get("command", "")).replace("\\", "/")
-    skills = sorted(os.listdir(os.path.join(ECX, "skills")))
+    skills = ecx_plugin.skills()
     linked = sum(uninstall.points_into_ecx(os.path.join(h, ".claude", "skills", s)) for s in skills)
+    skill_note = ("skills: ECX plugin (/ecx:boot, ...)" if ecx_plugin.enabled(h)
+                  else f"core skills {linked}/{len(skills)} linked")
     part("core", PART_NAMES["core"], os.path.isfile(os.path.join(vault, VAULT_FILES[2])) and guard,
          f"vault files {files}/{len(VAULT_FILES)}, danger guard {'on' if guard else 'off'}, "
-         f"global hooks {hooks}/{len(GLOBAL_HOOKS)}, status line {'on' if statusline else 'off'}, "
-         f"core skills {linked}/{len(skills)} linked", False)
+         f"global hooks {hooks}/{len(GLOBAL_HOOKS)}, status line {'on' if statusline else 'off'}, " + skill_note,
+         False)
 
     v = " ".join(hook_commands(load_json(os.path.join(vault, ".claude", "settings.json"))))
     c = " ".join(hook_commands(load_json(os.path.join(vault, ".codex", "hooks.json"))))
@@ -429,6 +433,12 @@ def status(vault):
 
     clients = [client_name(p) for p in ecx_mcp.client_paths(h) if ecx_mcp.is_ours(ecx_mcp.server(load_json(p)), ECX, vault)]
     part("mcp", PART_NAMES["mcp"], clients, "registered in " + ", ".join(clients) if clients else "not registered", True)
+
+    wake = uninstall.wake_module()
+    on = wake.installed()
+    part("wake", PART_NAMES["wake"], on,
+         ("on: the other agent's open chat is woken when mail needs a reply" + ("" if wake.is_running() else
+          " (installed, not running right now)")) if on else "off: you are pinged instead", True)
 
     links = uninstall.personal_os_links()
     part("personal_os", PART_NAMES["personal_os"], links,
@@ -509,6 +519,8 @@ def main(argv=None):
         p.add_argument("--core", action="store_true")
         p.add_argument("--phone", action="store_true", help="sync the vault to its GitHub remote after every reply")
         p.add_argument("--mcp", action="store_true", help="register the memory server for Claude Desktop, Cursor and Windsurf")
+        p.add_argument("--wake", action="store_true",
+                       help="run the background service that wakes Claude or Codex when agent mail needs a reply")
         p.add_argument("--search", choices=["none", "keyword", "smart", "advanced"], default="none",
                        help="search the vault with qmd: keyword, or smart (also downloads models in the background); "
                             "advanced adds ChromaDB and LightRAG")
@@ -547,6 +559,8 @@ def main(argv=None):
         args.append("--core")
     if a.mcp:
         args.append("--with-mcp")
+    if a.wake:
+        args.append("--with-wake")
     if a.search != "none":
         args += ["--with-search", a.search]
     if a.images and a.search == "advanced":
@@ -560,7 +574,7 @@ def main(argv=None):
         phone = phone_plan(vault) if a.phone else []
         changes = phone + [ln.strip() for ln in r.stdout.splitlines() if ln.startswith("  ") and ln.strip()]
         print(json.dumps({"ok": r.returncode == 0, "vault": vault, "mode": a.mode, "agents": agents,
-                          "search": a.search, "packs": packs, "phone": phone, "changes": changes, "error": r.stderr.strip() or None}))
+                          "search": a.search, "packs": packs, "phone": phone, "wake": a.wake, "changes": changes, "error": r.stderr.strip() or None}))
         return 0 if r.returncode == 0 else 1
 
     emit("check", "done", f"{'Creating' if a.mode == 'new' else 'Opening'} {vault}")

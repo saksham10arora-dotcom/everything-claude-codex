@@ -1,13 +1,15 @@
 ---
 name: boot
-description: Use when the user says "/boot", "start session", "boot up", "what's the situation", or starts a session wanting a full briefing
+description: Use when the user says "/ecx:boot", "/boot", "start session", "boot up", "what's the situation", or starts a session wanting a full briefing
 ---
 
 # /boot: the 30-second session briefing
 
-Read in parallel, then stop reading once you have what you need:
-1. `.remember/hot.md`: deadlines, active projects, tracks, hard rules
-2. `daily/<today>.md` if it exists
+ECX's session-start hook has usually put `.remember/hot.md` in your context already (it runs again after `/compact`). Use that block. Read the file yourself only when the block is missing or ends cut off.
+
+Then, in parallel:
+1. `daily/<today>.md` if it exists
+2. `git log -1 --format=%cr -- .remember/hot.md` for how old hot.md really is (a vault that isn't a git repo: the file's modified time)
 
 Only open a tracker (`*_tracker.md`) if hot.md lacks the detail. Never read big trackers by default.
 
@@ -32,5 +34,5 @@ Daily note headline, or "No daily note. Create one?"
 ## Rules
 - Load the "Hard rules" section of hot.md into working memory and never break them.
 - Never invent a status or deadline. If it isn't in the files, say "unknown, check <file>".
-- If hot.md was last updated more than 2 days ago, say so.
+- If step 2 says hot.md is more than 2 days old, say so. Don't guess its age from the text.
 - At the end of the session, remind the user to update hot.md with anything that changed.

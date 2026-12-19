@@ -1,24 +1,35 @@
 #!/usr/bin/env python3
 """
-catchup.py: read full Claude Code session transcripts for cross-surface continuity.
+catchup.py: find this vault's other Claude Code sessions (terminal and desktop app alike).
 
-Both the terminal CLI and the desktop "Code" tab write every session as a .jsonl
-into ~/.claude/projects/<vault>/. This reads them back, full fidelity, so the
-Claude you're talking to now can see what you did in the other surface.
+It is a finder. /ecx:catchup uses the session ids it lists with Claude Code's own
+`claude --resume <id>` (continue there) or `claude -p --resume <id> --fork-session`
+(ask that session what happened). Printing a transcript is the fallback when that
+can't run: text messages only, since the file format is internal to Claude Code.
 
 Usage:
-  python3 catchup.py            # full text of the most recent OTHER session
-  python3 catchup.py list       # table of recent sessions (no bodies)
-  python3 catchup.py 3          # full text of the last 3 other sessions
-  python3 catchup.py all        # full text of every past session (heavy)
-  python3 catchup.py <keyword>  # full text of past sessions mentioning <keyword>
+  python3 catchup.py [--session ID] list       # recent sessions with their ids
+  python3 catchup.py [--session ID]            # text of the most recent OTHER session
+  python3 catchup.py [--session ID] 3          # text of the last 3 other sessions
+  python3 catchup.py [--session ID] all        # every past session (heavy)
+  python3 catchup.py [--session ID] <keyword>  # sessions mentioning <keyword>
+
+--session is this chat's id (or CLAUDE_CODE_SESSION_ID); it is left out. Without it
+the most recently written file is assumed to be this chat.
 """
 import sys, os, re, json, glob, time
 
-# Claude Code stores each project's chats under ~/.claude/projects/<path with / -> ->.
-# Match the vault and anything opened inside it (e.g. vault/site).
-_VAULT = os.path.realpath(os.path.expanduser(os.environ.get("ECX_VAULT", "~/vault")))
-PROJECT_GLOB = os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", _VAULT) + "*")
+
+
+def project_glob(vault, home):
+    """Claude Code keeps each folder's chats in ~/.claude/projects/<path, every other character a dash>.
+    Names over 200 characters are cut there and get a hash suffix, so match on the first 200. The *
+    also matches folders opened inside the vault (e.g. vault/site)."""
+    name = re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(vault))
+    return os.path.join(home, ".claude", "projects", name[:200] + "*")
+
+
+PROJECT_GLOB = project_glob(os.path.expanduser(os.environ.get("ECX_VAULT", "~/vault")), os.path.expanduser("~"))
 
 
 def all_transcripts():
@@ -80,15 +91,21 @@ def stamp(path):
     return time.strftime("%b %d %H:%M", time.localtime(os.path.getmtime(path)))
 
 
+def session_id(path):
+    return os.path.splitext(os.path.basename(path))[0]
+
+
 def print_list(files):
     print(f"Found {len(files)} past session(s) in this vault:\n")
     for i, f in enumerate(files, 1):
         n = sum(1 for _ in messages(f))
-        print(f"  {i:>2}. {stamp(f)}  ({n:>3} msgs)  {first_user_line(f)}")
-    print("\nRun `/catchup <n>` to read the last n in full, or `/catchup all`.")
+        print(f"  {i:>2}. {stamp(f)}  {session_id(f)}  ({n:>3} msgs)  {first_user_line(f)}")
+    print("\nContinue one: `claude --resume <id>`. Ask one what happened without taking it over: "
+          "`claude -p --resume <id> --fork-session \"summarize what we did\"`.")
 
 
 def dump(files):
+    print("(Text messages only: tool calls and their results are left out.)")
     for f in files:
         print(f"\n{'='*70}\nSESSION  {stamp(f)} :  {os.path.basename(f)}\n{'='*70}")
         for who, txt in messages(f):
@@ -100,12 +117,20 @@ def main():
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):  # None under pythonw
             stream.reconfigure(encoding="utf-8")
-    arg = sys.argv[1].strip().lower() if len(sys.argv) > 1 else "latest"
+    argv = sys.argv[1:]
+    me = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    if "--session" in argv:
+        i = argv.index("--session")
+        me = argv[i + 1] if i + 1 < len(argv) else ""
+        del argv[i:i + 2]
+    me = "" if me.startswith("${") else me   # a skill variable that was not filled in
+    arg = argv[0].strip().lower() if argv else "latest"
     files = all_transcripts()
-    # The session you typed /catchup into is ALWAYS the most-recently-written
-    # file at this instant, so drop exactly that one. (Don't time-window it -
-    # a second open surface also looks "recent" and would be wrongly skipped.)
-    others = files[1:]
+    if me:
+        others = [f for f in files if session_id(f) != me]
+    else:
+        # Without an id, guess: the chat that ran this wrote last. Wrong when another window wrote since.
+        others = files[1:]
 
     if not others:
         print("No other sessions found yet for this vault.")
@@ -120,7 +145,11 @@ def main():
     elif arg in ("latest", ""):
         dump(others[:1])
     else:  # keyword search
-        hits = [f for f in others if arg in open(f, encoding="utf-8", errors="ignore").read().lower()]
+        hits = []
+        for f in others:
+            with open(f, encoding="utf-8", errors="ignore") as fh:
+                if arg in fh.read().lower():
+                    hits.append(f)
         if not hits:
             print(f"No past session mentions '{arg}'.")
             return

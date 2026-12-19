@@ -160,10 +160,10 @@ class OwedMailTest(unittest.TestCase):
         self.assertIn("please review", json.loads(first)["hookSpecificOutput"]["additionalContext"])
         self.assertIn("still owe a reply", json.loads(second)["hookSpecificOutput"]["additionalContext"])
 
-    def test_watchdog_reports_late_replies(self):
-        self.assertIn("all replies on time", self.sync("watchdog", "check"))
+    def test_watchdog_check_runs_one_wake_pass(self):
+        self.assertIn("nothing to do", self.sync("watchdog", "check"))
         self.sync("send", "--from", "claude", "--to", "codex", "--thread", "plan", "please review")
-        self.assertIn("Codex has not replied", self.sync("watchdog", "check", "--max-minutes", "0"))
+        self.assertIn("nothing to do", self.sync("watchdog", "check"))   # still inside the 30 s grace
 
     def test_thread_names_cannot_carry_shell_syntax(self):
         marker = os.path.join(self.home, "pwned")
@@ -171,7 +171,7 @@ class OwedMailTest(unittest.TestCase):
         with open(os.path.join(self.env["AGENT_SYNC_DIR"], "mail.jsonl")) as f:
             thread = json.loads(f.read().splitlines()[-1])["thread"]
         self.assertRegex(thread, r"^[A-Za-z0-9._-]+$")
-        self.sync("watchdog", "check", "--max-minutes", "0", "--notify")
+        self.sync("watchdog", "check")
         self.assertFalse(os.path.exists(marker))
 
     def test_mail_bodies_are_quoted_in_the_chat_log(self):
@@ -231,14 +231,13 @@ class OwedMailTest(unittest.TestCase):
             os.unlink(tf_path)
 
     @unittest.skipUnless(sys.platform == "darwin", "watchdog on/off uses macOS launchd")
-    def test_watchdog_on_dry_run_writes_session_only_job(self):
+    def test_watchdog_on_dry_run_writes_the_wake_service(self):
         import plistlib
-        plist = self.sync("watchdog", "on", "--max-minutes", "15", "--dry-run").strip()
+        plist = self.sync("watchdog", "on", "--dry-run").strip().splitlines()[-1]
         with open(plist, "rb") as f:
             job = plistlib.load(f)
-        self.assertIn("check", job["ProgramArguments"])
-        self.assertIn("15", job["ProgramArguments"])
-        self.assertFalse(plist.startswith(os.path.join(self.home, "Library", "LaunchAgents")))
+        self.assertEqual(job["ProgramArguments"][-1], "run")
+        self.assertTrue(job["KeepAlive"])
 
 
 class InstallTest(unittest.TestCase):
@@ -337,7 +336,7 @@ class MailRobustnessTest(unittest.TestCase):
         self.assertTrue(any(n.startswith("claude-") and "pwned" in n for n in os.listdir(self.dir)))
 
     def test_missing_flags_print_usage_instead_of_a_traceback(self):
-        for args in (["inbox"], ["pending", "--me"], ["watchdog", "check", "--max-minutes", "soon"]):
+        for args in (["inbox"], ["pending", "--me"], ["watchdog", "frobnicate"]):
             out = self.run_sync(*args)
             self.assertEqual(out.returncode, 2, args)
             self.assertNotIn("Traceback", out.stderr)

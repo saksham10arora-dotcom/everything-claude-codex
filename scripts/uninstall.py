@@ -33,12 +33,13 @@ import stat
 import subprocess
 
 if __package__:
-    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_qmd, install
+    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd, install
 else:
     import ecx_advanced
     import ecx_legacy
     import ecx_mcp
     import ecx_packs
+    import ecx_plugin
     import ecx_qmd
     import install
 
@@ -229,6 +230,10 @@ def clean_file(path, strip=strip_claude):
     what = ", ".join(strip(cfg))
     if what:
         restore_empty(cfg, path)
+    if created:   # claude leaves these behind, emptied, after the ECX plugin is removed
+        for key in ("enabledPlugins", "extraKnownMarketplaces"):
+            if cfg.get(key) == {}:
+                del cfg[key]
     if created and not cfg:
         if DRY:
             say("-", f"would remove {short(path)} (ECX created it and nothing else is in it)")
@@ -537,6 +542,29 @@ def remove_search_part(vault):
     remove_search(vault)
 
 
+def wake_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ecx_wake", os.path.join(ECX, "agent-sync", "wake.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def remove_wake(vault=None):
+    """The background service that wakes Claude or Codex when agent mail needs a reply."""
+    wake = wake_module()
+    if not wake.installed() and not wake.old_alarm_installed():
+        return
+    if DRY:
+        say("-", "would stop the wake service and remove its launchd/systemd file")
+        return
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        wake.service_off()
+    say("-", "stopped the wake service and removed its launchd/systemd file")
+
+
 # What ecx_setup.py remove --part can take out on its own. claude, codex and the core go only
 # with the full uninstall, because everything else is built on them.
 OPTIONAL_AGENTS = ("agy", "opencode", "cursor", "gemini", "copilot", "cline", "amp")
@@ -551,6 +579,7 @@ PARTS = {
     "search": remove_search_part,
     "phone": remove_phone,
     "mcp": remove_mcp,
+    "wake": remove_wake,
     "personal_os": lambda vault: remove_personal_os(),
     # one part per curated skill pack: its links and its checkout in ~/.ecx/packs
     **{f"pack:{p['id']}": (lambda vault, pid=p["id"]: ecx_packs.remove(pid, HOME, DRY, say)) for p in ecx_packs.PACKS},
@@ -576,9 +605,12 @@ def main():
         print("  DRY RUN: nothing below is changed on disk.\n")
 
     remove_cron(vault)
+    remove_wake(vault)
 
-    # 1. Settings files: only ECX's own entries come out
+    # 1. Settings files: only ECX's own entries come out. The plugin goes first: claude edits
+    #    ~/.claude/settings.json to remove it, and the cleanup below then sees the result.
     print("Settings")
+    ecx_plugin.unregister(DRY, say)
     clean_settings(vault)
     remove_vault_mcp(vault)
     remove_search(vault)

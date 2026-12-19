@@ -4,7 +4,12 @@
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/guard_dangerous.py\"", "timeout": 5 }
+          {
+            "type": "command",
+            "command": "for p in python3 python py; do \"$p\" -c \"\" 2>/dev/null && exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/guard_dangerous.py\" --plugin; done; exit 0",
+            "commandWindows": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/guard_dangerous.py\" --plugin",
+            "timeout": 5
+          }
         ]
       }
     ]

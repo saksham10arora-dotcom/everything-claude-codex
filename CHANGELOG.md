@@ -4,19 +4,21 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 
 ## Unreleased
 
-## 2.0.0 (2026-12-18)
+## 2.0.0 (2026-12-20)
 
 Everything merged since 1.1.0. ECX is now the engine only: shared memory for every coding agent, the danger guard, agent mail, bridges to other agents, the memory server, phone sync and ten skills. duo and the personal skills moved out, which is why this is 2.0.0 and not 1.2.0. Run `./install.sh` once after updating: it removes what older versions installed and this one no longer has.
 
 ### Security
 - The danger guard reads its input as UTF-8. On Windows set to Japanese or Chinese it could miss a dangerous command [#212].
 - Windows: the Stop hook, the danger guard and doctor start programs only from `PATH`. A `git.exe` in the project folder could run instead of git [#212].
+- The danger guard's log hides more kinds of passwords and keys: logins in URLs, `curl -u`, `mysql -p`, basic auth and keys on their own. Lines written before this release stay as they were [#212].
 
 ### Removed
 - duo and `ecx duo`. It moves into the ECX desktop app, which isn't out yet. `ecx duo` prints where it went, and the benchmark results stay in `bench/duo/RESULTS.md` [#197].
 - The skills `/daily`, `/weekly`, `/standup`, `/inbox`, `/wiki`, `/wiki-health`, `/summary`, `/project`, `/tldr` and `/video-notes`, and the career and content skills (`/opps`, `/outreach`, `/email`, `/content`, `/brand`, `/resume` and `/money`). They live in [ecx-personal-os](https://github.com/saksham10arora-dotcom/ecx-personal-os) now [#192] [#197].
 - The nightly jobs and `watch-notes/`. `--with-cron` is ignored with a note [#197]. The `vault-search/` folder is gone too: its search is now `--with-search advanced` (see Added).
 - The hooks `ai_tell_guard`, `inbox_nudge.sh`, `archive_now.sh` and `auto_allow_reads.py` [#197].
+- `/watchdog`'s 5-minute alarm, `--max-minutes` and the live mail watch. The watchdog wakes the other agent now (see Added) [#215].
 
 ### Added
 - ECX as a plugin for Claude Code and Codex. It brings the danger guard, and its setup skill installs the rest with you. The README has the commands [#173] [#175] [#180].
@@ -35,10 +37,13 @@ Everything merged since 1.1.0. ECX is now the engine only: shared memory for eve
 - [PRIVACY.md](PRIVACY.md): what stays on your computer, and when ECX uses the network [#176].
 - notify_done: a desktop notification on Windows [#124] (@harshi27-droid).
 - doctor checks that the vault is on `master` when phone sync is set up, and `install --with-phone` warns when it isn't. Phone sync only runs on `master` [#153].
+- ECX's ten skills ship inside the ECX plugin, so Claude Code loads them as `/ecx:boot`, `/ecx:ship`, `/ecx:catchup` and so on, and Claude Code's own `/ship` no longer hides ECX's. `./install.sh` installs the plugin from your checkout, so `git pull` updates it. Codex and other agents still get links in `~/.agents/skills` [#216].
+- The watchdog wakes the other agent when mail needs a reply, instead of only pinging you. A background service delivers the mail into the open Claude Code session, or into Codex with `codex queue`, nudges again after 2, 6 and 18 minutes, and pings you if there is still no answer. A Codex chat that is busy gets one queued wake, and an open Codex chat you haven't typed in yet can be woken too. `/watchdog` is now on, off, status and test. Setup: `--with-wake` [#215] [#218].
 
 ### Changed
 - Every install removes what older versions added and this one no longer has: hooks that run a removed script, the old search servers, the nightly crontab lines for this vault, and broken skill links into the ECX folder. It prints each one, and `--dry-run` shows them first. Doctor warns while any are left [#197].
 - The danger guard asks before `git reset --hard` and `git clean -fd` only when there are uncommitted changes, or when it can't tell. With uncommitted changes it now asks before `git checkout .` and `git restore .` too [#173].
+- The skills hand work to Claude Code's and Codex's own tools: `/ecx:catchup` resumes or forks the other session, `/ecx:review-before-push` runs `/code-review` and `codex review`, `/ecx:handoff` messages the other agent, and `/ecx:ship` leaves GitHub pull requests to the built-in `/ship` [#217].
 
 ### Fixed
 - notify_done: the notification shows on macOS. Its title was escaped in a way AppleScript doesn't accept [#152].
@@ -54,6 +59,10 @@ Everything merged since 1.1.0. ECX is now the engine only: shared memory for eve
   - settings files, and the files install creates [#145];
   - the `package.json` and `pyproject.toml` that tests_before_done reads [#149];
   - what `/catchup` and the live mail watch print, so an arrow or an emoji in a message doesn't stop them [#147].
+- The Cline bridge writes its hook into the folder Cline reads [#203].
+- The bridges and the memory server keep working after a Python update, and Gemini's hook starts on Windows [#207].
+- Advanced search keeps the local model you chose, builds the graph once Ollama is ready, doesn't embed every note again when you re-run the installer, and works with an emoji in the vault's path [#209].
+- doctor and the usage hook close the files they open [#211] (@mohamednabel91).
 
 ### Docs
 - README: rewritten around the engine [#197], with how to install and use ECX on Windows [#120], who maintains it [#101], how to try a single hook [#171], a Chinese version, a short demo, and the measured results with the scripts behind them [#173] [#187] [#188].
@@ -61,6 +70,7 @@ Everything merged since 1.1.0. ECX is now the engine only: shared memory for eve
 - [Write your first skill](docs/first-skill.md), a walkthrough [#150] (@952800710).
 - Two pages say to use `python` on Windows, and the docs index lists the first-skill guide [#169] (@ShashankS1011).
 - The 1.1.0 section below lists six PRs it had left out [#140] (@Divyanshgupta2580).
+- PRIVACY.md describes the guard log and what vault search downloads [#206].
 
 ### Tests and CI
 - CI runs the tests on Windows too, with Python 3.12 [#119].
@@ -306,3 +316,12 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#208]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/208
 [#212]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/212
 [#213]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/213
+[#203]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/203
+[#206]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/206
+[#207]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/207
+[#209]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/209
+[#211]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/211
+[#215]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/215
+[#216]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/216
+[#217]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/217
+[#218]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/218

@@ -14,17 +14,20 @@ import contextlib
 import io
 import json
 import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
 
 if __package__:
-    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_qmd
+    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd
 else:
     import ecx_advanced
     import ecx_legacy
     import ecx_mcp
     import ecx_packs
+    import ecx_plugin
     import ecx_qmd
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -58,6 +61,23 @@ def load(path):
 
 def commands(cfg):
     return [h.get("command", "") for groups in cfg.get("hooks", {}).values() for g in groups for h in g.get("hooks", [])]
+
+
+def hook_runs(cmds, script):
+    """Whether this script has a hook, and the Python in front of it can start. Bash reads the command, so a
+    Python path it would change (a space or backslashes without quotes) is as good as no hook."""
+    for command in cmds:
+        if script not in command:
+            continue
+        if ".py" not in command:
+            return True
+        try:
+            words = shlex.split(command)
+        except ValueError:   # a quote is never closed
+            continue
+        if shutil.which(next((w for w in words if not re.match(r"\w+=", w)), "")):   # NAME=value comes first
+            return True
+    return False
 
 
 def session_start(vault):
@@ -116,6 +136,19 @@ def main():
     sys.exit(1 if bad else 0)
 
 
+def which(name):
+    """shutil.which without the current folder, where Windows looks first: a git.exe or gh.cmd there could be anyone's.
+    Start programs by the path this returns, because Windows looks up a bare name the same way."""
+    if os.name != "nt":
+        return shutil.which(name)
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        for ext in os.environ.get("PATHEXT", ".EXE;.CMD;.BAT").split(os.pathsep):
+            path = os.path.join(folder.strip('"'), name + ext)
+            if ext and os.path.isabs(path) and os.path.isfile(path):
+                return path
+    return None
+
+
 def run(vault, quick=False):
     """Every check. quick skips the ones that go over the network (for the session-start hook)."""
     print("Core")
@@ -131,24 +164,35 @@ def run(vault, quick=False):
                   f"ecx-memory registered in {path}", "run scripts/install.py --with-mcp")
 
     check(sys.version_info >= (3, 9), f"python {sys.version.split()[0]}", "install Python 3.9+")
-    check(shutil.which("git") is not None, "git", "install git")
+    git = which("git")
+    check(git is not None, "git", "install git")
     check(os.path.isfile(os.path.join(vault, ".remember", "hot.md")), "hot.md (who you are, right now)", "run scripts/install.py")
-    skills = os.listdir(os.path.join(ECX, "skills"))
-    linked = [s for s in skills if os.path.exists(os.path.join(HOME, ".claude", "skills", s))]
-    check(len(linked) == len(skills), f"skills linked for Claude ({len(linked)}/{len(skills)})", "run scripts/install.py")
+    skills = ecx_plugin.skills()
+    left_out = ()
+    if ecx_plugin.enabled(HOME):
+        check(True, "skills: ECX plugin on in Claude Code (/ecx:boot, ...)", "")
+    else:
+        linked = [s for s in skills if os.path.exists(os.path.join(HOME, ".claude", "skills", s))]
+        if linked == ["boot"]:   # install.sh --core links only /boot, and leaves these hooks out
+            left_out = ("mcp_health.py", "usage_tracker.py", "notify_done.py", "tests_before_done.py")
+            warn("small install (--core), without the other skills and hooks", "optional: run scripts/install.py to add them")
+        else:
+            check(len(linked) == len(skills), f"skills linked for Claude ({len(linked)}/{len(skills)})", "run scripts/install.py")
 
     print("Hooks")
-    g = " ".join(commands(load(os.path.join(HOME, ".claude", "settings.json"))))
+    g = commands(load(os.path.join(HOME, ".claude", "settings.json")))
     for script in ("guard_dangerous.py", "mcp_health.py", "usage_tracker.py", "notify_done.py", "tests_before_done.py"):
-        check(script in g, f"global: {script}", "run scripts/install.py")
-    v = " ".join(commands(load(os.path.join(vault, ".claude", "settings.json"))))
+        if script not in left_out:
+            check(hook_runs(g, script), f"global: {script}", "run scripts/install.py")
+    v = commands(load(os.path.join(vault, ".claude", "settings.json")))
     for script, label in (("session_context.sh", "session context"), ("inject --me claude", "agent-sync"),
                           ("update_hot.py", "hot.md refresh after /compact"), ("doctor.py", "session-start doctor")):
-        check(script in v, f"vault: {label}", "run scripts/install.py")
+        check(hook_runs(v, script), f"vault: {label}", "run scripts/install.py")
     c = " ".join(commands(load(os.path.join(vault, ".codex", "hooks.json"))))
     check("--me codex" in c, "Codex: agent-sync", "run scripts/install.py, then in Codex: /hooks, press t")
     cg = " ".join(commands(load(os.path.join(HOME, ".codex", "hooks.json"))))
-    check("tests_before_done.py" in cg, "Codex: tests before done", "run scripts/install.py, then in Codex: /hooks, press t")
+    if "tests_before_done.py" not in left_out:
+        check("tests_before_done.py" in cg, "Codex: tests before done", "run scripts/install.py, then in Codex: /hooks, press t")
 
     search = ecx_qmd.vault_state(HOME, vault)
     if search and search.get("qmd") is False:
@@ -157,7 +201,7 @@ def run(vault, quick=False):
              f"./install.sh --vault {json.dumps(vault)} --with-search advanced")
     elif search:
         print("Search")
-        qmd = shutil.which("qmd")
+        qmd = which("qmd")
         check(qmd is not None, "qmd on PATH (vault search)",
               f"install it with: npm install -g {ecx_qmd.PACKAGE}, then re-run ./install.sh --with-search")
         if qmd:
@@ -192,28 +236,30 @@ def run(vault, quick=False):
         check(True, "no retired hooks or links left from older versions")
 
     print("Phone vault")
-    remote = subprocess.run(["git", "-C", vault, "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
+    remote = subprocess.run([git, "-C", vault, "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip() if git else ""
     if not remote:
         warn("no GitHub remote", "optional: push the vault to a PRIVATE repo, then install with --with-phone")
     else:
         check(True, f"remote: {remote}")
-        gh = shutil.which("gh")   # run the gh found here: on Windows a bare "gh" can start a different one
+        gh = which("gh")
         if gh and not quick:
             out = subprocess.run([gh, "repo", "view", remote, "--json", "isPrivate", "-q", ".isPrivate"], capture_output=True, text=True).stdout.strip()
             check(out == "true", "vault repo is private", "make the vault repo private: it holds your notes")
-        if "phone-vault/sync.sh" in v + " " + c and os.environ.get("ECX_ALLOW_PUBLIC_VAULT") != "1":
+        phone_sync = "phone-vault/sync.sh" in " ".join(v + [c])
+        if phone_sync and os.environ.get("ECX_ALLOW_PUBLIC_VAULT") != "1":
             # sync.sh confirms the repo is private through gh before every push, and skips the push if it can't
             signed_in = bool(gh) and subprocess.run([gh, "auth", "token"], capture_output=True).returncode == 0
             check(signed_in, "GitHub CLI signed in (sync checks the repo is private before each push)",
                   "install the GitHub CLI and run: gh auth login")
         log = os.path.join(HOME, ".vault-sync", "sync.log")
         if os.path.exists(log):
-            last = open(log, errors="replace").read().strip().splitlines()[-1:] or [""]
+            with open(log, encoding="utf-8", errors="replace") as f:
+                last = f.read().strip().splitlines()[-1:] or [""]
             bad = ("CONFLICT", "failed", "skipped", "REFUSED")
             check(not any(w in last[0] for w in bad), f"last sync: {last[0][:60]}", f"read {log}")
-        if "phone-vault/sync.sh" in v + " " + c:
+        if phone_sync:
             # sync.sh only runs on master. On any other branch it logs "skip: not on master" and never syncs.
-            branch = subprocess.run(["git", "-C", vault, "symbolic-ref", "--short", "HEAD"],
+            branch = subprocess.run([git, "-C", vault, "symbolic-ref", "--short", "HEAD"],
                                     capture_output=True, text=True).stdout.strip()
             check(branch == "master", "vault is on master (phone sync only runs there)",
                   f"the vault is on {branch or 'no branch'}: rename it with `git branch -m master` in the vault, push "
@@ -223,6 +269,7 @@ def run(vault, quick=False):
 def advanced_checks(vault, search, quick):
     """--with-search advanced: the venv, its packages, the index, the MCP entry and Ollama (warn only)."""
     print("Advanced search")
+    ecx_advanced.shared.load_settings(vault)
     rerun = f"re-run ./install.sh --vault {json.dumps(vault)} --with-search advanced"
     py = ecx_advanced.venv_python(HOME)
     venv_ok = os.path.isfile(py)
