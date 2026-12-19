@@ -16,9 +16,9 @@ import sys
 import threading
 import urllib.request
 
-OLLAMA_HOST = os.environ.get("ECX_OLLAMA_HOST", "http://localhost:11434")
-LLM_MODEL = os.environ.get("ECX_LLM_MODEL", "gemma4:31b-cloud")   # free Ollama cloud model: run `ollama signin` once
-EMBED_MODEL = os.environ.get("ECX_EMBED_MODEL", "nomic-embed-text")
+DEFAULTS = {"ECX_OLLAMA_HOST": "http://localhost:11434",
+            "ECX_LLM_MODEL": "gemma4:31b-cloud",   # free Ollama cloud model: run `ollama signin` once
+            "ECX_EMBED_MODEL": "nomic-embed-text"}
 EMBED_DIM = 768
 
 TEXT_COLLECTION = "vault"
@@ -33,6 +33,17 @@ PDF_EXTS = {".pdf"}
 def vault():
     """The notes folder: ECX_VAULT, or ~/vault."""
     return os.path.realpath(os.path.expanduser(os.environ.get("ECX_VAULT", "~/vault")))
+
+
+def load_settings(vault_path=None):
+    """Set the Ollama address and models: from the environment, else what install saved for this vault in
+    ~/.ecx/search.json, else the defaults. Apps start the search server without the shell's variables."""
+    global OLLAMA_HOST, LLM_MODEL, EMBED_MODEL
+    entry = load_json(os.path.join(os.path.expanduser("~"), ".ecx", "search.json")).get(vault_path or vault())
+    for key in ("advanced", "settings"):
+        entry = entry.get(key) if isinstance(entry, dict) else None
+    saved = entry if isinstance(entry, dict) else {}
+    OLLAMA_HOST, LLM_MODEL, EMBED_MODEL = (os.environ.get(k) or saved.get(k) or d for k, d in DEFAULTS.items())
 
 
 def index_dir(home, vault_path):
@@ -92,6 +103,9 @@ def save_json(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
+
+
+load_settings()
 
 
 def utf8_stdout():
