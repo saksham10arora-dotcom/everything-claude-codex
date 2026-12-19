@@ -44,12 +44,24 @@ CACHE_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "nod
               ".venv", "venv", "target", "dist", "build", ".next", "coverage"}
 
 
+def git_program():
+    """Where to start git from. Windows looks for a bare "git" in the current folder before PATH, and this hook runs
+    in the project, so a git.exe there would start, trusted repo or not. Use PATH only, as macOS and Linux do."""
+    if os.name != "nt":
+        return "git"
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        path = os.path.join(folder.strip('"'), "git.exe")
+        if os.path.isabs(path) and os.path.isfile(path):
+            return path
+    raise FileNotFoundError("git.exe is not on your PATH")
+
+
 def git(root, *args):
-    return subprocess.run(["git", "-C", root, *args], capture_output=True, timeout=20).stdout
+    return subprocess.run([git_program(), "-C", root, *args], capture_output=True, timeout=20).stdout
 
 
 def toplevel(cwd):
-    out = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True, timeout=10)
+    out = subprocess.run([git_program(), "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True, timeout=10)
     return out.stdout.decode("utf-8", "replace").strip() if out.returncode == 0 else None   # git prints UTF-8
 
 
