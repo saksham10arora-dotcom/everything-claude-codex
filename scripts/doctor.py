@@ -19,10 +19,11 @@ import subprocess
 import sys
 
 if __package__:
-    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd
+    from . import ecx_inventory, ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd
 else:
     import ecx_advanced
     import ecx_legacy
+    import ecx_inventory
     import ecx_mcp
     import ecx_packs
     import ecx_plugin
@@ -138,12 +139,21 @@ def run(vault, quick=False):
     if ecx_plugin.enabled(HOME):
         check(True, "skills: ECX plugin on in Claude Code (/ecx:boot, ...)", "")
     else:
-        linked = [s for s in skills if os.path.exists(os.path.join(HOME, ".claude", "skills", s))]
-        check(len(linked) == len(skills), f"skills linked for Claude ({len(linked)}/{len(skills)})", "run scripts/install.py")
+        available = ecx_inventory.skills_present(HOME, vault, skills)
+        label = f"Claude skills available ({len(available)}/{len(skills)})"
+        if available and len(available) < len(skills):
+            warn(label, "Optional skills missing: " + ", ".join(sorted(set(skills) - available)))
+        else:
+            check(bool(available), label, fix="run scripts/install.py")
 
     print("Hooks")
-    g = " ".join(commands(load(os.path.join(HOME, ".claude", "settings.json"))))
-    for script in ("guard_dangerous.py", "mcp_health.py", "usage_tracker.py", "notify_done.py", "tests_before_done.py"):
+    global_cfg = load(os.path.join(HOME, ".claude", "settings.json"))
+    vault_cfg = load(os.path.join(vault, ".claude", "settings.json"))
+    g = " ".join(commands(global_cfg))
+    global_guard = ecx_inventory.guard(global_cfg)
+    check(global_guard or ecx_inventory.guard(vault_cfg),
+          ("global" if global_guard else "vault") + ": guard_dangerous.py", "run scripts/install.py")
+    for script in ("mcp_health.py", "usage_tracker.py", "notify_done.py", "tests_before_done.py"):
         check(script in g, f"global: {script}", "run scripts/install.py")
     v = " ".join(commands(load(os.path.join(vault, ".claude", "settings.json"))))
     for script, label in (("session_context.sh", "session context"), ("inject --me claude", "agent-sync"),
@@ -155,6 +165,10 @@ def run(vault, quick=False):
     check("tests_before_done.py" in cg, "Codex: tests before done", "run scripts/install.py, then in Codex: /hooks, press t")
 
     search = ecx_qmd.vault_state(HOME, vault)
+    external = ecx_inventory.existing_search(load(os.path.join(vault, ".mcp.json")))
+    if external and not search:
+        print("Search")
+        check(True, "Vault search configured: " + ", ".join(external))
     if search and search.get("qmd") is False:
         print("Search")
         warn("qmd keyword search is not set up", "install Node.js (npm) or Bun, then re-run "

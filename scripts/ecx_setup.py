@@ -58,9 +58,10 @@ import subprocess
 import sys
 
 if __package__:
-    from . import ecx_bridges, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd, uninstall
+    from . import ecx_inventory, ecx_bridges, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd, uninstall
 else:
     import ecx_bridges
+    import ecx_inventory
     import ecx_mcp
     import ecx_packs
     import ecx_plugin
@@ -451,20 +452,23 @@ def status(vault):
     g = load_json(os.path.join(h, ".claude", "settings.json"))
     gcmds = " ".join(hook_commands(g))
     files = sum(os.path.isfile(os.path.join(vault, f)) for f in VAULT_FILES)
-    guard = "guard_dangerous.py" in gcmds
-    hooks = sum(s in gcmds for s in GLOBAL_HOOKS)
-    line = g.get("statusLine")
-    statusline = isinstance(line, dict) and "statusline/statusline.sh" in str(line.get("command", "")).replace("\\", "/")
+    claude_cfg = load_json(os.path.join(vault, ".claude", "settings.json"))
+    global_guard = ecx_inventory.guard(g)
+    guard = global_guard or ecx_inventory.guard(claude_cfg)
+    scope = " (vault)" if guard and not global_guard else ""
+    hooks = int(global_guard) + sum(s in gcmds for s in GLOBAL_HOOKS[1:])
+    statusline = ecx_inventory.status_line(g) or ecx_inventory.status_line(claude_cfg)
     skills = ecx_plugin.skills()
     linked = sum(uninstall.points_into_ecx(os.path.join(h, ".claude", "skills", s)) for s in skills)
+    available = ecx_inventory.skills_present(h, vault, skills)
     skill_note = ("skills: ECX plugin (/ecx:boot, ...)" if ecx_plugin.enabled(h)
+                  else f"core skills {len(available)}/{len(skills)} available" if len(available) > linked
                   else f"core skills {linked}/{len(skills)} linked")
     part("core", PART_NAMES["core"], os.path.isfile(os.path.join(vault, VAULT_FILES[2])) and guard,
-         f"vault files {files}/{len(VAULT_FILES)}, danger guard {'on' if guard else 'off'}, "
+         f"vault files {files}/{len(VAULT_FILES)}, danger guard {'on' if guard else 'off'}{scope}, "
          f"global hooks {hooks}/{len(GLOBAL_HOOKS)}, status line {'on' if statusline else 'off'}, " + skill_note,
          False)
 
-    claude_cfg = load_json(os.path.join(vault, ".claude", "settings.json"))
     v = " ".join(hook_commands(claude_cfg))
     codex_cfg = load_json(os.path.join(vault, ".codex", "hooks.json"))
     c = " ".join(hook_commands(codex_cfg))
@@ -496,7 +500,12 @@ def status(vault):
                   + ("" if state.get("qmd") is False else " and qmd keyword search"))
     else:
         detail = f"{level} search with qmd" + ("" if qmd else ", but qmd is not on PATH")
-    part("search", PART_NAMES["search"], state, detail, True, level=level if state else "none")
+    external = ecx_inventory.existing_search(load_json(os.path.join(vault, ".mcp.json")))
+    if external and not state:
+        part("search", "Vault search", True, "Configured in this vault: " + ", ".join(external),
+             False, level="advanced")
+    else:
+        part("search", PART_NAMES["search"], state, detail, True, level=level if state else "none")
 
     phone = "phone-vault/sync.sh" in (v + " " + c).replace("\\", "/")
     url = origin(vault, shutil.which("git"))
