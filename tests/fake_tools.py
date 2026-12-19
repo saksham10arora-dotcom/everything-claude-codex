@@ -97,25 +97,34 @@ elif name == "claude":
         sys.exit(1)
     path = os.path.join(state, "plugins.json")
     st = json.load(open(path)) if os.path.exists(path) else {
-        "plugins": [p for p in os.environ.get("FAKE_CLAUDE_PLUGINS", "").split(",") if p], "markets": {}}
+        "plugins": [p for p in os.environ.get("FAKE_CLAUDE_PLUGINS", "").split(",") if p],
+        "markets": json.loads(os.environ.get("FAKE_CLAUDE_MARKETS", "{}"))}
+    off = os.environ.get("FAKE_CLAUDE_DISABLED", "").split(",")
     if args[:3] == ["plugin", "list", "--json"]:
-        print(json.dumps([{"id": p, "enabled": True, "scope": "user"} for p in st["plugins"]]))
+        print(json.dumps([{"id": p, "enabled": p not in off, "scope": "user"} for p in st["plugins"]]))
     elif args[:4] == ["plugin", "marketplace", "list", "--json"]:
         print(json.dumps([{"name": n, "source": "directory", "path": d} for n, d in st["markets"].items()]))
     elif args[:3] == ["plugin", "marketplace", "add"]:
         st["markets"]["ecx"] = args[3]
     elif args[:3] == ["plugin", "marketplace", "remove"]:
         st["markets"].pop(args[3], None)
+        st["plugins"] = [p for p in st["plugins"] if not p.endswith("@" + args[3])]   # its plugins go too
     elif args[:2] == ["plugin", "install"]:
         st["plugins"].append(args[2])
     elif args[:2] == ["plugin", "uninstall"]:
         st["plugins"].remove(args[2])
     json.dump(st, open(path, "w"))
-    if args[:2] in (["plugin", "install"], ["plugin", "uninstall"]):   # like the real one: user settings
+    if args[:2] in (["plugin", "install"], ["plugin", "uninstall"]) or args[1:3] in (["marketplace", "add"],
+                                                                                   ["marketplace", "remove"]):
+        # like the real one: user settings, and it leaves the emptied keys behind
         sp = os.path.join(os.environ["HOME"], ".claude", "settings.json")
         cfg = json.load(open(sp)) if os.path.exists(sp) else {}
-        on = cfg.setdefault("enabledPlugins", {})
-        on.pop(args[2], None) if args[1] == "uninstall" else on.__setitem__(args[2], True)
+        if args[1] == "marketplace":
+            markets = cfg.setdefault("extraKnownMarketplaces", {})
+            markets.pop("ecx", None) if args[2] == "remove" else markets.__setitem__("ecx", {"source": args[3]})
+        else:
+            on = cfg.setdefault("enabledPlugins", {})
+            on.pop(args[2], None) if args[1] == "uninstall" else on.__setitem__(args[2], True)
         os.makedirs(os.path.dirname(sp), exist_ok=True)
         json.dump(cfg, open(sp, "w"), indent=2)
 elif name == "codex":

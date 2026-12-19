@@ -97,7 +97,7 @@ cd ~/ecx && ./install.sh
 
 **手机访问（强烈推荐）。** `--with-phone` 会在每次回复后把 vault 同步到 GitHub 私有仓库，让手机上的 Agent 看到同样的记忆。vault 必须是带有私有 `origin` 的 git 仓库。桌面应用的安装向导一步完成：运行 `git init`，进行首次提交（附带一个 `.gitignore`，排除 `.obsidian/workspace*`、`.DS_Store`、`.ecx-bak` 文件和 `.env` 文件），在没有 `origin` 时用 `gh repo create --private` 创建私有仓库。如果 `origin` 不是私有仓库，它会拒绝启用手机同步。
 
-- `--core` 只安装共享记忆、agent-sync、高危命令防护和 `/ecx:boot`。之后再次运行 `./install.sh` 即可添加其余部分。
+- `--core` 只安装共享记忆、agent-sync、高危命令防护和 `/ecx:boot`（Codex 只链接 `boot`；Claude Code 的 ECX 插件始终包含全部十个技能）。之后再次运行 `./install.sh` 即可添加其余部分。
 - `--dry-run` 列出安装程序将要写入、链接或合并的每个文件，不做任何更改。
 - `./install.sh --help` 可查看所有选项。
 
@@ -173,7 +173,7 @@ everything-claude-codex/
 |-- hooks/           danger guard, tests before done, MCP health, session memory, notifications, usage
 |-- memory/          keeps hot.md current after every /compact
 |-- phone-vault/     after-every-reply GitHub sync, phone capture auto-merge, cloud boot rules
-|-- skills/          10 skills: boot, catchup, ship, watchdog, handoff, review-before-push,
+|-- plugin/skills/   10 skills: boot, catchup, ship, watchdog, handoff, review-before-push,
 |                    explain-diff, pr-description, debug-loop, changelog
 |-- statusline/      context bar + unread agent mail
 |-- templates/       CLAUDE.md, AGENTS.md (every agent boots knowing what Claude knows), hot.md
@@ -298,7 +298,7 @@ Claude app 会自动读取仓库的 CLAUDE.md，无需额外的一句话。Claud
 - 请先在 issue 下回复 “I'll take this”，且一次只认领一个 issue。若认领的 issue 超过 7 天没有提交 PR，将被重新开放认领。
 
 **添加 Skill**（无需写代码）：对 skill 还不熟悉？请先阅读[编写你的第一个 Skill](docs/first-skill.md)，其中端到端讲解了 `/standup` 的实现。
-1. 创建 `skills/<name>/SKILL.md`。从 [`skills/boot/SKILL.md`](skills/boot/SKILL.md) 复制 frontmatter：包含 `name`，以及列出触发短语的 `description`。
+1. 创建 `plugin/skills/<name>/SKILL.md`。从 [`plugin/skills/boot/SKILL.md`](plugin/skills/boot/SKILL.md) 复制 frontmatter：包含 `name`，以及列出触发短语的 `description`。
 2. 编写 Agent 应当遵循的执行步骤以及具体的输出格式。
 3. 重新运行 `./install.sh`。它会链接 `skills/` 下的每个文件夹，这样你的 skill 就会立即在 Claude Code 和 Codex 中生效。
 

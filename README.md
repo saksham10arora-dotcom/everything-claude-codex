@@ -97,7 +97,7 @@ Advanced search installs its packages while you wait (a few minutes), then build
 
 **Phone access (highly recommended).** `--with-phone` syncs the vault to a private GitHub repo after every reply, so agents on your phone see the same memory. The vault must be a git repo with a private `origin`. The desktop app's setup wizard does this in one step: it runs `git init`, makes a first commit (with a `.gitignore` that keeps out `.obsidian/workspace*`, `.DS_Store`, `.ecx-bak` files and `.env` files), and creates a private repo with `gh repo create --private` if there is no `origin`. It refuses phone sync if `origin` is not private.
 
-- `--core` installs only the shared memory, agent-sync, the danger guard and `/ecx:boot`. Run `./install.sh` again later to add the rest.
+- `--core` installs only the shared memory, agent-sync, the danger guard and `/ecx:boot` (Codex gets only `boot`; Claude Code's ECX plugin always carries all ten skills). Run `./install.sh` again later to add the rest.
 - `--dry-run` lists every file the installer would write, link or merge, and changes nothing.
 - `./install.sh --help` lists every option.
 
@@ -173,7 +173,7 @@ everything-claude-codex/
 |-- hooks/           danger guard, tests before done, MCP health, session memory, notifications, usage
 |-- memory/          keeps hot.md current after every /compact
 |-- phone-vault/     after-every-reply GitHub sync, phone capture auto-merge, cloud boot rules
-|-- skills/          10 skills: boot, catchup, ship, watchdog, handoff, review-before-push,
+|-- plugin/skills/   10 skills: boot, catchup, ship, watchdog, handoff, review-before-push,
 |                    explain-diff, pr-description, debug-loop, changelog
 |-- statusline/      context bar + unread agent mail
 |-- templates/       CLAUDE.md, AGENTS.md (every agent boots knowing what Claude knows), hot.md
@@ -298,7 +298,7 @@ Full guide: [CONTRIBUTING.md](CONTRIBUTING.md). Please follow the [Code of Condu
 - Comment "I'll take this" on the issue first, and work on one issue at a time. If a claimed issue has no PR after 7 days, it's open again.
 
 **Add a skill** (no code needed): new to skills? Start with [Write your first skill](docs/first-skill.md), which walks through `/standup` end to end.
-1. Create `skills/<name>/SKILL.md`. Copy the frontmatter from [`skills/boot/SKILL.md`](skills/boot/SKILL.md): a `name`, and a `description` listing the phrases that trigger it.
+1. Create `plugin/skills/<name>/SKILL.md`. Copy the frontmatter from [`plugin/skills/boot/SKILL.md`](plugin/skills/boot/SKILL.md): a `name`, and a `description` listing the phrases that trigger it.
 2. Write the steps the agent should follow and the exact output format.
 3. Re-run `./install.sh`. It links every folder in `skills/`, so your skill shows up in Claude Code and Codex right away.
 

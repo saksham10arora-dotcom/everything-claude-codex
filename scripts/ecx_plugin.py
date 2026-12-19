@@ -46,11 +46,13 @@ def _json(claude, *args):
 
 
 def installed(claude):
-    """Ids of installed plugins named ecx (from any marketplace), or None if claude can't say."""
+    """{id: enabled} for installed plugins named ecx (from any marketplace), or None if claude can't say.
+    Only ecx@ecx is the full plugin: ecx@claude-plugins-official (the directory listing) has just /ecx:setup."""
     plugins = _json(claude, "plugin", "list", "--json")
     if not isinstance(plugins, list):
         return None
-    return [p["id"] for p in plugins if isinstance(p, dict) and str(p.get("id", "")).split("@")[0] == "ecx"]
+    return {p["id"]: p.get("enabled", True) is not False for p in plugins
+            if isinstance(p, dict) and str(p.get("id", "")).split("@")[0] == "ecx"}
 
 
 def _ours(market):
@@ -60,9 +62,21 @@ def _ours(market):
                for v in market.values() if isinstance(v, str) and os.path.isabs(v))
 
 
-def our_marketplace(claude):
+def _market(claude):
+    """The marketplace named ecx, or None."""
     markets = _json(claude, "plugin", "marketplace", "list", "--json") or []
-    return any(isinstance(m, dict) and m.get("name") == MARKET and _ours(m) for m in markets)
+    return next((m for m in markets if isinstance(m, dict) and m.get("name") == MARKET), None)
+
+
+def _gone(market):
+    """A local marketplace whose folder no longer exists (ECX was moved or deleted)."""
+    paths = [v for v in market.values() if isinstance(v, str) and os.path.isabs(v)]
+    return market.get("source") == "directory" and bool(paths) and not any(os.path.exists(p) for p in paths)
+
+
+def our_marketplace(claude):
+    market = _market(claude)
+    return bool(market) and _ours(market)
 
 
 def register(dry, say):
@@ -79,10 +93,26 @@ def register(dry, say):
     if have is None:
         say("!", "claude could not list its plugins: skills are linked into ~/.claude/skills instead")
         return False
-    if have:
-        say("=", f"ECX plugin already installed ({have[0]}): skills load as /ecx:boot, /ecx:ship, ...")
+    market = _market(claude)
+    steps = []
+    if market and not _ours(market):
+        if _gone(market):    # ECX was moved: point the marketplace at this checkout
+            steps.append(("plugin", "marketplace", "remove", MARKET))
+            have.pop(PLUGIN, None)
+            market = None
+        elif not have.get(PLUGIN):   # someone else's "ecx" marketplace, without a working plugin from it
+            say("!", "a different marketplace named ecx is already in Claude Code: skills are linked into "
+                     "~/.claude/skills instead")
+            return False
+    if PLUGIN in have:
+        if not have[PLUGIN]:
+            say("!", "the ECX plugin is turned off in Claude Code: skills are linked into ~/.claude/skills "
+                     "instead (turn it on with /plugin and re-run to use /ecx:boot)")
+            return False
+        say("=", "ECX plugin already installed: skills load as /ecx:boot, /ecx:ship, ...")
         return True
-    steps = [] if our_marketplace(claude) else [("plugin", "marketplace", "add", ECX)]
+    if not market:
+        steps.append(("plugin", "marketplace", "add", ECX))
     steps.append(("plugin", "install", PLUGIN, "--scope", "user"))
     for step in steps:
         code, out = _run(claude, *step)
@@ -102,19 +132,18 @@ def unregister(dry, say):
     if dry:
         say("-", f"would remove the {PLUGIN} plugin from Claude Code, if this install registered it")
         return
-    if PLUGIN not in (installed(claude) or []):
+    if not our_marketplace(claude) or PLUGIN not in (installed(claude) or {}):
         return
     _run(claude, "plugin", "uninstall", PLUGIN, "--scope", "user")
-    if our_marketplace(claude):
-        _run(claude, "plugin", "marketplace", "remove", MARKET)
+    _run(claude, "plugin", "marketplace", "remove", MARKET)
     say("-", f"removed the {PLUGIN} plugin from Claude Code")
 
 
 def enabled(home):
-    """Whether Claude Code has an ECX plugin on, read from its user settings (no command run)."""
+    """Whether Claude Code has the full ECX plugin on, read from its user settings (no command run)."""
     try:
         with open(os.path.join(home, ".claude", "settings.json"), encoding="utf-8") as f:
             on = json.load(f).get("enabledPlugins", {})
     except (OSError, ValueError, AttributeError):
         return False
-    return isinstance(on, dict) and any(str(k).split("@")[0] == "ecx" and v for k, v in on.items())
+    return isinstance(on, dict) and on.get(PLUGIN) is True

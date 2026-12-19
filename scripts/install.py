@@ -56,7 +56,7 @@ RETIRED_FLAGS = {
     "--with-personal-os": "the personal OS pack moved to github.com/saksham10arora-dotcom/ecx-personal-os",
 }
 
-# --core: the three things to try first (shared memory, the guard, /boot)
+# --core: the three things to try first (shared memory, the guard, /ecx:boot)
 CORE_SKILLS = {"boot"}
 
 
@@ -156,15 +156,20 @@ def check_json_files(paths):
         sys.exit(1)
 
 
-def save_json(path, data):
-    if DRY:
-        say("~" if os.path.exists(path) else "+", f"would {'merge into' if os.path.exists(path) else 'write'} {path.replace(HOME, '~')}")
-        return
+def backup_once(path):
+    """Before ECX (or claude, for ECX) first changes a settings file: keep a copy, or mark it as ECX's."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     if os.path.exists(path) and not os.path.exists(path + ".ecx-bak") and not os.path.exists(path + ".ecx-new"):
         shutil.copy(path, path + ".ecx-bak")   # your settings from before ECX (a file ECX created has none)
     elif not os.path.exists(path) and not os.path.exists(path + ".ecx-new"):
         open(path + ".ecx-new", "w").close()   # marks a file ECX created, so uninstall removes it
+
+
+def save_json(path, data):
+    if DRY:
+        say("~" if os.path.exists(path) else "+", f"would {'merge into' if os.path.exists(path) else 'write'} {path.replace(HOME, '~')}")
+        return
+    backup_once(path)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
         f.write("\n")
@@ -569,7 +574,7 @@ def main():
     ap.add_argument("--with-packs", metavar="IDS",
                     help="curated skill packs, each pinned to one commit: default, or ids from "
                          + ", ".join(ecx_packs.BY_ID) + " (comma separated)")
-    ap.add_argument("--core", action="store_true", help="start small: shared memory, agent-sync, the danger guard and /boot only; re-run without --core to add the rest")
+    ap.add_argument("--core", action="store_true", help="start small: shared memory, agent-sync, the danger guard and /ecx:boot only; re-run without --core to add the rest")
     ap.add_argument("--dry-run", action="store_true", help="print every file it would write, link or merge, and change nothing")
     ap.add_argument("--count-install", action="store_true", help="add this install to the public install count (one request to GitHub, no data sent)")
     for agent in ("gemini", "copilot", "cline", "amp"):
@@ -659,6 +664,8 @@ def main():
     # 2. Skills: Claude Code loads them from the ECX plugin (/ecx:boot, so Claude Code's own /ship never
     #    hides ECX's); Codex and other agents get folder links. No claude command: links for Claude too.
     print("Skills")
+    if not DRY and ecx_plugin.claude_bin():
+        backup_once(gpath)   # registering writes ~/.claude/settings.json: back it up first
     plugin = ecx_plugin.register(DRY, say)
     claude_skills = os.path.join(HOME, ".claude", "skills")
     if plugin and os.path.isdir(claude_skills):
@@ -888,7 +895,7 @@ def main():
     if DRY:
         print("\nDry run finished. Nothing was changed. Re-run without --dry-run to apply.\n")
         return
-    print(f"\nDone. Open Claude Code in {vault} and say: /boot\n"
+    print(f"\nDone. Open Claude Code in {vault} and say: {'/ecx:boot' if plugin else '/boot'}\n"
           f"Check everything any time: {PYTHON} {ECX}/scripts/doctor.py --vault {vault}\n")
 
 

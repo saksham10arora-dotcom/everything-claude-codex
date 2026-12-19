@@ -230,6 +230,10 @@ def clean_file(path, strip=strip_claude):
     what = ", ".join(strip(cfg))
     if what:
         restore_empty(cfg, path)
+    if created:   # claude leaves these behind, emptied, after the ECX plugin is removed
+        for key in ("enabledPlugins", "extraKnownMarketplaces"):
+            if cfg.get(key) == {}:
+                del cfg[key]
     if created and not cfg:
         if DRY:
             say("-", f"would remove {short(path)} (ECX created it and nothing else is in it)")
@@ -603,8 +607,10 @@ def main():
     remove_cron(vault)
     remove_wake(vault)
 
-    # 1. Settings files: only ECX's own entries come out
+    # 1. Settings files: only ECX's own entries come out. The plugin goes first: claude edits
+    #    ~/.claude/settings.json to remove it, and the cleanup below then sees the result.
     print("Settings")
+    ecx_plugin.unregister(DRY, say)
     clean_settings(vault)
     remove_vault_mcp(vault)
     remove_search(vault)
@@ -619,7 +625,6 @@ def main():
 
     # 3. Skill links that point into this repo
     print("Skills")
-    ecx_plugin.unregister(DRY, say)
     remove_skill_links()
     ecx_packs.remove_all(HOME, DRY, say)
 

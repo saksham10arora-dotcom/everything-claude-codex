@@ -183,7 +183,20 @@ def log(decision, reason, cmd, cwd):
         f.write(json.dumps(entry) + "\n")
 
 
+def installed_guard_on():
+    """install.py put this guard in ~/.claude/settings.json, so the plugin's copy would only check twice."""
+    try:
+        with open(os.path.join(os.path.expanduser("~"), ".claude", "settings.json"), encoding="utf-8") as f:
+            entries = json.load(f).get("hooks", {}).get("PreToolUse", [])
+        return any("guard_dangerous.py" in str(h.get("command", ""))
+                   for e in entries for h in e.get("hooks", []))
+    except (OSError, ValueError, AttributeError, TypeError):
+        return False
+
+
 def main():
+    if "--plugin" in sys.argv[1:] and installed_guard_on():
+        return
     hook = json.load(sys.stdin)
     if hook.get("tool_name") != "Bash":
         return

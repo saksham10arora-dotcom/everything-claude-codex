@@ -14,10 +14,11 @@ It waits 30 seconds first, so a burst of mail costs one wake. With no answer it 
 
 ## Steps
 
-1. Find ECX from the skill link the installer made for Codex (it is there for Claude Code users too):
+1. Find ECX: from the plugin in Claude Code, from the skill link the installer made in Codex:
 
    ```bash
-   ECX="$(cd "$(dirname "$(readlink ~/.agents/skills/watchdog)")/../.." && pwd)"
+   R="${CLAUDE_PLUGIN_ROOT}"   # Claude Code fills this in; in Codex it is empty
+   if [ -n "$R" ]; then ECX="$(cd "$R/.." && pwd)"; else ECX="$(cd "$(dirname "$(readlink ~/.agents/skills/watchdog)")/../.." && pwd)"; fi
    ```
 
 2. Run the command for what follows `/watchdog` with `python3` (`python` on Windows, where `python3` only opens the Microsoft Store):

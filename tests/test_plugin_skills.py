@@ -29,6 +29,18 @@ class Layout(unittest.TestCase):
         self.assertIn("~/.agents/skills/catchup/catchup.py", catchup)
         watchdog = open(os.path.join(PLUGIN_SKILLS, "watchdog", "SKILL.md"), encoding="utf-8").read()
         self.assertIn("readlink ~/.agents/skills/watchdog)\")/../..", watchdog)
+        self.assertIn("${CLAUDE_PLUGIN_ROOT}", watchdog)   # Claude: the plugin, even after --core links only boot
+
+    def test_only_the_full_ecx_plugin_counts_as_on(self):
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import ecx_plugin
+        home = tempfile.mkdtemp()
+        os.makedirs(os.path.join(home, ".claude"))
+        for on, want in (({"ecx@claude-plugins-official": True}, False), ({"ecx@ecx": False}, False),
+                         ({"ecx@ecx": True}, True)):
+            with open(os.path.join(home, ".claude", "settings.json"), "w") as f:
+                json.dump({"enabledPlugins": on}, f)
+            self.assertEqual(ecx_plugin.enabled(home), want, on)
 
 
 @SKIP_WINDOWS
@@ -77,10 +89,52 @@ class Install(unittest.TestCase):
         self.assertEqual(self.links(".claude"), ["mine"])
 
     def test_an_ecx_plugin_you_already_have_is_left_alone(self):
-        self.env["FAKE_CLAUDE_PLUGINS"] = "ecx@claude-plugins-official"
+        self.env["FAKE_CLAUDE_PLUGINS"] = "ecx@ecx"
+        self.env["FAKE_CLAUDE_MARKETS"] = json.dumps({"ecx": ROOT})
         self.install()
         self.assertEqual(self.claude_calls(), [])
         self.assertEqual(self.links(".claude"), [])
+
+    def test_the_setup_only_plugin_from_the_directory_still_gets_the_full_one(self):
+        self.env["FAKE_CLAUDE_PLUGINS"] = "ecx@claude-plugins-official"
+        self.install()
+        self.assertEqual(self.claude_calls(), [["plugin", "marketplace", "add", ROOT],
+                                               ["plugin", "install", "ecx@ecx", "--scope", "user"]])
+        self.assertEqual(self.links(".claude"), [])
+
+    def test_a_turned_off_ecx_plugin_falls_back_to_links(self):
+        self.env["FAKE_CLAUDE_PLUGINS"] = "ecx@ecx"
+        self.env["FAKE_CLAUDE_DISABLED"] = "ecx@ecx"
+        self.env["FAKE_CLAUDE_MARKETS"] = json.dumps({"ecx": ROOT})
+        out = self.install()
+        self.assertEqual(self.claude_calls(), [])
+        self.assertEqual(self.links(".claude"), SKILLS)
+        self.assertIn("turned off", out)
+
+    def test_a_moved_checkout_repoints_the_marketplace(self):
+        self.env["FAKE_CLAUDE_PLUGINS"] = "ecx@ecx"
+        self.env["FAKE_CLAUDE_MARKETS"] = json.dumps({"ecx": os.path.join(self.home, "gone")})
+        self.install()
+        self.assertEqual(self.claude_calls(), [["plugin", "marketplace", "remove", "ecx"],
+                                               ["plugin", "marketplace", "add", ROOT],
+                                               ["plugin", "install", "ecx@ecx", "--scope", "user"]])
+        self.assertEqual(self.links(".claude"), [])
+
+    def test_a_fresh_machine_backs_up_nothing_and_uninstall_removes_the_settings(self):
+        self.install()
+        settings = os.path.join(self.home, ".claude", "settings.json")
+        self.assertFalse(os.path.exists(settings + ".ecx-bak"))
+        self.assertTrue(os.path.exists(settings + ".ecx-new"))
+        self.run_py(UNINSTALL, "--vault", self.vault)
+        self.assertFalse(os.path.exists(settings), open(settings).read() if os.path.exists(settings) else "")
+
+    def test_the_settings_backup_is_taken_before_the_plugin_is_added(self):
+        settings = os.path.join(self.home, ".claude", "settings.json")
+        os.makedirs(os.path.dirname(settings))
+        with open(settings, "w") as f:
+            json.dump({"theme": "dark"}, f)
+        self.install()
+        self.assertEqual(json.load(open(settings + ".ecx-bak")), {"theme": "dark"})
 
     def test_a_marketplace_already_added_is_not_added_again(self):
         self.install()
@@ -129,7 +183,16 @@ class Install(unittest.TestCase):
         self.env["FAKE_CLAUDE_PLUGINS"] = "ecx@claude-plugins-official"
         self.install()
         self.run_py(UNINSTALL, "--vault", self.vault)
-        self.assertEqual(self.claude_calls(), [])
+        state = json.load(open(os.path.join(self.fake.state, "plugins.json")))
+        self.assertEqual(state["plugins"], ["ecx@claude-plugins-official"])
+
+    def test_uninstall_leaves_an_ecx_plugin_from_another_marketplace_alone(self):
+        other = tempfile.mkdtemp()
+        self.env["FAKE_CLAUDE_PLUGINS"] = "ecx@ecx"
+        self.env["FAKE_CLAUDE_MARKETS"] = json.dumps({"ecx": other})
+        self.install()
+        self.run_py(UNINSTALL, "--vault", self.vault)
+        self.assertNotIn(["plugin", "uninstall", "ecx@ecx", "--scope", "user"], self.claude_calls())
 
 
 if __name__ == "__main__":
