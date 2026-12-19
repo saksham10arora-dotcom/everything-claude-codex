@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
 
@@ -13,9 +14,14 @@ def paths(home):
     return {
         "gemini": home / ".gemini/settings.json",
         "copilot": home / ".copilot/hooks/ecx-context.json",
-        "cline": home / "Documents/Cline/Rules/Hooks/UserPromptSubmit",
+        "cline": home / "Documents/Cline/Hooks/UserPromptSubmit",
         "amp": amp_config / "amp/plugins/ecx-context.js",
     }
+
+
+def powershell(argv):
+    """Gemini CLI runs hooks in PowerShell on Windows. A quoted program path is only text there without the &."""
+    return "& " + " ".join(a if re.fullmatch(r"[\w-]+", a) else "'" + a.replace("'", "''") + "'" for a in argv)
 
 
 def specs(root, python, vault):
@@ -28,7 +34,7 @@ def specs(root, python, vault):
         "hooks": [{
             "name": "ecx-context", "type": "command",
             "command": shlex.join(argv("gemini", "gemini")) if os.name != "nt"
-            else subprocess.list2cmdline(argv("gemini", "gemini")),
+            else powershell(argv("gemini", "gemini")),
             "timeout": 10000,
         }],
     }
@@ -44,6 +50,36 @@ def specs(root, python, vault):
             "cline": cline, "amp": amp}
 
 
+def written_with(agent, content):
+    """The Python path in a bridge: content is the file's text, or the hook entry for Gemini CLI."""
+    if agent == "gemini":
+        command = content["hooks"][0]["command"]
+        if os.name != "nt":
+            return shlex.split(command)[0]
+        if command.startswith("& "):
+            return re.match(r"& '((?:[^']|'')+)'", command).group(1).replace("''", "'")
+        return re.match(r'"([^"]+)"|(\S+)', command).group(0).strip('"')
+    if agent == "copilot":
+        return json.loads(content)["hooks"]["sessionStart"][0]["exec"]
+    if agent == "cline":
+        return shlex.split(content.splitlines()[2])[1]
+    return json.loads(re.search(r"^const \[python, .*?\] = (\[.*\]);$", content, re.M).group(1))[0]
+
+
+def is_ours(agent, content, root, vault):
+    """Whether install wrote this bridge for this vault. The Python in it may be another one than today's,
+    for example after an update from 3.12 to 3.13. Everything else has to match."""
+    try:
+        python = written_with(agent, content)
+        spec = specs(root, python, vault)[agent]
+        if agent == "gemini" and os.name == "nt" and not content["hooks"][0]["command"].startswith("& "):
+            argv = [python, str(Path(root) / "agent-sync/ecx_bridge.py"), "--me", "gemini", "--format", "gemini"]
+            spec["hooks"][0]["command"] = subprocess.list2cmdline(argv)   # what install wrote before the &
+        return spec == content
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+        return False
+
+
 def gemini_hooks(config):
     if not isinstance(config, dict):
         raise ValueError("Gemini settings must contain a JSON object.")
@@ -54,3 +90,15 @@ def gemini_hooks(config):
     if not isinstance(starts, list):
         raise ValueError("Gemini SessionStart must contain an array.")
     return starts
+
+
+def remove_old_cline(home, spec, dry, say):
+    """Take out the bridge that ECX first wrote into Cline/Rules/Hooks, where Cline doesn't look for hooks."""
+    path = Path(home) / "Documents/Cline/Rules/Hooks/UserPromptSubmit"
+    if path.is_symlink() or not path.is_file() or path.read_text(encoding="utf-8", errors="replace") != spec:
+        return
+    if dry:
+        say("-", f"would remove {path}")
+    else:
+        path.unlink()
+        say("-", f"removed {path}")

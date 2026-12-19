@@ -20,6 +20,7 @@ class InstallFlow(unittest.TestCase):
         self.mcp = self.vault / ".mcp.json"
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("ECX_")}
         self.env.update(HOME=str(self.home), USERPROFILE=str(self.home))
+        self.env["ECX_CLAUDE_BIN"] = ""   # no claude command: skills are linked (tests/test_plugin_skills.py covers the plugin)
 
     def invoke(self, *args, success=True):
         result = subprocess.run([ROOT / "install.sh", *args], cwd=self.home, env=self.env,

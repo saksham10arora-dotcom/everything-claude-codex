@@ -8,8 +8,6 @@ import sys
 import tempfile
 import unittest
 
-from tests import git_bash
-
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
 
@@ -31,25 +29,41 @@ class Plugin(unittest.TestCase):
         self.assertIn("${CLAUDE_PLUGIN_ROOT}/hooks/guard_dangerous.py", hook["hooks"][0]["command"])
         self.assertTrue(os.path.isfile(os.path.join(ROOT, "plugin", "skills", "setup", "SKILL.md")))
 
-    def test_guard_runs_whichever_python_works(self):
-        # On Windows python3 is usually the Microsoft Store placeholder, which prints a hint and exits with 49.
-        # On macOS there is often only python3.
-        with open(os.path.join(ROOT, "plugin", "hooks", "hooks.json"), encoding="utf-8") as f:
-            command = json.load(f)["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
-        for works, broken in (("python", "python3"), ("python3", "python")):
-            with tempfile.TemporaryDirectory() as folder:
-                for name, line in ((works, f'exec "{sys.executable}" "$@"'), (broken, "echo Python was not found >&2; exit 49")):
-                    with open(os.path.join(folder, name), "w", newline="\n") as f:
-                        f.write(f"#!/bin/sh\n{line}\n")
-                    os.chmod(os.path.join(folder, name), 0o755)
-                env = {**os.environ, "CLAUDE_PLUGIN_ROOT": os.path.join(os.path.abspath(ROOT), "plugin"),
-                       "PATH": folder + os.pathsep + os.environ["PATH"]}
-                for cmd, expected in (("rm -rf ~", "deny"), ("terraform destroy", "ask"), ("ls", None)):
-                    r = subprocess.run([git_bash.BASH, "-c", command], env=env, capture_output=True, text=True, timeout=60,
-                                       input=json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}}))
-                    self.assertEqual(r.returncode, 0, r.stderr)
-                    got = json.loads(r.stdout)["hookSpecificOutput"]["permissionDecision"] if r.stdout else None
-                    self.assertEqual(got, expected, f"{cmd} with only {works}")
+    def run_plugin_hook(self, home, path=None):
+        """The plugin's hook command, run the way Claude Code runs it, on a command the guard denies."""
+        command = json.load(open(os.path.join(ROOT, "plugin", "hooks", "hooks.json"),
+                                 encoding="utf-8"))["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        env = {**os.environ, "HOME": home, "USERPROFILE": home, "CLAUDE_PLUGIN_ROOT": os.path.join(ROOT, "plugin"),
+               "ECX_GUARD_LOG": os.path.join(home, "guard.jsonl")}
+        if path:
+            env["PATH"] = path
+        r = subprocess.run(["bash", "-c", command], input=json.dumps(
+            {"tool_name": "Bash", "tool_input": {"command": "rm -rf ~"}, "cwd": home}),
+            env=env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    @unittest.skipIf(os.name == "nt", "runs the hook through bash")
+    def test_plugin_guard_steps_aside_when_the_installed_guard_is_on(self):
+        home = tempfile.mkdtemp()
+        self.assertIn("deny", self.run_plugin_hook(home))           # plugin on its own: it guards
+        os.makedirs(os.path.join(home, ".claude"))
+        with open(os.path.join(home, ".claude", "settings.json"), "w") as f:
+            json.dump({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+                {"type": "command", "command": "python3 /x/ecx/hooks/guard_dangerous.py"}]}]}}, f)
+        os.remove(os.path.join(home, "guard.jsonl"))
+        self.assertEqual(self.run_plugin_hook(home), "")             # install.py's guard already does it
+        self.assertFalse(os.path.exists(os.path.join(home, "guard.jsonl")), "logged twice")
+
+    @unittest.skipIf(os.name == "nt", "runs the hook through bash")
+    def test_plugin_hook_skips_a_python3_that_does_not_run(self):
+        # Windows: python3 is often the Microsoft Store placeholder, which exits 9009; python works
+        home, bin_dir = tempfile.mkdtemp(), tempfile.mkdtemp()
+        with open(os.path.join(bin_dir, "python3"), "w") as f:
+            f.write("#!/bin/sh\necho 'Python was not found' >&2\nexit 9009\n")
+        os.chmod(os.path.join(bin_dir, "python3"), 0o755)
+        os.symlink(sys.executable, os.path.join(bin_dir, "python"))
+        self.assertIn("deny", self.run_plugin_hook(home, path=bin_dir + os.pathsep + "/usr/bin:/bin"))
 
     @unittest.skipUnless(os.name == "nt", "commandWindows is for Windows")
     def test_guard_runs_in_powershell_and_cmd(self):

@@ -5,11 +5,14 @@ files, and backs up every settings file it changes (*.ecx-bak).
     python3 scripts/install.py --vault ~/vault --name "Ada"
     python3 scripts/install.py --vault ~/vault --name "Ada" --with-phone --with-mcp
     python3 scripts/install.py --vault ~/vault --name "Ada" --with-search smart   (or keyword)
+    python3 scripts/install.py --vault ~/vault --name "Ada" --with-search advanced [--with-advanced-images]
     python3 scripts/install.py --vault ~/vault --name "Ada" --with-agy --with-cursor --with-opencode
+    python3 scripts/install.py --vault ~/vault --name "Ada" --with-packs default   (or superpowers,anthropic,...)
     python3 scripts/install.py --vault ~/vault --name "Ada" --dry-run     (print the plan, change nothing)
 """
 import argparse
 import datetime
+import importlib.util
 import json
 import os
 import re
@@ -21,10 +24,13 @@ import sys
 import urllib.request
 
 if __package__:
-    from . import ecx_legacy, ecx_mcp, ecx_qmd
+    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd
 else:
+    import ecx_advanced
     import ecx_legacy
     import ecx_mcp
+    import ecx_packs
+    import ecx_plugin
     import ecx_qmd
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -50,7 +56,7 @@ RETIRED_FLAGS = {
     "--with-personal-os": "the personal OS pack moved to github.com/saksham10arora-dotcom/ecx-personal-os",
 }
 
-# --core: the three things to try first (shared memory, the guard, /boot)
+# --core: the three things to try first (shared memory, the guard, /ecx:boot)
 CORE_SKILLS = {"boot"}
 
 
@@ -85,6 +91,25 @@ def link_dir(src, dst):
             raise
         import _winapi
         _winapi.CreateJunction(src, dst)
+
+
+def ecx_skill_link(path):
+    """A link to one of this checkout's skill folders (made by this or an older install)."""
+    if not is_link(path):
+        return False
+    raw = os.readlink(path)
+    if raw.startswith("\\\\?\\"):   # Windows reports links with a \\?\ prefix
+        raw = raw[4:]
+    target = os.path.normcase(os.path.abspath(os.path.join(os.path.dirname(path), raw)))
+    homes = {os.path.normcase(os.path.abspath(os.path.join(ECX, *parts))) for parts in ecx_legacy.SKILL_HOMES}
+    return os.path.dirname(target) in homes
+
+
+def unlink_dir(link):
+    if os.name == "nt" and os.path.isdir(link):
+        os.rmdir(link)   # directory symlinks and junctions on Windows are removed with rmdir
+    else:
+        os.unlink(link)
 
 
 def memory_dir(vault):
@@ -131,15 +156,20 @@ def check_json_files(paths):
         sys.exit(1)
 
 
+def backup_once(path):
+    """Before ECX (or claude, for ECX) first changes a settings file: keep a copy, or mark it as ECX's."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if os.path.exists(path) and not os.path.exists(path + ".ecx-bak") and not os.path.exists(path + ".ecx-new"):
+        shutil.copy(path, path + ".ecx-bak")   # your settings from before ECX (a file ECX created has none)
+    elif not os.path.exists(path) and not os.path.exists(path + ".ecx-new"):
+        open(path + ".ecx-new", "w").close()   # marks a file ECX created, so uninstall removes it
+
+
 def save_json(path, data):
     if DRY:
         say("~" if os.path.exists(path) else "+", f"would {'merge into' if os.path.exists(path) else 'write'} {path.replace(HOME, '~')}")
         return
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    if os.path.exists(path) and not os.path.exists(path + ".ecx-bak"):
-        shutil.copy(path, path + ".ecx-bak")
-    elif not os.path.exists(path) and not os.path.exists(path + ".ecx-new"):
-        open(path + ".ecx-new", "w").close()   # marks a file ECX created, so uninstall removes it
+    backup_once(path)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
         f.write("\n")
@@ -178,6 +208,12 @@ def q(path):
     """Double-quote a path for a hook command. Characters a shell treats specially inside
     double quotes are escaped, so an unusual folder name can't change the command."""
     return '"' + re.sub(r'(["\\$`])', r"\\\1", path) + '"'
+
+
+def hook_python():
+    """Python's path for a hook that Bash runs, quoted if Bash would change it: without quotes it drops
+    the backslashes of a Windows path and stops at a space."""
+    return PY if re.fullmatch(r"[\w@%+=:,./-]+", PY, re.ASCII) else q(PY)
 
 
 def command_line(*args):
@@ -287,16 +323,22 @@ def migrate(vault, settings_paths, mcp_path):
 
 def setup_search(level, vault, mcp_path):
     """--with-search keyword|smart: qmd, the ecx-vault collection, and qmd's MCP server for
-    Claude Code and Codex. Anything that can't be done is said and skipped; it never stops the install."""
+    Claude Code and Codex (advanced sets up keyword search here too). Anything that can't be done
+    is said and skipped; it never stops the install. Returns whether ECX added qmd to the vault's
+    .mcp.json, or None when qmd could not be set up."""
     print("Search")
-    say("i", f"qmd, {level} search" + (" (keyword search plus vector search and reranking)" if level == "smart" else ""))
+    if level == "advanced":
+        level = "keyword"
+        say("i", "qmd keyword search, part of advanced search")
+    else:
+        say("i", f"qmd, {level} search" + (" (keyword search plus vector search and reranking)" if level == "smart" else ""))
     qmd = shutil.which("qmd")
     if not qmd:
         cmd = ecx_qmd.installer()
         if not cmd:
             say("!", "qmd is not installed, and installing it needs Node.js (npm) or Bun. Install one of them, "
                      f"then re-run with --with-search {level}. Search was skipped; everything else is installed.")
-            return
+            return None
         shown = " ".join([os.path.basename(cmd[0]).split(".")[0]] + cmd[1:])
         if DRY:
             say("+", f"would install qmd: {shown}")
@@ -308,7 +350,7 @@ def setup_search(level, vault, mcp_path):
                 why = (r.stderr or r.stdout).strip().splitlines()[-1:] or ["qmd is not on PATH after the install"]
                 say("!", f"could not install qmd ({why[0][:160]}). Search was skipped; install it with "
                          f"`{shown}`, then re-run with --with-search {level}.")
-                return
+                return None
 
     if DRY:
         say("+", f"would add the vault to qmd as the collection {ecx_qmd.COLLECTION} (unless it is there)")
@@ -360,13 +402,7 @@ def setup_search(level, vault, mcp_path):
     elif DRY:
         say("~" if text else "+", "would add [mcp_servers.qmd] to ~/.codex/config.toml (nothing else in it changes)")
     else:
-        os.makedirs(os.path.dirname(tpath), exist_ok=True)
-        if os.path.exists(tpath) and not os.path.exists(tpath + ".ecx-bak"):
-            shutil.copy(tpath, tpath + ".ecx-bak")
-        elif not os.path.exists(tpath) and not os.path.exists(tpath + ".ecx-new"):
-            open(tpath + ".ecx-new", "w").close()   # marks a file ECX created, so uninstall removes it
-        with open(tpath, "w", encoding="utf-8") as f:
-            f.write(ecx_qmd.codex_add(text))
+        write_codex_toml(tpath, ecx_qmd.codex_add(text))
         say("+", "qmd MCP server registered for Codex in ~/.codex/config.toml")
 
     if level == "smart":
@@ -377,8 +413,162 @@ def setup_search(level, vault, mcp_path):
             ecx_qmd.embed_in_background(qmd, log)
             say("+", "started `qmd embed` in the background: the first run downloads 300 MB or more of models. "
                      f"Keyword search works now, smart search once it finishes (log: {log.replace(HOME, '~')})")
-    if not DRY:
-        ecx_qmd.save_state(HOME, vault, {"level": level, "mcp_json": added_mcp})
+    return added_mcp
+
+
+def write_codex_toml(tpath, text):
+    os.makedirs(os.path.dirname(tpath), exist_ok=True)
+    if (os.path.exists(tpath) and not os.path.exists(tpath + ".ecx-bak")
+            and not os.path.exists(tpath + ".ecx-new")):
+        shutil.copy(tpath, tpath + ".ecx-bak")
+    elif not os.path.exists(tpath) and not os.path.exists(tpath + ".ecx-new"):
+        open(tpath + ".ecx-new", "w").close()   # marks a file ECX created, so uninstall removes it
+    with open(tpath, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def setup_advanced(vault, mcp_path, vpath, images, env_prefix):
+    """--with-search advanced: ~/.ecx/venv with ChromaDB and LightRAG (and CLIP with images),
+    Ollama's embedding model, the smart router MCP server for Claude Code and Codex, a re-index
+    on session start, and the first index in the background. Returns the state to record, or
+    None when nothing was set up. Never stops the install."""
+    print("Advanced search")
+    say("i", "semantic search (ChromaDB) and a knowledge graph (LightRAG through Ollama)"
+             + (", plus image and PDF search (CLIP)" if images else ""))
+    prev = (ecx_qmd.vault_state(HOME, vault) or {}).get("advanced") or {}
+    vdir, vpy = ecx_advanced.venv_dir(HOME), ecx_advanced.venv_python(HOME)
+    created = bool(prev.get("venv_created"))
+    if os.path.isfile(vpy):
+        say("=", f"{vdir.replace(HOME, '~')} exists, reused")
+    else:
+        creator = os.environ.get("ECX_VENV_PYTHON") or PY
+        if DRY:
+            say("+", f"would create the Python environment {vdir.replace(HOME, '~')} (needs Python 3.10+)")
+        else:
+            version = ecx_advanced.python_version(creator)
+            if version is None or version < ecx_advanced.MIN_PYTHON:
+                say("!", f"advanced search needs Python 3.10 or newer to create {vdir.replace(HOME, '~')} "
+                         f"({creator} is {'.'.join(map(str, version)) if version else 'not runnable'}). Point "
+                         "ECX_VENV_PYTHON at a newer Python (for example python3.12), then re-run with "
+                         "--with-search advanced. Advanced search was skipped.")
+                return None
+            r = subprocess.run([creator, "-m", "venv", vdir], capture_output=True, text=True,
+                               encoding="utf-8", errors="replace")
+            if r.returncode != 0 or not os.path.isfile(vpy):
+                why = (r.stderr or r.stdout).strip().splitlines()[-1:] or ["no python in it afterwards"]
+                say("!", f"could not create {vdir.replace(HOME, '~')} ({why[0][:160]}). Advanced search was skipped.")
+                return None
+            created = True
+            say("+", f"created the Python environment {vdir.replace(HOME, '~')}")
+
+    state = {"venv_created": created, "mcp_json": bool(prev.get("mcp_json"))}
+    # Claude Code, Codex and the session-start hook may not see this shell's variables, so keep them
+    settings = {**(prev.get("settings") or {}), **{k: os.environ[k] for k in ecx_advanced.shared.DEFAULTS if os.environ.get(k)}}
+    if settings:
+        state["settings"] = settings
+    llm = settings.get("ECX_LLM_MODEL") or ecx_advanced.shared.DEFAULTS["ECX_LLM_MODEL"]
+    reqs = [ecx_advanced.REQUIREMENTS] + ([ecx_advanced.IMAGE_REQUIREMENTS] if images else [])
+    cmd = [vpy, "-m", "pip", "install"] + [x for r in reqs for x in ("-r", r)]
+    sizes = ecx_advanced.SIZE_BASE + ("; " + ecx_advanced.SIZE_IMAGES if images else "")
+    log = ecx_advanced.install_log(HOME)
+    if DRY:
+        say("+", f"would install the packages into {vdir.replace(HOME, '~')}: {sizes}")
+    else:
+        say("+", f"installing the packages into {vdir.replace(HOME, '~')}, which takes a few minutes: {sizes} "
+                 f"(log: {log.replace(HOME, '~')})")
+        os.makedirs(os.path.dirname(log), exist_ok=True)
+        with open(log, "ab") as out:
+            code = subprocess.call(cmd, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        if code != 0:
+            say("!", f"pip could not install the packages (exit {code}; see {log.replace(HOME, '~')}). Fix that, "
+                     "then re-run with --with-search advanced. The search server was not registered.")
+            return state
+
+    # Ollama: the knowledge graph needs it; semantic search does not
+    ollama = shutil.which("ollama")
+    if not ollama:
+        say("!", "Ollama is not installed, so the knowledge graph (LightRAG) is off. Semantic search works "
+                 "without it. Get Ollama at https://ollama.com/download, then re-run with --with-search advanced.")
+    elif DRY:
+        say("+", f"would run `ollama pull nomic-embed-text` ({ecx_advanced.SIZE_OLLAMA})")
+    else:
+        say("+", f"pulling Ollama's embedding model: ollama pull nomic-embed-text ({ecx_advanced.SIZE_OLLAMA})")
+        with open(log, "ab") as out:
+            code = subprocess.call([ollama, "pull", "nomic-embed-text"], stdout=out, stderr=subprocess.STDOUT,
+                                   stdin=subprocess.DEVNULL)
+        if code != 0:
+            say("!", "ollama pull failed: is Ollama running? Open the app or run `ollama serve`, then "
+                     "`ollama pull nomic-embed-text`. The graph is built at the next session start after that.")
+    if ollama:
+        if llm.endswith("cloud"):
+            say("i", f"the graph's LLM is {llm}, an Ollama cloud model: run `ollama signin` once. Note text goes to "
+                     "Ollama's cloud to build and search the graph. To keep it on this machine, set ECX_LLM_MODEL to a "
+                     "local model and re-run with --with-search advanced")
+        else:
+            say("i", f"the graph's LLM is {llm}, saved for this vault")
+
+    # Claude Code: the vault's .mcp.json, merged (other servers stay)
+    reg = ecx_advanced.registration(HOME, vault, ECX)
+    try:
+        m = load_json(mcp_path)
+    except ValueError:
+        m = None
+    if not isinstance(m, dict) or not isinstance(m.get("mcpServers", {}), dict):
+        say("!", f"{mcp_path.replace(HOME, '~')} isn't a JSON object ECX can merge into, so the advanced search "
+                 "server was not registered for Claude Code")
+    else:
+        result = ecx_advanced.mcp_add(m, reg)
+        if result == "added":
+            save_json(mcp_path, m)
+            state["mcp_json"] = True
+            say("+", f"{ecx_advanced.SERVER} MCP server {'would be ' if DRY else ''}registered for Claude Code "
+                     f"in {mcp_path.replace(HOME, '~')}")
+        elif result == "present":
+            say("=", f"{ecx_advanced.SERVER} MCP server already registered for Claude Code")
+        else:
+            say("i", f"{mcp_path.replace(HOME, '~')} already has a different {ecx_advanced.SERVER} server, left as is")
+
+    # Codex: append [mcp_servers.ecx-vault-search] to ~/.codex/config.toml only if it isn't there
+    tpath = os.path.join(HOME, ".codex", "config.toml")
+    text = ""
+    if os.path.exists(tpath):
+        with open(tpath, encoding="utf-8") as f:
+            text = f.read()
+    has = ecx_advanced.codex_has(text)
+    if has is None:
+        say("!", "~/.codex/config.toml isn't valid TOML, so the advanced search server was not registered for Codex")
+    elif has:
+        say("=", f"{ecx_advanced.SERVER} MCP server already in ~/.codex/config.toml, left as is")
+    elif DRY:
+        say("~" if text else "+", f"would add [mcp_servers.{ecx_advanced.SERVER}] to ~/.codex/config.toml "
+                                  "(nothing else in it changes)")
+    else:
+        write_codex_toml(tpath, ecx_advanced.codex_add(text, reg))
+        say("+", f"{ecx_advanced.SERVER} MCP server registered for Codex in ~/.codex/config.toml")
+
+    # Re-index at session start: detached, and a no-op when no note changed
+    v = load_json(vpath)
+    if add_hooks(v, "SessionStart", f"{env_prefix} {hook_python()} {q(ECX + '/scripts/ecx_advanced.py')} reindex --vault {q(vault)}",
+                 "startup", 10):
+        save_json(vpath, v)
+        say("+", "re-index at session start (in the background, only when notes changed) "
+                 f"{'would be ' if DRY else ''}added to {vpath.replace(HOME, '~')}")
+
+    if DRY:
+        say("+", f"would start the first index in the background ({ecx_advanced.SIZE_MODELS}; "
+                 f"log: {ecx_advanced.index_log(HOME).replace(HOME, '~')})")
+    else:
+        # the stamp and the run read this, so record it before starting
+        ecx_qmd.save_state(HOME, vault, {**(ecx_qmd.vault_state(HOME, vault) or {}), "advanced": state, "images": images})
+        result = ecx_advanced.start_index(HOME, vault, images)
+        if result == "running":
+            say("=", "an index run is already in progress")
+        elif result == "unchanged":
+            say("=", "the index is up to date")
+        else:
+            say("+", f"started the index in the background ({ecx_advanced.SIZE_MODELS}). Search works once it "
+                     f"finishes (log: {ecx_advanced.index_log(HOME).replace(HOME, '~')})")
+    return state
 
 
 def main():
@@ -387,12 +577,20 @@ def main():
     ap.add_argument("--name", default=os.environ.get("USER", "me"))
     ap.add_argument("--with-mcp", action="store_true", help="register the local ecx-memory server for Claude Desktop, Cursor and Windsurf")
     ap.add_argument("--with-phone", action="store_true", help="sync the vault to its GitHub remote after every reply")
-    ap.add_argument("--with-search", nargs="?", const="keyword", choices=ecx_qmd.LEVELS,
-                    help="search the vault with qmd: keyword (the default) or smart (also downloads models, in the background)")
+    ap.add_argument("--with-wake", action="store_true",
+                    help="background service: wake Claude or Codex when agent mail needs a reply (macOS, Linux)")
+    ap.add_argument("--with-search", nargs="?", const="keyword", choices=ecx_qmd.LEVELS + ("advanced",),
+                    help="search the vault with qmd: keyword (the default) or smart (also downloads models, in the "
+                         "background); advanced adds ChromaDB semantic search and a LightRAG knowledge graph")
+    ap.add_argument("--with-advanced-images", action="store_true",
+                    help="with advanced search: add image and PDF search (CLIP; torch is about 2 GB on Linux)")
     ap.add_argument("--with-agy", action="store_true", help="Antigravity: newest Claude/Codex turns and agent mail at session start")
     ap.add_argument("--with-cursor", action="store_true", help="Cursor: newest Claude/Codex turns and agent mail at session start")
     ap.add_argument("--with-opencode", action="store_true", help="OpenCode: newest Claude/Codex turns and agent mail before every message")
-    ap.add_argument("--core", action="store_true", help="start small: shared memory, agent-sync, the danger guard and /boot only; re-run without --core to add the rest")
+    ap.add_argument("--with-packs", metavar="IDS",
+                    help="curated skill packs, each pinned to one commit: default, or ids from "
+                         + ", ".join(ecx_packs.BY_ID) + " (comma separated)")
+    ap.add_argument("--core", action="store_true", help="start small: shared memory, agent-sync, the danger guard and /ecx:boot only; re-run without --core to add the rest")
     ap.add_argument("--dry-run", action="store_true", help="print every file it would write, link or merge, and change nothing")
     ap.add_argument("--count-install", action="store_true", help="add this install to the public install count (one request to GitHub, no data sent)")
     for agent in ("gemini", "copilot", "cline", "amp"):
@@ -404,8 +602,14 @@ def main():
         else:
             argv.append(arg)
     a = ap.parse_args(argv)
+    if a.with_advanced_images:
+        a.with_search = "advanced"
     global DRY
     DRY = a.dry_run
+    try:
+        packs = ecx_packs.resolve(a.with_packs, codex=True)   # install always sets up Codex
+    except ValueError as e:
+        ap.error(str(e))
 
     vault = os.path.realpath(os.path.expanduser(a.vault))
     data = os.path.join(HOME, ".ecx", "index")   # ECX_DATA: unused now, kept so hooks from older installs still match
@@ -429,7 +633,7 @@ def main():
         if not isinstance(cfg, dict) or not isinstance(cfg.get("mcpServers", {}), dict):
             ap.error(f"{path} must contain a JSON object with an optional mcpServers object")
         servers = cfg.setdefault("mcpServers", {})
-        if "ecx-memory" in servers and servers["ecx-memory"] != mcp_registration:
+        if "ecx-memory" in servers and not ecx_mcp.is_ours(servers["ecx-memory"], ECX, vault):
             ap.error(f"{path} already defines a different ecx-memory server")
         mcp_configs[path] = cfg
     check_json_files([gpath, vpath, cpath, cgpath, cfgp])
@@ -448,10 +652,15 @@ def main():
                 starts = ecx_bridges.gemini_hooks(gemini)
             except (OSError, ValueError) as exc:
                 ap.error(str(exc))
-            if bridge_specs[agent] not in starts:
+            ours = [i for i, entry in enumerate(starts) if ecx_bridges.is_ours(agent, entry, ECX, vault)]
+            if ours:
+                starts[ours[0]] = bridge_specs[agent]   # in place, in case Python's path changed
+                for i in reversed(ours[1:]):
+                    del starts[i]
+            else:
                 starts.append(bridge_specs[agent])
         elif os.path.lexists(path) and (path.is_symlink() or not path.is_file()
-                                       or path.read_text(encoding="utf-8") != bridge_specs[agent]):
+                                       or not ecx_bridges.is_ours(agent, path.read_text(encoding="utf-8"), ECX, vault)):
             ap.error(f"{path} already contains a different hook or plugin")
 
     print(f"\nECX: installing for {a.name}\n  vault: {vault}\n")
@@ -468,13 +677,28 @@ def main():
     render(os.path.join(ECX, "templates", "AGENTS.md"), os.path.join(vault, "AGENTS.md"), values)
     render(os.path.join(ECX, "templates", "hot.md"), os.path.join(vault, ".remember", "hot.md"), values)
 
-    # 2. Skills, linked for Claude Code and for Codex / other agents
+    # 2. Skills: Claude Code loads them from the ECX plugin (/ecx:boot, so Claude Code's own /ship never
+    #    hides ECX's); Codex and other agents get folder links. No claude command: links for Claude too.
     print("Skills")
-    for target in (os.path.join(HOME, ".claude", "skills"), os.path.join(HOME, ".agents", "skills")):
+    if not DRY and ecx_plugin.claude_bin():
+        backup_once(gpath)   # registering writes ~/.claude/settings.json: back it up first
+    plugin = ecx_plugin.register(DRY, say)
+    claude_skills = os.path.join(HOME, ".claude", "skills")
+    if plugin and os.path.isdir(claude_skills):
+        old = [n for n in sorted(os.listdir(claude_skills)) if ecx_skill_link(os.path.join(claude_skills, n))]
+        for n in old:
+            if not DRY:
+                unlink_dir(os.path.join(claude_skills, n))
+        if old:
+            say("-", f"{len(old)} old skill links {'would be ' if DRY else ''}removed from ~/.claude/skills (the plugin has them)")
+    targets = [os.path.join(HOME, ".agents", "skills")]
+    if not plugin:
+        targets.insert(0, claude_skills)
+    for target in targets:
         mkdir(target)
         added = 0
-        src_dir = os.path.join(ECX, "skills")
-        for name in sorted(os.listdir(src_dir)):
+        src_dir = ecx_plugin.SKILLS
+        for name in ecx_plugin.skills():
             if a.core and name not in CORE_SKILLS:
                 continue
             dst = os.path.join(target, name)
@@ -489,19 +713,25 @@ def main():
             added += 1
         say("+", f"{added} skills {'would be ' if DRY else ''}linked into {target.replace(HOME, '~')}")
 
+    # 2b. Curated skill packs: fetched at their pinned commit, linked, never run
+    if packs:
+        print("Skill packs")
+        ecx_packs.install(packs, HOME, DRY, say)
+
     # 3. Global hooks: work in every project
     print("Hooks")
     g = load_json(gpath)
     h = os.path.join(ECX, "hooks")
+    py = hook_python()
     n = 0
-    n += add_hooks(g, "PreToolUse", f"{PY} {q(h + '/guard_dangerous.py')}", "Bash", 5)
+    n += add_hooks(g, "PreToolUse", f"{py} {q(h + '/guard_dangerous.py')}", "Bash", 5)
     if not a.core:
-        n += add_hooks(g, "PreToolUse", f"{PY} {q(h + '/mcp_health.py')} pre", "^mcp__", 3)
-        n += add_hooks(g, "PostToolUse", f"{PY} {q(h + '/mcp_health.py')} ok", "^mcp__", 3)
-        n += add_hooks(g, "PostToolUseFailure", f"{PY} {q(h + '/mcp_health.py')} fail", "^mcp__", 3)
-        n += add_hooks(g, "Stop", f"{PY} {q(h + '/usage_tracker.py')}", None, 15)
-        n += add_hooks(g, "Stop", f"{PY} {q(h + '/notify_done.py')}", None, 8)
-        n += add_hooks(g, "Stop", f"{PY} {q(h + '/tests_before_done.py')}", None, 600)
+        n += add_hooks(g, "PreToolUse", f"{py} {q(h + '/mcp_health.py')} pre", "^mcp__", 3)
+        n += add_hooks(g, "PostToolUse", f"{py} {q(h + '/mcp_health.py')} ok", "^mcp__", 3)
+        n += add_hooks(g, "PostToolUseFailure", f"{py} {q(h + '/mcp_health.py')} fail", "^mcp__", 3)
+        n += add_hooks(g, "Stop", f"{py} {q(h + '/usage_tracker.py')}", None, 15)
+        n += add_hooks(g, "Stop", f"{py} {q(h + '/notify_done.py')}", None, 8)
+        n += add_hooks(g, "Stop", f"{py} {q(h + '/tests_before_done.py')}", None, 600)
     if "statusLine" not in g and not a.core:
         g["statusLine"] = {"type": "command", "command": f"bash {q(ECX + '/statusline/statusline.sh')}"}
         say("+", "status line: context bar + unread agent mail")
@@ -513,9 +743,9 @@ def main():
     v.setdefault("env", {}).update(env)
     n = 0
     n += add_hooks(v, "SessionStart", f"{E} bash {q(h + '/session_context.sh')}", None, 10)
-    n += add_hooks(v, "SessionStart", f"{E} {PY} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
-    n += add_hooks(v, "UserPromptSubmit", f"{E} {PY} {q(ECX + '/agent-sync/sync.py')} inject --me claude", None, 5)
-    n += add_hooks(v, "PostCompact", f"{E} {PY} {q(ECX + '/memory/update_hot.py')}", None, 10)
+    n += add_hooks(v, "SessionStart", f"{E} {py} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
+    n += add_hooks(v, "UserPromptSubmit", f"{E} {py} {q(ECX + '/agent-sync/sync.py')} inject --me claude", None, 5)
+    n += add_hooks(v, "PostCompact", f"{E} {py} {q(ECX + '/memory/update_hot.py')}", None, 10)
     n += add_hooks(v, "Stop", f"{E} bash {q(ECX + '/phone-vault/remember_on_stop.sh')}", None, 5)
     if a.with_phone:
         n += add_hooks(v, "Stop", f"({E} nohup bash {q(ECX + '/phone-vault/sync.sh')} >/dev/null 2>&1 &)", None, 5)
@@ -523,9 +753,13 @@ def main():
     say("+", f"{n} vault hooks added to {vpath.replace(HOME, '~')}")
 
     # 5. Codex: same agent-sync hook (Codex asks you to trust new hooks once)
+    # On Windows Codex runs hooks with PowerShell, where a quoted path is just text, so Python's path
+    # stays as it is there.
+    if os.name == "nt":
+        py = PY
     c = load_json(cpath)
-    n = int(add_hooks(c, "UserPromptSubmit", f"{E} {PY} {q(ECX + '/agent-sync/sync.py')} inject --me codex", None, 5))
-    n += add_hooks(c, "SessionStart", f"{E} {PY} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
+    n = int(add_hooks(c, "UserPromptSubmit", f"{E} {py} {q(ECX + '/agent-sync/sync.py')} inject --me codex", None, 5))
+    n += add_hooks(c, "SessionStart", f"{E} {py} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
     if a.with_phone:
         n += add_hooks(c, "Stop", f"({E} nohup bash {q(ECX + '/phone-vault/sync.sh')} >/dev/null 2>&1 &)", None, 5)
     save_json(cpath, c)
@@ -534,7 +768,7 @@ def main():
     # Codex, every project: tests run before Codex can call a task done
     if not a.core:
         cg = load_json(cgpath)
-        n = int(add_hooks(cg, "Stop", f"{PY} {q(h + '/tests_before_done.py')}", None, 600))
+        n = int(add_hooks(cg, "Stop", f"{py} {q(h + '/tests_before_done.py')}", None, 600))
         save_json(cgpath, cg)
         say("+", f"{n} Codex hooks added to ~/.codex/hooks.json (tests before done; approve once in Codex: /hooks, press t)")
 
@@ -553,14 +787,16 @@ def main():
                     say("!", "Gemini CLI's ecx-context hook is disabled in hooksConfig.disabled. Use /hooks enable ecx-context to enable it.")
         elif DRY:
             say("+", f"would register {agent} in {path}")
-        elif not path.exists():
+        elif not path.exists() or path.read_text(encoding="utf-8") != bridge_specs[agent]:
             path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("x", encoding="utf-8", newline="\n") as f:
+            with path.open("w", encoding="utf-8", newline="\n") as f:
                 f.write(bridge_specs[agent])
             if agent == "cline":
                 path.chmod(0o700)
         if not DRY:
             say("+", f"{agent} context bridge registered in {path}")
+        if agent == "cline":
+            ecx_bridges.remove_old_cline(HOME, bridge_specs[agent], DRY, say)
 
     if a.with_agy or a.with_cursor or a.with_opencode:
         print("Other agents")
@@ -589,7 +825,10 @@ def main():
         with open(os.path.join(ECX, "agent-sync", "opencode", "ecx.js")) as f:
             plugin = (f.read().replace('"__ECX_PYTHON__"', json.dumps(PY))
                       .replace('"__ECX_BRIDGE__"', json.dumps(os.path.join(ECX, "agent-sync", "ecx_bridge.py"))))
-        mine = not os.path.exists(opath) or "ECX for OpenCode" in open(opath, errors="replace").read()
+        mine = not os.path.exists(opath)
+        if not mine:
+            with open(opath, errors="replace") as f:
+                mine = "ECX for OpenCode" in f.read()
         if not mine:
             say("i", f"OpenCode: {opath.replace(HOME, '~')} is someone else's plugin, left as is")
         elif DRY:
@@ -607,7 +846,22 @@ def main():
         say("+", f"ecx-memory {'would be registered' if DRY else 'registered'} in {path.replace(HOME, '~')}")
 
     if a.with_search:
-        setup_search(a.with_search, vault, mpath)
+        prev = ecx_qmd.vault_state(HOME, vault) or {}
+        qmd_added = setup_search(a.with_search, vault, mpath)
+        entry = {k: v for k, v in prev.items() if k in ("advanced", "images")}   # advanced parts stay until uninstall
+        if qmd_added is not None:
+            entry["mcp_json"] = qmd_added
+        if a.with_search == "advanced":
+            images = a.with_advanced_images or bool(prev.get("images"))
+            if prev.get("images") and not a.with_advanced_images:
+                say("i", "image search stays on from your earlier install")
+            adv = setup_advanced(vault, mpath, vpath, images, E)
+            if adv is not None:
+                entry.update({"advanced": adv, "images": images})
+            entry["qmd"] = qmd_added is not None
+        if not DRY and (qmd_added is not None or "advanced" in entry):
+            entry["level"] = a.with_search if a.with_search != "advanced" or "advanced" in entry else "keyword"
+            ecx_qmd.save_state(HOME, vault, entry)
 
     # agent mail renders to a markdown file you can read
     mkdir(os.path.join(HOME, ".agent-sync"))
@@ -615,6 +869,31 @@ def main():
     cfg.setdefault("chat_md", os.path.join(vault, "agents", "AGENT_CHAT.md"))
     cfg.update({"user": a.name, "vault": vault})        # read by agent-sync/ecx_bridge.py
     save_json(cfgp, cfg)
+
+    if not a.with_wake:
+        # the service runs a copy in ~/.agent-sync/bin: refresh it, so a pull reaches an enabled service
+        spec = importlib.util.spec_from_file_location("ecx_wake", os.path.join(ECX, "agent-sync", "wake.py"))
+        wake = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(wake)
+        a.with_wake = wake.installed()
+
+    if a.with_wake:
+        print("Wake agents on mail")
+        if DRY:
+            say("+", "would turn on the wake service: mail that needs a reply wakes the other agent's open chat")
+        else:
+            import contextlib
+            import io
+            spec = importlib.util.spec_from_file_location("ecx_wake", os.path.join(ECX, "agent-sync", "wake.py"))
+            wake = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(wake)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = wake.service_on()
+            if code == 0:
+                say("+", "wake service on: mail that needs a reply wakes the other agent's open chat")
+            else:
+                say("!", "wake service not started: " + buf.getvalue().strip())
 
     if a.with_phone:
         print("Phone vault")
@@ -640,7 +919,7 @@ def main():
     if DRY:
         print("\nDry run finished. Nothing was changed. Re-run without --dry-run to apply.\n")
         return
-    print(f"\nDone. Open Claude Code in {vault} and say: /boot\n"
+    print(f"\nDone. Open Claude Code in {vault} and say: {'/ecx:boot' if plugin else '/boot'}\n"
           f"Check everything any time: {PYTHON} {ECX}/scripts/doctor.py --vault {vault}\n")
 
 

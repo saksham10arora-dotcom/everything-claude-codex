@@ -71,6 +71,20 @@ class EcxSetup(unittest.TestCase):
         with open(os.path.join(self.home, ".claude", "settings.json")) as f:
             self.assertIn("guard_dangerous.py", f.read())
 
+    def test_run_steps_are_install_sections_and_the_closing_lines_are_finish(self):
+        vault = os.path.join(self.home, "v")
+        r = self.call("run", "--vault", vault, "--mode", "new")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        events = [json.loads(line) for line in r.stdout.splitlines()]
+        steps = {e["step"] for e in events}
+        self.assertLessEqual(steps, {"check", "start", "cleanup of retired parts", "vault", "skills", "hooks", "search",
+                                     "other agents", "phone vault", "install count", "finish", "done"}, steps)
+        finish = [e for e in events if e["step"] == "finish"]
+        self.assertEqual([e["status"] for e in finish], ["progress", "progress"])
+        self.assertTrue(finish[0]["message"].startswith("Done. Open Claude Code in"))
+        self.assertTrue(finish[1]["message"].startswith("Check everything any time:"))
+        self.assertEqual(events[-1]["step"], "done")
+
     def test_plan_passes_the_phone_and_memory_server_extras(self):
         vault = os.path.join(self.home, "fresh")
         out = json.loads(self.call("plan", "--vault", vault, "--mode", "new", "--mcp").stdout)

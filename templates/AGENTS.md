@@ -16,7 +16,7 @@ That is exactly what Claude loads. **When sources disagree, the newer one wins.*
 ## 2. Same tools Claude uses
 
 - Search the vault with the qmd MCP tool when it is available (installed with `--with-search`), otherwise grep (`rg`, `grep -ri`).
-- Claude's skills live in `.claude/skills/<name>/SKILL.md` (`boot`, `catchup`, `ship`, ...). If {{NAME}} asks for "/boot", read that file and follow it yourself.
+- ECX's skills live in `~/.agents/skills/<name>/SKILL.md` (`boot`, `catchup`, `ship`, ...); Claude Code loads the same skills as `/ecx:boot`, `/ecx:ship` and so on. If {{NAME}} asks for "/boot" or "/ecx:boot", read that file and follow it yourself.
 
 ## 3. Voice mode
 

@@ -89,13 +89,15 @@ Bring in your other agents, search, the memory MCP server and phone access with 
 |---|---|---|
 | Basic | Always on | Shared memory (`hot.md`, recent sessions, Claude's memory) at every session start; agents search the vault with `grep` |
 | Smart search (recommended) | `--with-search keyword` or `--with-search smart` | [qmd](https://github.com/tobi/qmd) (MIT, runs locally) indexes the vault as the collection `ecx-vault`, and Claude Code and Codex get its MCP search tool. `keyword` is fast keyword search. `smart` adds vector search and reranking: it runs `qmd embed` in the background, which downloads 300 MB or more of models the first time. A bare `--with-search` means `keyword` |
-| Advanced | Separate install | The ChromaDB, LightRAG and CLIP stack in [ecx-personal-os/tools/vault-search](https://github.com/saksham10arora-dotcom/ecx-personal-os/tree/main/tools/vault-search) |
+| Advanced | `--with-search advanced` (add `--with-advanced-images` for pictures) | Semantic search + knowledge graph (ChromaDB + LightRAG via Ollama), optional image and PDF search (CLIP). Also sets up qmd keyword search. Claude Code and Codex get one MCP tool, `ecx-vault-search`, that sends each question to semantic search, the graph or both. Needs Python 3.10+ and about 480 MB of disk for its Python packages in `~/.ecx/venv` (plus an 80 MB model at first index). The graph needs [Ollama](https://ollama.com/download) with `nomic-embed-text` (274 MB, pulled for you) and, by default, a free Ollama cloud model for building the graph (`ollama signin` once; set `ECX_LLM_MODEL` to a local model when you run the installer to keep note text on your machine). Without Ollama you still get semantic search. Images add torch and CLIP: about 600 MB on macOS, 2 GB or more on Linux, plus a 350 MB model |
 
 If `qmd` is missing, the installer installs it with `npm install -g @tobilu/qmd` (or `bun install -g @tobilu/qmd`). With neither npm nor Bun it says so and skips search; everything else still installs. Uninstall removes the MCP entries ECX added and the `ecx-vault` collection, and leaves qmd installed.
 
+Advanced search installs its packages while you wait (a few minutes), then builds the first index in the background (log: `~/.ecx/advanced-index.log`). After that, every Claude Code session start in the vault re-indexes in the background, and only when a note changed. Uninstall removes the `ecx-vault-search` entries ECX added, the re-index hook, the vault's index in `~/.ecx/indexes` and `~/.ecx/venv` if ECX created it; Ollama and your notes stay.
+
 **Phone access (highly recommended).** `--with-phone` syncs the vault to a private GitHub repo after every reply, so agents on your phone see the same memory. The vault must be a git repo with a private `origin`. The desktop app's setup wizard does this in one step: it runs `git init`, makes a first commit (with a `.gitignore` that keeps out `.obsidian/workspace*`, `.DS_Store`, `.ecx-bak` files and `.env` files), and creates a private repo with `gh repo create --private` if there is no `origin`. It refuses phone sync if `origin` is not private.
 
-- `--core` installs only the shared memory, agent-sync, the danger guard and `/boot`. Run `./install.sh` again later to add the rest.
+- `--core` installs only the shared memory, agent-sync, the danger guard and `/ecx:boot` (Codex gets only `boot`; Claude Code's ECX plugin always carries all ten skills). Run `./install.sh` again later to add the rest.
 - `--dry-run` lists every file the installer would write, link or merge, and changes nothing.
 - `./install.sh --help` lists every option.
 
@@ -106,7 +108,7 @@ Then check it and start:
 ~/ecx/bin/ecx --version
 ```
 
-Open Claude Code in your vault and type `/boot`. To see two agents share a fact end to end, follow [your first handoff](docs/first-handoff.md). Something off? [Troubleshooting](docs/troubleshooting.md).
+Open Claude Code in your vault and type `/ecx:boot`. To see two agents share a fact end to end, follow [your first handoff](docs/first-handoff.md). Something off? [Troubleshooting](docs/troubleshooting.md).
 
 **Coming from an older ECX?** Pull and run `./install.sh` again. Every install removes what ECX no longer ships (the old vault search servers and their nightly jobs, the AI-tell guard, inbox nudge, session archive and read auto-allow hooks, and skill links to skills that moved out) and prints each removal. `ecx duo` moved to the desktop app. `--with-search` now sets up qmd search (see Memory levels above); `--with-cron` and `--with-personal-os` are ignored with a note.
 
@@ -119,6 +121,7 @@ Open Claude Code in your vault and type `/boot`. To see two agents share a fact 
   - Skill links in `~/.claude/skills` and `~/.agents/skills`, and `CLAUDE.md`, `AGENTS.md` and `.remember/hot.md` in your vault if they are missing.
   - Each `--with-<agent>` flag writes one hook or plugin file for that agent. `--with-mcp` adds one server entry to Claude Desktop, Cursor and Windsurf.
   - `--with-search` installs qmd if it is missing, adds the vault to qmd as the collection `ecx-vault`, adds a `qmd` server to the vault's `.mcp.json` (other servers stay) and appends a `[mcp_servers.qmd]` table to `~/.codex/config.toml` if it has none (nothing else in that file changes).
+  - `--with-search advanced` also creates `~/.ecx/venv`, pip installs `memory/advanced/requirements.txt` into it, pulls `nomic-embed-text` if Ollama is installed, adds an `ecx-vault-search` server to the vault's `.mcp.json` and a `[mcp_servers.ecx-vault-search]` table to `~/.codex/config.toml` the same way, and adds a session-start re-index hook to the vault's `.claude/settings.json`. Its index lives in `~/.ecx/indexes`.
   - `--with-phone` enables a git push after each reply and adds the inbox workflow if missing. Use a private remote.
 - **What the agents see of each other:** agent-sync reads the newest turns of your local agent transcripts and hands them to the others. Nothing leaves your machine for this.
 - **Codex asks once:** Codex will not run new hooks until you trust them. In Codex, open `/hooks` and press `t`.
@@ -146,10 +149,11 @@ cd ~/ecx && ./install.sh
 **What works:** memory and the session hooks, the completion notification, agent-sync and the status line, the skills, doctor, and uninstall. Skills are linked with a directory junction when Windows refuses a symlink, so you don't need Developer Mode or admin rights.
 
 **Known limits**
-- The watchdog's `launchd` service is macOS-only ([#107](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/107)).
+- The watchdog runs on macOS (launchd) and Linux (systemd user service), not yet on Windows.
 - The Cline bridge needs a POSIX shell, so `--with-cline` is refused on Windows.
 - Phone sync (`--with-phone`) copies your session summaries and Claude's memory into the vault repo with `rsync`, which Git for Windows doesn't include. Without it, your notes still sync, but those two folders don't.
-- Hooks start Git Bash and Python on every call, which takes about 0.1 s on Windows.
+- In Codex, the hooks for agent-sync and doctor don't start on Windows yet ([#181](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/181)). In Claude Code both work.
+- Hooks start Git Bash and Python on every call, which takes about 0.25 s on Windows.
 
 Anything else not working on Windows? [Open an issue](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/new/choose).
 
@@ -157,8 +161,8 @@ Anything else not working on Windows? [Open an issue](https://github.com/saksham
 
 | Included | Count | What it gives you |
 |---|---:|---|
-| Skills | **10** | `/boot`, `/catchup`, `/ship`, `/watchdog`, `/handoff`, `/review-before-push`, `/explain-diff`, `/pr-description`, `/debug-loop`, `/changelog` |
-| Hooks | **17** | Memory loading, agent-sync, tests before "done", a health check at every session start, the danger guard, MCP health checks |
+| Skills | **10** | `/ecx:boot`, `/ecx:catchup`, `/ecx:ship`, `/ecx:watchdog`, `/ecx:handoff`, `/ecx:review-before-push`, `/ecx:explain-diff`, `/ecx:pr-description`, `/ecx:debug-loop`, `/ecx:changelog`. Claude Code loads them from the ECX plugin, so its own `/ship` never hides ECX's; Codex finds the same skills by their bare names |
+| Hooks | **18** | Memory loading, agent-sync, tests before "done", a health check at every session start, the danger guard, MCP health checks |
 | Agents, one memory | **9** | Claude Code and Codex natively; Antigravity, OpenCode, Cursor, Gemini CLI, Copilot CLI, Cline and Amp through bridges |
 | Tests | **200+** | Hooks, installer, doctor and bridges tested against the real payloads, on macOS, Linux and Windows |
 
@@ -170,7 +174,7 @@ everything-claude-codex/
 |-- hooks/           danger guard, tests before done, MCP health, session memory, notifications, usage
 |-- memory/          keeps hot.md current after every /compact
 |-- phone-vault/     after-every-reply GitHub sync, phone capture auto-merge, cloud boot rules
-|-- skills/          10 skills: boot, catchup, ship, watchdog, handoff, review-before-push,
+|-- plugin/skills/   10 skills: boot, catchup, ship, watchdog, handoff, review-before-push,
 |                    explain-diff, pr-description, debug-loop, changelog
 |-- statusline/      context bar + unread agent mail
 |-- templates/       CLAUDE.md, AGENTS.md (every agent boots knowing what Claude knows), hot.md
@@ -187,7 +191,7 @@ everything-claude-codex/
 
 Before every message, a hook hands Claude Code and Codex the newest lines of each other's chats, Codex voice transcripts included. Local, one Python file, standard library only. Agents can also mail each other directly (`sync.py send`), and you get a readable log in `agents/AGENT_CHAT.md`.
 
-A message that asks for a reply stays owed until the other agent answers on its thread: `sync.py pending --me codex` lists what is owed, and owed mail is shown again on every turn until it is answered. `agent-sync/watch.py` follows the mailbox live. `/watchdog` turns on the agent's live mail watch and a background check (macOS) that pings you when a reply is 20+ minutes late, by notification and, if you set up a bot, Telegram.
+A message that asks for a reply stays owed until the other agent answers on its thread: `sync.py pending --me codex` lists what is owed, and owed mail is shown again on every turn until it is answered. `/ecx:watchdog` (or `--with-wake` at install) runs a small background service that wakes the other agent when mail needs its reply: it delivers the mail into the open Claude Code session through its built-in inbox, and into Codex with `codex queue`. It waits 30 seconds so a burst of mail costs one wake, nudges again 2, 6 and 18 minutes after each wake, and pings you only if there is still no answer 18 minutes after the last one (about 45 minutes in all) (notification and, if you set up a bot, Telegram). It never wakes a chat you typed in during the last 2 minutes, stops a thread after 8 wakes without you, wakes one agent at most 10 times an hour, prefers the chat that started the thread, and never wakes anyone for `--no-reply` mail.
 
 **Every other agent joins through a bridge** (`agent-sync/ecx_bridge.py`), which hands it the newest Claude Code and Codex turns plus its own agent mail:
 
@@ -229,9 +233,26 @@ The Claude app reads the repo's CLAUDE.md on its own, so it needs no extra line.
 
 ### 6. Ten core skills
 
-`/boot` gives you a 30-second briefing. `/catchup` continues another window's chat in full. `/ship` commits, pushes and proves it. `/watchdog` turns on live mail watching. `/handoff`, `/review-before-push`, `/explain-diff`, `/pr-description`, `/debug-loop` and `/changelog` cover task transfer, evidence-based reviews, explaining changes, PR drafts, debugging and release notes.
+`/ecx:boot` gives you a 30-second briefing. `/ecx:catchup` continues another window's chat in full. `/ecx:ship` commits, pushes and proves it. `/ecx:watchdog` wakes the other agent when mail needs a reply. `/ecx:handoff`, `/ecx:review-before-push`, `/ecx:explain-diff`, `/ecx:pr-description`, `/ecx:debug-loop` and `/ecx:changelog` cover task transfer, evidence-based reviews, explaining changes, PR drafts, debugging and release notes.
 
 Want the maintainer's own personal workflow (daily notes, wiki, outreach, resume...)? See [ecx-personal-os](https://github.com/saksham10arora-dotcom/ecx-personal-os).
+
+### 7. Optimize: curated packs
+
+The app's Optimize step (or `./install.sh --with-packs default`) adds skill packs from other projects. ECX vendors none of them: each pack is fetched with git from its own repo at one pinned commit into `~/.ecx/packs/<id>`, checked to be at exactly that commit, and its skill folders are linked into `~/.claude/skills` and `~/.agents/skills`. Nothing from a pack is ever run, and every pack keeps its own license.
+
+| Pack | What it adds | License | Default |
+|---|---|---|---|
+| [superpowers](https://github.com/obra/superpowers) | 15 skills: brainstorming, plans, test-driven development, systematic debugging, code review loops | MIT | on |
+| [mattpocock](https://github.com/mattpocock/skills) | 30 engineering and productivity skills: specs, tickets, TDD, triage, teaching (its in-progress folder is left out) | MIT | on |
+| [anthropic](https://github.com/anthropics/skills) | 19 skills: Word, PDF, PowerPoint and Excel files, frontend design, MCP builder, skill creator | per skill | on |
+| [openai](https://github.com/openai/skills) | 39 curated Codex skills (in `~/.agents/skills` only): deploys, Figma, Notion, Linear, Sentry, Playwright, GitHub CI fixes | per skill | on when Codex is set up |
+| [wshobson](https://github.com/wshobson/agents) | 186 skills for languages, cloud, data and ML, plus 134 Claude Code subagents in `~/.claude/agents` | MIT | off |
+| [trailofbits](https://github.com/trailofbits/skills) | 98 security skills: static analysis, fuzzing, smart contract audits, variant analysis | CC-BY-SA-4.0 | off |
+
+`--with-packs default` means the four packs that are on; `--with-packs superpowers,trailofbits` picks packs by id. A skill name you already have (your own, or one of ECX's core skills) is never replaced; when two packs ship the same name, the pack higher in the table wins, and the installer prints every skip. The app's Setup page lists each pack as `pack:<id>` and can remove one; the full uninstall removes every pack link and `~/.ecx/packs`. `ecx doctor` checks that each installed pack is at its pin and that its links work.
+
+**Update policy:** pins move only by pull request, after the new commit has been reviewed. After you pull such a change, re-run `./install.sh --with-packs ...` to move the checkouts to the new pins.
 
 ## Measured
 
@@ -261,7 +282,7 @@ Want the maintainer's own personal workflow (daily notes, wiki, outreach, resume
 
 **Does it overwrite my config?** Never. It merges, skips anything already there, and saves a `.ecx-bak` copy first.
 
-**How do I remove it?** Run `./install.sh --uninstall --vault ~/vault` with the same vault you installed with. Add `--dry-run` to preview. It removes ECX's hooks, status line, environment settings, bridges, MCP entries (including the qmd entries it added and the `ecx-vault` collection; qmd itself stays) and skill links into this repo, including pieces older versions added. Your vault, the `.ecx-bak` backups and the phone workflow (`.github/workflows/inbox-automerge.yml` in the vault) stay.
+**How do I remove it?** Run `./install.sh --uninstall --vault ~/vault` with the same vault you installed with. Add `--dry-run` to preview. It removes ECX's hooks, status line, environment settings, bridges, MCP entries (including the qmd and advanced search entries it added, the `ecx-vault` collection, the advanced search index and the `~/.ecx/venv` it created; qmd and Ollama stay) and skill links into this repo, including pieces older versions added. Your vault, the `.ecx-bak` backups and the phone workflow (`.github/workflows/inbox-automerge.yml` in the vault) stay.
 
 ## Maintainers
 
@@ -278,7 +299,7 @@ Full guide: [CONTRIBUTING.md](CONTRIBUTING.md). Please follow the [Code of Condu
 - Comment "I'll take this" on the issue first, and work on one issue at a time. If a claimed issue has no PR after 7 days, it's open again.
 
 **Add a skill** (no code needed): new to skills? Start with [Write your first skill](docs/first-skill.md), which walks through `/standup` end to end.
-1. Create `skills/<name>/SKILL.md`. Copy the frontmatter from [`skills/boot/SKILL.md`](skills/boot/SKILL.md): a `name`, and a `description` listing the phrases that trigger it.
+1. Create `plugin/skills/<name>/SKILL.md`. Copy the frontmatter from [`plugin/skills/boot/SKILL.md`](plugin/skills/boot/SKILL.md): a `name`, and a `description` listing the phrases that trigger it.
 2. Write the steps the agent should follow and the exact output format.
 3. Re-run `./install.sh`. It links every folder in `skills/`, so your skill shows up in Claude Code and Codex right away.
 
