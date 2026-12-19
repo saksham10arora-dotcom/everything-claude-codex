@@ -1,6 +1,6 @@
 ---
 name: explain-diff
-description: Use when the user says "/explain-diff", "what changed here", "walk me through this patch", or "explain this PR".
+description: Use when the user says "/ecx:explain-diff", "/explain-diff", "what changed here", "walk me through this patch", or "explain this PR".
 ---
 
 # /explain-diff

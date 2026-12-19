@@ -1,6 +1,6 @@
 ---
 name: catchup
-description: Use when the user says "/catchup", "catch up", "what did I do in the other session", "read my last session", "continue from the app", "continue from terminal", or wants this Claude to read the full conversation history from another Claude Code surface (terminal <-> desktop Code tab)
+description: Use when the user says "/ecx:catchup", "/catchup", "catch up", "what did I do in the other session", "read my last session", "continue from the app", "continue from terminal", or wants this Claude to read the full conversation history from another Claude Code surface (terminal <-> desktop Code tab)
 ---
 
 # CATCHUP: cross-surface conversation continuity
@@ -18,8 +18,10 @@ Does NOT work in plain claude.ai chat or cloud sessions (no local file access).
 Pass the user's argument straight through. No argument means "latest". Run it with `python3` (`python` on Windows, where `python3` only opens the Microsoft Store):
 
 ```bash
-python3 ~/.claude/skills/catchup/catchup.py <ARG>
+python3 "${CLAUDE_SKILL_DIR}/catchup.py" <ARG>
 ```
+
+In Codex, or anywhere `${CLAUDE_SKILL_DIR}` was not filled in, use `~/.agents/skills/catchup/catchup.py`.
 
 Argument mapping:
 - (none) / "latest" -> most recent OTHER session, full text

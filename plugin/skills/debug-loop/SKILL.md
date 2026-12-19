@@ -1,6 +1,6 @@
 ---
 name: debug-loop
-description: Use when the user says "/debug-loop", "debug this failure", "find the root cause", or "figure out why this broke".
+description: Use when the user says "/ecx:debug-loop", "/debug-loop", "debug this failure", "find the root cause", or "figure out why this broke".
 ---
 
 # /debug-loop

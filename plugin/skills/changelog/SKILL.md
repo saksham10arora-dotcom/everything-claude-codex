@@ -1,6 +1,6 @@
 ---
 name: changelog
-description: Use when the user says "/changelog", "draft release notes", "what shipped since the last release", or "update the changelog".
+description: Use when the user says "/ecx:changelog", "/changelog", "draft release notes", "what shipped since the last release", or "update the changelog".
 ---
 
 # /changelog

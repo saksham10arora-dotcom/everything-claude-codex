@@ -24,12 +24,13 @@ import sys
 import urllib.request
 
 if __package__:
-    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_qmd
+    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd
 else:
     import ecx_advanced
     import ecx_legacy
     import ecx_mcp
     import ecx_packs
+    import ecx_plugin
     import ecx_qmd
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -55,7 +56,7 @@ RETIRED_FLAGS = {
     "--with-personal-os": "the personal OS pack moved to github.com/saksham10arora-dotcom/ecx-personal-os",
 }
 
-# --core: the three things to try first (shared memory, the guard, /boot)
+# --core: the three things to try first (shared memory, the guard, /ecx:boot)
 CORE_SKILLS = {"boot"}
 
 
@@ -90,6 +91,25 @@ def link_dir(src, dst):
             raise
         import _winapi
         _winapi.CreateJunction(src, dst)
+
+
+def ecx_skill_link(path):
+    """A link to one of this checkout's skill folders (made by this or an older install)."""
+    if not is_link(path):
+        return False
+    raw = os.readlink(path)
+    if raw.startswith("\\\\?\\"):   # Windows reports links with a \\?\ prefix
+        raw = raw[4:]
+    target = os.path.normcase(os.path.abspath(os.path.join(os.path.dirname(path), raw)))
+    homes = {os.path.normcase(os.path.abspath(os.path.join(ECX, *parts))) for parts in ecx_legacy.SKILL_HOMES}
+    return os.path.dirname(target) in homes
+
+
+def unlink_dir(link):
+    if os.name == "nt" and os.path.isdir(link):
+        os.rmdir(link)   # directory symlinks and junctions on Windows are removed with rmdir
+    else:
+        os.unlink(link)
 
 
 def memory_dir(vault):
@@ -136,15 +156,20 @@ def check_json_files(paths):
         sys.exit(1)
 
 
-def save_json(path, data):
-    if DRY:
-        say("~" if os.path.exists(path) else "+", f"would {'merge into' if os.path.exists(path) else 'write'} {path.replace(HOME, '~')}")
-        return
+def backup_once(path):
+    """Before ECX (or claude, for ECX) first changes a settings file: keep a copy, or mark it as ECX's."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     if os.path.exists(path) and not os.path.exists(path + ".ecx-bak") and not os.path.exists(path + ".ecx-new"):
         shutil.copy(path, path + ".ecx-bak")   # your settings from before ECX (a file ECX created has none)
     elif not os.path.exists(path) and not os.path.exists(path + ".ecx-new"):
         open(path + ".ecx-new", "w").close()   # marks a file ECX created, so uninstall removes it
+
+
+def save_json(path, data):
+    if DRY:
+        say("~" if os.path.exists(path) else "+", f"would {'merge into' if os.path.exists(path) else 'write'} {path.replace(HOME, '~')}")
+        return
+    backup_once(path)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
         f.write("\n")
@@ -549,7 +574,7 @@ def main():
     ap.add_argument("--with-packs", metavar="IDS",
                     help="curated skill packs, each pinned to one commit: default, or ids from "
                          + ", ".join(ecx_packs.BY_ID) + " (comma separated)")
-    ap.add_argument("--core", action="store_true", help="start small: shared memory, agent-sync, the danger guard and /boot only; re-run without --core to add the rest")
+    ap.add_argument("--core", action="store_true", help="start small: shared memory, agent-sync, the danger guard and /ecx:boot only; re-run without --core to add the rest")
     ap.add_argument("--dry-run", action="store_true", help="print every file it would write, link or merge, and change nothing")
     ap.add_argument("--count-install", action="store_true", help="add this install to the public install count (one request to GitHub, no data sent)")
     for agent in ("gemini", "copilot", "cline", "amp"):
@@ -636,13 +661,28 @@ def main():
     render(os.path.join(ECX, "templates", "AGENTS.md"), os.path.join(vault, "AGENTS.md"), values)
     render(os.path.join(ECX, "templates", "hot.md"), os.path.join(vault, ".remember", "hot.md"), values)
 
-    # 2. Skills, linked for Claude Code and for Codex / other agents
+    # 2. Skills: Claude Code loads them from the ECX plugin (/ecx:boot, so Claude Code's own /ship never
+    #    hides ECX's); Codex and other agents get folder links. No claude command: links for Claude too.
     print("Skills")
-    for target in (os.path.join(HOME, ".claude", "skills"), os.path.join(HOME, ".agents", "skills")):
+    if not DRY and ecx_plugin.claude_bin():
+        backup_once(gpath)   # registering writes ~/.claude/settings.json: back it up first
+    plugin = ecx_plugin.register(DRY, say)
+    claude_skills = os.path.join(HOME, ".claude", "skills")
+    if plugin and os.path.isdir(claude_skills):
+        old = [n for n in sorted(os.listdir(claude_skills)) if ecx_skill_link(os.path.join(claude_skills, n))]
+        for n in old:
+            if not DRY:
+                unlink_dir(os.path.join(claude_skills, n))
+        if old:
+            say("-", f"{len(old)} old skill links {'would be ' if DRY else ''}removed from ~/.claude/skills (the plugin has them)")
+    targets = [os.path.join(HOME, ".agents", "skills")]
+    if not plugin:
+        targets.insert(0, claude_skills)
+    for target in targets:
         mkdir(target)
         added = 0
-        src_dir = os.path.join(ECX, "skills")
-        for name in sorted(os.listdir(src_dir)):
+        src_dir = ecx_plugin.SKILLS
+        for name in ecx_plugin.skills():
             if a.core and name not in CORE_SKILLS:
                 continue
             dst = os.path.join(target, name)
@@ -855,7 +895,7 @@ def main():
     if DRY:
         print("\nDry run finished. Nothing was changed. Re-run without --dry-run to apply.\n")
         return
-    print(f"\nDone. Open Claude Code in {vault} and say: /boot\n"
+    print(f"\nDone. Open Claude Code in {vault} and say: {'/ecx:boot' if plugin else '/boot'}\n"
           f"Check everything any time: {PYTHON} {ECX}/scripts/doctor.py --vault {vault}\n")
 
 

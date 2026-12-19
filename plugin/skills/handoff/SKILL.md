@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Use when the user says "/handoff", "hand this to Claude", "hand this to Codex", or "pass this task to the other agent".
+description: Use when the user says "/ecx:handoff", "/handoff", "hand this to Claude", "hand this to Codex", or "pass this task to the other agent".
 ---
 
 # /handoff

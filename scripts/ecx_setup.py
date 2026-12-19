@@ -57,11 +57,12 @@ import subprocess
 import sys
 
 if __package__:
-    from . import ecx_bridges, ecx_mcp, ecx_packs, ecx_qmd, uninstall
+    from . import ecx_bridges, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd, uninstall
 else:
     import ecx_bridges
     import ecx_mcp
     import ecx_packs
+    import ecx_plugin
     import ecx_qmd
     import uninstall
 
@@ -384,12 +385,14 @@ def status(vault):
     hooks = sum(s in gcmds for s in GLOBAL_HOOKS)
     line = g.get("statusLine")
     statusline = isinstance(line, dict) and "statusline/statusline.sh" in str(line.get("command", "")).replace("\\", "/")
-    skills = sorted(os.listdir(os.path.join(ECX, "skills")))
+    skills = ecx_plugin.skills()
     linked = sum(uninstall.points_into_ecx(os.path.join(h, ".claude", "skills", s)) for s in skills)
+    skill_note = ("skills: ECX plugin (/ecx:boot, ...)" if ecx_plugin.enabled(h)
+                  else f"core skills {linked}/{len(skills)} linked")
     part("core", PART_NAMES["core"], os.path.isfile(os.path.join(vault, VAULT_FILES[2])) and guard,
          f"vault files {files}/{len(VAULT_FILES)}, danger guard {'on' if guard else 'off'}, "
-         f"global hooks {hooks}/{len(GLOBAL_HOOKS)}, status line {'on' if statusline else 'off'}, "
-         f"core skills {linked}/{len(skills)} linked", False)
+         f"global hooks {hooks}/{len(GLOBAL_HOOKS)}, status line {'on' if statusline else 'off'}, " + skill_note,
+         False)
 
     v = " ".join(hook_commands(load_json(os.path.join(vault, ".claude", "settings.json"))))
     c = " ".join(hook_commands(load_json(os.path.join(vault, ".codex", "hooks.json"))))

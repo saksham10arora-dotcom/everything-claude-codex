@@ -16,7 +16,8 @@ Start with doctor. It checks every part and prints the exact fix for anything th
 | `python 3.x` | ECX needs Python 3.9 or newer | Install Python 3.9+. On Git Bash, make sure `python3` is not the Microsoft Store placeholder |
 | `git` | git is not on `PATH` | Install git |
 | `hot.md (who you are, right now)` | `.remember/hot.md` is missing from the vault | Re-run `./install.sh --vault <same vault>`; it writes only missing files |
-| `skills linked for Claude (n/m)` | Some skills are not linked into `~/.claude/skills` | Re-run `./install.sh`. If you moved the ECX folder, the re-run repoints the links |
+| `skills: ECX plugin on in Claude Code (/ecx:boot, ...)` | Claude Code loads ECX's skills from the ECX plugin, as `/ecx:boot`, `/ecx:ship` and so on | Nothing to do |
+| `skills linked for Claude (n/m)` | There is no ECX plugin (the `claude` command was missing at install), and some skills are not linked into `~/.claude/skills` | Re-run `./install.sh`. With `claude` on your `PATH`, the re-run registers the plugin instead. If you moved the ECX folder, the re-run repoints the links |
 
 ## Hooks
 
