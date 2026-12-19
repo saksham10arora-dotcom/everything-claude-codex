@@ -145,7 +145,11 @@ def main():
     elif arg in ("latest", ""):
         dump(others[:1])
     else:  # keyword search
-        hits = [f for f in others if arg in open(f, encoding="utf-8", errors="ignore").read().lower()]
+        hits = []
+        for f in others:
+            with open(f, encoding="utf-8", errors="ignore") as fh:
+                if arg in fh.read().lower():
+                    hits.append(f)
         if not hits:
             print(f"No past session mentions '{arg}'.")
             return

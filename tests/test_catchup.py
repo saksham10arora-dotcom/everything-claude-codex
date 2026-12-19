@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+import warnings
 from contextlib import redirect_stdout
 
 CATCHUP = os.path.join(os.path.dirname(__file__), "..", "plugin", "skills", "catchup", "catchup.py")
@@ -139,6 +140,13 @@ class CatchupTest(unittest.TestCase):
         shutil.rmtree(home, ignore_errors=True)
         self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace")[-2000:])
         self.assertIn("done → next ✓", r.stdout.decode("utf-8"))
+
+    def test_keyword_search_closes_session_files(self):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            self.run_main("pineapple")
+        resource_warnings = [w for w in caught if issubclass(w.category, ResourceWarning)]
+        self.assertEqual(resource_warnings, [])
 
 
 if __name__ == "__main__":
