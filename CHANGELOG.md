@@ -4,39 +4,86 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 
 ## Unreleased
 
-ECX is now a clean engine: shared memory for every coding agent, the danger guard, agent mail, the bridges, the memory MCP server, the phone vault and ten core skills. Re-run `./install.sh` after pulling: it cleans up what older versions installed.
+## 2.0.0 (2026-12-20)
 
-### Added
-- ECX's ten skills now ship inside the ECX plugin (`plugin/skills/`), so Claude Code loads them as `/ecx:boot`, `/ecx:ship`, `/ecx:catchup` and so on. Claude Code's own `/ship` no longer hides ECX's ("Not loaded: your /ship"). `./install.sh` registers this checkout as a local marketplace and installs `ecx@ecx` with the `claude` command; the plugin is read from the checkout in place, so `git pull` updates it. An ECX plugin you already have is kept, and links ECX made in `~/.claude/skills` are removed. Codex and other agents still get folder links in `~/.agents/skills`. With no `claude` command (or `ECX_CLAUDE_BIN` set empty) the skills are linked into `~/.claude/skills` as before. Uninstall removes the plugin only if the install added it; status and doctor report it.
+Everything merged since 1.1.0. ECX is now the engine only: shared memory for every coding agent, the danger guard, agent mail, bridges to other agents, the memory server, phone sync and ten skills. duo and the personal skills moved out, which is why this is 2.0.0 and not 1.2.0. Run `./install.sh` once after updating: it removes what older versions installed and this one no longer has.
 
-- The watchdog now wakes the other agent instead of only pinging you. When mail needs a reply, a background service (`agent-sync/wake.py`; launchd on macOS, a systemd user service on Linux) delivers it into the open Claude Code session through its inbox socket, or into Codex with `codex queue`. It waits 30 seconds, nudges again 2, 6 and 18 minutes after each wake, then pings you if 18 minutes after the last nudge there is still no answer; it wakes the chat that started the thread first, tries at most two chats, wakes one agent at most 10 times an hour, sends one ping per agent for a batch, escapes mail text so it cannot pose as you; it skips a chat you typed in during the last 2 minutes, caps a thread at 8 wakes without you, pages instead of waking a Claude session in bypass mode, and never wakes for `--no-reply` mail. It reads Codex's own chat files (`~/.codex/sessions`) for two things: a Codex chat in the middle of a turn gets one queued wake, not another at each nudge, and an open Codex chat in a folder with the agent-sync hook can be woken before you have typed in it since setup (newest first, never `codex exec` runs). `/watchdog` is now just on, off, status and test: the 5-minute alarm, `--max-minutes` and the live Monitor watch are gone, and `watchdog on` removes the old alarm. Setup: `--with-wake` (`ecx_setup.py --wake`), status part `wake`, `remove --part wake`.
-
-- Curated skill packs for the app's Optimize step: `--with-packs default|id,...` (and `ecx_setup.py plan/run --packs`) fetches superpowers, mattpocock, anthropic, openai, wshobson or trailofbits from its own repo at a pinned commit into `~/.ecx/packs`, verifies the commit, and links its skills (and wshobson's subagents) without running anything from it. Names you already have are never replaced. `ecx_setup.py status` lists each pack as `pack:<id>`, `remove --part pack:<id>` and the full uninstall take out only ECX's pack links and checkouts, and doctor warns when a pack is off its pin or has broken links. Pins move only by reviewed pull request.
-
-- Memory levels: `--with-search keyword|smart` sets up [qmd](https://github.com/tobi/qmd) search over the vault (installs qmd with npm or Bun if missing, adds the `ecx-vault` collection, registers qmd's MCP server for Claude Code and Codex; `smart` runs `qmd embed` in the background), and `ecx_setup.py --search` passes it on. A bare `--with-search` means `keyword`. Uninstall removes only what ECX added and leaves qmd installed; doctor checks qmd and the collection when search is on. One-step phone setup: `ecx_setup.py --phone` makes the vault a git repo on `master` with a first commit and a `.gitignore` for local clutter and secrets, creates a private GitHub repo with `gh` when there is no `origin`, and refuses phone sync when `origin` is not private (events `needs_gh`, `needs_login`, `public_remote`).
-
-- For the app's Setup page: `ecx_setup.py status --vault PATH` prints every part (core, each agent, search, phone, mcp, personal_os) and whether it is installed, reading files only. `ecx_setup.py remove --vault PATH --part ID [--dry-run]` takes one optional part out (an agent bridge, search, the phone sync hooks, the memory server or the ecx-personal-os skill links) and streams the same events as `run`; it removes only what ECX added, by the same rules as the full uninstall, which now runs on the same functions. Adding a part is a re-run of `run --mode open` with the extra flag.
-
-- Advanced memory is a full install level: `--with-search advanced` restores the ChromaDB semantic index, the LightRAG knowledge graph (through Ollama) and the smart router MCP server into `memory/advanced/`, with no hardcoded paths. It sets up qmd keyword search too, creates `~/.ecx/venv`, pip installs `memory/advanced/requirements.txt` (about 480 MB on disk, no torch), pulls `nomic-embed-text` when Ollama is installed (and says how to get Ollama when it is not; semantic search works without it), registers `ecx-vault-search` for Claude Code and Codex, runs the first index in the background and re-indexes at session start only when notes changed. `--with-advanced-images` adds CLIP image and PDF search (torch: about 600 MB on macOS, 2 GB or more on Linux). Uninstall removes only what ECX added; doctor checks the venv, its packages, the index and the server, and warns about Ollama. `ecx_setup.py --search` accepts `advanced`, and `--images` passes the image option on.
-
-- The danger guard now keeps a local log of every command it blocks or asks about at `~/.ecx/guard.jsonl` (time, decision, reason, folder, command with tokens and passwords masked; rotates at 1 MB). Set `ECX_GUARD_LOG` to move it.
+### Security
+- The danger guard reads its input as UTF-8. On Windows set to Japanese or Chinese it could miss a dangerous command [#212].
+- Windows: the Stop hook, the danger guard and doctor start programs only from `PATH`. A `git.exe` in the project folder could run instead of git [#212].
+- The danger guard's log hides more kinds of passwords and keys: logins in URLs, `curl -u`, `mysql -p`, basic auth and keys on their own. Lines written before this release stay as they were [#212].
 
 ### Removed
-- duo and `ecx duo`. The multi-agent room moves into the ECX desktop app (coming soon); `bench/duo/RESULTS.md` stays as the published record. `ecx duo` now prints where it went.
-- The personal OS pack (`packs/personal-os`, `--with-personal-os`) and the skills `daily`, `weekly`, `standup`, `inbox`, `wiki`, `wiki-health`, `summary`, `project`, `tldr` and `video-notes`. The maintainer's personal workflow now lives in [ecx-personal-os](https://github.com/saksham10arora-dotcom/ecx-personal-os).
-- Vault search (`vault-search/`, `--with-search`), the nightly jobs (`jobs/`, `--with-cron`) and `watch-notes/`.
-- The hooks `ai_tell_guard`, `inbox_nudge.sh`, `archive_now.sh` and `auto_allow_reads.py`.
-- `docs/superpowers/` and `AUDIT_REPORT.md`.
+- duo and `ecx duo`. It moves into the ECX desktop app, which isn't out yet. `ecx duo` prints where it went, and the benchmark results stay in `bench/duo/RESULTS.md` [#197].
+- The skills `/daily`, `/weekly`, `/standup`, `/inbox`, `/wiki`, `/wiki-health`, `/summary`, `/project`, `/tldr` and `/video-notes`, and the career and content skills (`/opps`, `/outreach`, `/email`, `/content`, `/brand`, `/resume` and `/money`). They live in [ecx-personal-os](https://github.com/saksham10arora-dotcom/ecx-personal-os) now [#192] [#197].
+- The nightly jobs and `watch-notes/`. `--with-cron` is ignored with a note [#197]. The `vault-search/` folder is gone too: its search is now `--with-search advanced` (see Added).
+- The hooks `ai_tell_guard`, `inbox_nudge.sh`, `archive_now.sh` and `auto_allow_reads.py` [#197].
+- `/watchdog`'s 5-minute alarm, `--max-minutes` and the live mail watch. The watchdog wakes the other agent now (see Added) [#215].
+
+### Added
+- ECX as a plugin for Claude Code and Codex. It brings the danger guard, and its setup skill installs the rest with you. The README has the commands [#173] [#175] [#180].
+- `ecx-guard`: the danger guard on its own, as a second plugin [#189] [#180].
+- `./install.sh --core`: a small install with the shared memory, agent-sync, the danger guard and `/boot`. Run it again without `--core` to add the rest [#189]. Doctor checks only the parts you have [#182].
+- Six skills for everyday coding work: `/review-before-push`, `/ship`, `/pr-description`, `/explain-diff`, `/debug-loop` and `/changelog` [#191].
+- Bridges for Gemini CLI, Copilot CLI, Cline and Amp: they see recent turns and mail [#193].
+- `--with-mcp`: a memory server for Cursor, Windsurf and Claude Desktop [#194].
+- `--with-search keyword|smart`: vault search with [qmd](https://github.com/tobi/qmd). It installs qmd if it's missing, and `smart` also downloads its models [#198].
+- `--with-search advanced`: search by meaning and a graph of how your notes relate, with ChromaDB, LightRAG and Ollama. `--with-advanced-images` adds images and PDFs. It needs Python 3.10 and about 480 MB, and uses an Ollama cloud model for the graph unless you set `ECX_LLM_MODEL` to a local one [#208].
+- Skill packs for the desktop app's Optimize step: `--with-packs default` or a list of names links the skills of superpowers, mattpocock, anthropic, openai, wshobson or trailofbits, each fetched from its own repo at a fixed commit. Nothing from a pack runs, and skills you already have are never replaced [#213].
+- `scripts/ecx_setup.py`: setup in steps another program can read, for the desktop app. It can prepare phone sync with a private GitHub repo [#196] [#198], show which parts are installed, and remove one part at a time [#200].
+- The danger guard asks before commands that delete cloud or Kubernetes resources, wipe a database, remove Docker volumes, or delete folders the Windows way (`rmdir /s`, `Remove-Item -Recurse`). `bench/guard` measures it on a public set of incidents: it stops 50 of 50 destructive commands, up from 24 [#173] [#179].
+- The danger guard keeps a log of the commands it blocks or asks about in `~/.ecx/guard.jsonl`, on your computer only. `ECX_GUARD_LOG` moves it [#199].
+- `directory/`: a small plugin for Claude's plugin directory. It explains ECX and links to the install page [#174] [#177] [#178] [#186]. It's [listed there](https://claude.ai/plugins/id/2c8401dd-9c00-44a9-a6ad-5a3643bd47d3%40anthropic-plugin-directory?via=directory) now [#185].
+- [PRIVACY.md](PRIVACY.md): what stays on your computer, and when ECX uses the network [#176].
+- notify_done: a desktop notification on Windows [#124] (@harshi27-droid).
+- doctor checks that the vault is on `master` when phone sync is set up, and `install --with-phone` warns when it isn't. Phone sync only runs on `master` [#153].
+- ECX's ten skills ship inside the ECX plugin, so Claude Code loads them as `/ecx:boot`, `/ecx:ship`, `/ecx:catchup` and so on, and Claude Code's own `/ship` no longer hides ECX's. `./install.sh` installs the plugin from your checkout, so `git pull` updates it. Codex and other agents still get links in `~/.agents/skills` [#216].
+- The watchdog wakes the other agent when mail needs a reply, instead of only pinging you. A background service delivers the mail into the open Claude Code session, or into Codex with `codex queue`, nudges again after 2, 6 and 18 minutes, and pings you if there is still no answer. A Codex chat that is busy gets one queued wake, and an open Codex chat you haven't typed in yet can be woken too. `/watchdog` is now on, off, status and test. Setup: `--with-wake` [#215] [#218].
 
 ### Changed
-- The skills now hand work to Claude Code's and Codex's own tools: `/ecx:catchup` resumes or forks the other session (its reader lists session ids and leaves this chat out by id), `/ecx:review-before-push` runs `/code-review` and `codex review`, `/ecx:handoff` messages another Claude session directly and Codex through agent mail, `/ecx:debug-loop` follows the systematic-debugging skill when it is installed, `/ecx:changelog` uses git-cliff or the repo's release tool, and `/ecx:ship` leaves GitHub pull requests to the built-in `/ship`.
-- Every install now removes what older versions added and this one no longer ships: hooks that run a retired script (from `~/.claude/settings.json`, the vault's `.claude/settings.json` and both Codex hooks files), the generated vault search servers in the vault's `.mcp.json`, the nightly crontab lines for this vault, and broken skill links into the ECX checkout. Each removal is printed, and `--dry-run` shows them first.
-- `--with-cron` and `--with-personal-os` are ignored with a note instead of failing, so old install commands keep working. (`--with-search` is live again, now for qmd search.)
-- Uninstall still removes all of the retired pieces from older installs.
-- A re-run of install no longer saves a `*.ecx-bak` copy of a settings file ECX created itself, so running the same install twice leaves every file as it was.
-- `ecx_setup.py --phone` checks sign-in with `gh auth status --active`, so a stale token on another GitHub account no longer blocks phone setup (gh older than 2.40 falls back to plain `gh auth status`). `ecx_setup.py run` reports install's closing lines as progress of a step named `finish` instead of as steps of their own.
-- doctor drops the search, nightly job, inbox nudge, session archive and read auto-allow checks, and warns while retired hooks or links remain ("re-run install to clean up").
-- README rewritten around the engine, with a table of what the repo does on its own and what the desktop app adds.
+- Every install removes what older versions added and this one no longer has: hooks that run a removed script, the old search servers, the nightly crontab lines for this vault, and broken skill links into the ECX folder. It prints each one, and `--dry-run` shows them first. Doctor warns while any are left [#197].
+- The danger guard asks before `git reset --hard` and `git clean -fd` only when there are uncommitted changes, or when it can't tell. With uncommitted changes it now asks before `git checkout .` and `git restore .` too [#173].
+- The skills hand work to Claude Code's and Codex's own tools: `/ecx:catchup` resumes or forks the other session, `/ecx:review-before-push` runs `/code-review` and `codex review`, `/ecx:handoff` messages the other agent, and `/ecx:ship` leaves GitHub pull requests to the built-in `/ship` [#217].
+
+### Fixed
+- notify_done: the notification shows on macOS. Its title was escaped in a way AppleScript doesn't accept [#152].
+- agent-sync: a message that arrives while others are being shown stays unread. It used to be marked read without being shown [#148].
+- agent-sync: watchdog pings find the Telegram token on `export` lines, on indented lines and in single quotes [#141] (@zza369111).
+- `/catchup` closes the files it opens [#184] (@Mugunth007), and so do install and uninstall with the OpenCode plugin [#195] (@Moaz-Khur).
+- Windows: the Python hooks that the installer sets up start now, among them the danger guard, tests before done and agent-sync. Their commands had Python's path without quotes, and Git Bash dropped its backslashes. Doctor now notices a hook that can't start. If you already have ECX on Windows, run the installer once more after updating [#182].
+- Windows: `ecx trust` and `ecx doctor` start `python`, since `python3` opens the Microsoft Store there [#132]. Agents are told to run the right Python for agent-sync, `/catchup` and `/watchdog` [#155] (@jay23606).
+- Windows: after each reply, the remember plugin is asked to save a session summary. The hook that asks ran `python3` too, so it never got that far [#161].
+- Windows: these are read and written as UTF-8 now, not in the system's code page:
+  - the notes loaded when a session starts [#143];
+  - the input of update_hot, usage_tracker and tests_before_done [#144];
+  - settings files, and the files install creates [#145];
+  - the `package.json` and `pyproject.toml` that tests_before_done reads [#149];
+  - what `/catchup` and the live mail watch print, so an arrow or an emoji in a message doesn't stop them [#147].
+- The Cline bridge writes its hook into the folder Cline reads [#203].
+- The bridges and the memory server keep working after a Python update, and Gemini's hook starts on Windows [#207].
+- Advanced search keeps the local model you chose, builds the graph once Ollama is ready, doesn't embed every note again when you re-run the installer, and works with an emoji in the vault's path [#209].
+- doctor and the usage hook close the files they open [#211] (@mohamednabel91).
+
+### Docs
+- README: rewritten around the engine [#197], with how to install and use ECX on Windows [#120], who maintains it [#101], how to try a single hook [#171], a Chinese version, a short demo, and the measured results with the scripts behind them [#173] [#187] [#188].
+- Two guides: what six hard issues showed about using both agents on one task, and how to have one agent review the other's work [#192].
+- [Write your first skill](docs/first-skill.md), a walkthrough [#150] (@952800710).
+- Two pages say to use `python` on Windows, and the docs index lists the first-skill guide [#169] (@ShashankS1011).
+- The 1.1.0 section below lists six PRs it had left out [#140] (@Divyanshgupta2580).
+- PRIVACY.md describes the guard log and what vault search downloads [#206].
+
+### Tests and CI
+- CI runs the tests on Windows too, with Python 3.12 [#119].
+- Three more test files close the files they open [#126] (@lb1192176991-lab).
+- Text files are checked out with LF line endings on every system [#174].
+- `test_index_dir` uses a directory junction when Windows refuses a symlink ([97a70fb](https://github.com/saksham10arora-dotcom/everything-claude-codex/commit/97a70fb), Yash Gupta).
+
+### Fixes in the parts that moved out
+These were merged after 1.1.0, before duo, the old search and the personal skills left this repo. Thank you to everyone who worked on them.
+- duo: [#133] [#134] [#146] [#162].
+- `/video-notes`: [#157] (@ayushdwivedi-stack).
+- The tracker staleness alert: [#164] (@hunkyukang).
+- Vault search: [#163] [#168] (@hasitpbhatt).
 
 ## 1.1.0 (2026-12-12)
 
@@ -189,6 +236,7 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#86]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/86
 [#87]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/87
 [#88]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/88
+[#89]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/89
 [#90]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/90
 [#91]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/91
 [#92]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/92
@@ -200,11 +248,80 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#98]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/98
 [#99]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/99
 [#100]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/100
+[#101]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/101
 [#109]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/109
 [#110]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/110
 [#111]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/111
+[#112]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/112
 [#113]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/113
 [#115]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/115
 [#116]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/116
 [#117]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/117
+[#119]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/119
+[#120]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/120
 [#123]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/123
+[#124]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/124
+[#126]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/126
+[#127]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/127
+[#128]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/128
+[#132]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/132
+[#133]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/133
+[#134]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/134
+[#140]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/140
+[#141]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/141
+[#143]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/143
+[#144]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/144
+[#145]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/145
+[#146]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/146
+[#147]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/147
+[#148]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/148
+[#149]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/149
+[#150]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/150
+[#152]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/152
+[#153]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/153
+[#155]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/155
+[#157]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/157
+[#161]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/161
+[#162]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/162
+[#163]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/163
+[#164]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/164
+[#168]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/168
+[#169]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/169
+[#171]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/171
+[#173]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/173
+[#174]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/174
+[#175]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/175
+[#176]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/176
+[#177]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/177
+[#178]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/178
+[#179]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/179
+[#180]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/180
+[#182]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/182
+[#184]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/184
+[#185]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/185
+[#186]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/186
+[#187]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/187
+[#188]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/188
+[#189]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/189
+[#191]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/191
+[#192]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/192
+[#193]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/193
+[#194]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/194
+[#195]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/195
+[#196]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/196
+[#197]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/197
+[#198]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/198
+[#199]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/199
+[#200]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/200
+[#208]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/208
+[#212]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/212
+[#213]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/213
+[#203]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/203
+[#206]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/206
+[#207]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/207
+[#209]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/209
+[#211]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/211
+[#215]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/215
+[#216]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/216
+[#217]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/217
+[#218]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/218
