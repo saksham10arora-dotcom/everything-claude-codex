@@ -431,6 +431,11 @@ def setup_advanced(vault, mcp_path, vpath, images, env_prefix):
             say("+", f"created the Python environment {vdir.replace(HOME, '~')}")
 
     state = {"venv_created": created, "mcp_json": bool(prev.get("mcp_json"))}
+    # Claude Code, Codex and the session-start hook may not see this shell's variables, so keep them
+    settings = {**(prev.get("settings") or {}), **{k: os.environ[k] for k in ecx_advanced.shared.DEFAULTS if os.environ.get(k)}}
+    if settings:
+        state["settings"] = settings
+    llm = settings.get("ECX_LLM_MODEL") or ecx_advanced.shared.DEFAULTS["ECX_LLM_MODEL"]
     reqs = [ecx_advanced.REQUIREMENTS] + ([ecx_advanced.IMAGE_REQUIREMENTS] if images else [])
     cmd = [vpy, "-m", "pip", "install"] + [x for r in reqs for x in ("-r", r)]
     sizes = ecx_advanced.SIZE_BASE + ("; " + ecx_advanced.SIZE_IMAGES if images else "")
@@ -464,9 +469,12 @@ def setup_advanced(vault, mcp_path, vpath, images, env_prefix):
             say("!", "ollama pull failed: is Ollama running? Open the app or run `ollama serve`, then "
                      "`ollama pull nomic-embed-text`. The graph is built at the next session start after that.")
     if ollama:
-        say("i", f"the graph's LLM is {ecx_advanced.shared.LLM_MODEL}, a free Ollama cloud model: run `ollama signin` "
-                 "once. Note text goes to Ollama's cloud to build the graph; set ECX_LLM_MODEL to a local model "
-                 "to keep it on this machine")
+        if llm.endswith("cloud"):
+            say("i", f"the graph's LLM is {llm}, an Ollama cloud model: run `ollama signin` once. Note text goes to "
+                     "Ollama's cloud to build and search the graph. To keep it on this machine, set ECX_LLM_MODEL to a "
+                     "local model and re-run with --with-search advanced")
+        else:
+            say("i", f"the graph's LLM is {llm}, saved for this vault")
 
     # Claude Code: the vault's .mcp.json, merged (other servers stay)
     reg = ecx_advanced.registration(HOME, vault, ECX)
@@ -521,11 +529,13 @@ def setup_advanced(vault, mcp_path, vpath, images, env_prefix):
     else:
         # the stamp and the run read this, so record it before starting
         ecx_qmd.save_state(HOME, vault, {**(ecx_qmd.vault_state(HOME, vault) or {}), "advanced": state, "images": images})
-        result = ecx_advanced.start_index(HOME, vault, images, force=True)
+        result = ecx_advanced.start_index(HOME, vault, images)
         if result == "running":
             say("=", "an index run is already in progress")
+        elif result == "unchanged":
+            say("=", "the index is up to date")
         else:
-            say("+", f"started the first index in the background ({ecx_advanced.SIZE_MODELS}). Search works once it "
+            say("+", f"started the index in the background ({ecx_advanced.SIZE_MODELS}). Search works once it "
                      f"finishes (log: {ecx_advanced.index_log(HOME).replace(HOME, '~')})")
     return state
 

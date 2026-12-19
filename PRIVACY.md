@@ -25,6 +25,8 @@ This policy covers the ECX repository, the ECX plugin for Claude Code and Codex,
 | Watchdog alerts | Only if you add your own Telegram bot | A short alert that an agent owes a reply, sent to your bot through Telegram's API. |
 | Waking agents | Only with `/watchdog on` or `--with-wake` | Nothing leaves your computer. The mail is handed to your open Claude Code session over its local socket, and to Codex with `codex queue`, which Codex then sends to OpenAI like any message you type. To find those sessions ECX keeps a list in `~/.agent-sync/sessions/` (session id, folder, permission mode, and Claude Code's local inbox socket and token), readable only by you (mode 600). |
 
+Searching the knowledge graph of advanced search uses the same model as building it. With the default model, your question and the notes found for it go to Ollama's cloud too. ECX remembers the `ECX_LLM_MODEL` that was set when you ran the installer.
+
 Claude Code and Codex themselves send your conversations to Anthropic and OpenAI under your own accounts and their own privacy policies. ECX adds nothing to what they send, beyond the files it asks them to read.
 
 ## Third parties

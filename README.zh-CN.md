@@ -89,7 +89,7 @@ cd ~/ecx && ./install.sh
 |---|---|---|
 | 基础 | 始终启用 | 每次会话开始时加载共享记忆（`hot.md`、最近会话、Claude 的记忆）；Agent 用 `grep` 搜索 vault |
 | 智能搜索（推荐） | `--with-search keyword` 或 `--with-search smart` | [qmd](https://github.com/tobi/qmd)（MIT 许可，本地运行）把 vault 索引为集合 `ecx-vault`，Claude Code 和 Codex 获得它的 MCP 搜索工具。`keyword` 是快速关键词搜索。`smart` 额外提供向量搜索和重排序：它会在后台运行 `qmd embed`，首次运行会下载 300 MB 以上的模型。只写 `--with-search` 等同于 `keyword` |
-| 高级 | `--with-search advanced`（加 `--with-advanced-images` 可搜索图片） | 语义搜索 + 知识图谱（ChromaDB + 通过 Ollama 运行的 LightRAG），可选图片和 PDF 搜索（CLIP）。同时设置 qmd 关键词搜索。Claude Code 和 Codex 获得一个 MCP 工具 `ecx-vault-search`，它把每个问题交给语义搜索、知识图谱或两者。需要 Python 3.10+，`~/.ecx/venv` 中的 Python 包约占 480 MB 磁盘（首次索引另需下载约 80 MB 的模型）。知识图谱需要 [Ollama](https://ollama.com/download) 和 `nomic-embed-text`（274 MB，安装程序会帮你拉取），默认用一个免费的 Ollama 云端模型构建图谱（先运行一次 `ollama signin`；把 `ECX_LLM_MODEL` 设为本地模型即可让笔记内容不离开本机）。没有 Ollama 时仍可使用语义搜索。图片搜索会加装 torch 和 CLIP：macOS 上约 600 MB，Linux 上 2 GB 以上，另需 350 MB 模型 |
+| 高级 | `--with-search advanced`（加 `--with-advanced-images` 可搜索图片） | 语义搜索 + 知识图谱（ChromaDB + 通过 Ollama 运行的 LightRAG），可选图片和 PDF 搜索（CLIP）。同时设置 qmd 关键词搜索。Claude Code 和 Codex 获得一个 MCP 工具 `ecx-vault-search`，它把每个问题交给语义搜索、知识图谱或两者。需要 Python 3.10+，`~/.ecx/venv` 中的 Python 包约占 480 MB 磁盘（首次索引另需下载约 80 MB 的模型）。知识图谱需要 [Ollama](https://ollama.com/download) 和 `nomic-embed-text`（274 MB，安装程序会帮你拉取），默认用一个免费的 Ollama 云端模型构建图谱（先运行一次 `ollama signin`；运行安装程序时把 `ECX_LLM_MODEL` 设为本地模型即可让笔记内容不离开本机）。没有 Ollama 时仍可使用语义搜索。图片搜索会加装 torch 和 CLIP：macOS 上约 600 MB，Linux 上 2 GB 以上，另需 350 MB 模型 |
 
 如果缺少 `qmd`，安装程序会用 `npm install -g @tobilu/qmd`（或 `bun install -g @tobilu/qmd`）安装它。既没有 npm 也没有 Bun 时，它会说明原因并跳过搜索，其余部分照常安装。卸载会移除 ECX 添加的 MCP 条目和 `ecx-vault` 集合，qmd 本身保留。
 

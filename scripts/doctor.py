@@ -223,6 +223,7 @@ def run(vault, quick=False):
 def advanced_checks(vault, search, quick):
     """--with-search advanced: the venv, its packages, the index, the MCP entry and Ollama (warn only)."""
     print("Advanced search")
+    ecx_advanced.shared.load_settings(vault)
     rerun = f"re-run ./install.sh --vault {json.dumps(vault)} --with-search advanced"
     py = ecx_advanced.venv_python(HOME)
     venv_ok = os.path.isfile(py)
