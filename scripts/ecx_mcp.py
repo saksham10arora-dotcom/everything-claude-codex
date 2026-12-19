@@ -27,8 +27,14 @@ def server(cfg):
     return None
 
 
-def strip(cfg, expected):
-    if server(cfg) != expected:
+def is_ours(entry, root, vault):
+    """Whether install wrote this entry for this vault, with today's Python or an older one."""
+    return (isinstance(entry, dict) and isinstance(entry.get("command"), str)
+            and entry == registration(root, entry["command"], vault))
+
+
+def strip(cfg, root, vault):
+    if not is_ours(server(cfg), root, vault):
         return []
     del cfg["mcpServers"]["ecx-memory"]
     if not cfg["mcpServers"]:

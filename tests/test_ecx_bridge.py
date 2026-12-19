@@ -126,6 +126,16 @@ class BridgeInstall(unittest.TestCase):
         self.assertFalse(os.path.exists(self.path(".gemini", "config", "hooks.json")))     # ECX made it; now empty
         self.assertFalse(os.path.exists(self.path(".config", "opencode", "plugin", "ecx.js")))
 
+    def test_reading_the_opencode_plugin_closes_it(self):
+        self.env["PYTHONWARNINGS"] = "always::ResourceWarning"
+        # The second install finds the plugin the first one wrote; uninstall reads it before removing it.
+        runs = [("install.py", "--name", "Ada", "--with-opencode")] * 2 + [("uninstall.py",)]
+        for name, *args in runs:
+            done = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", name), "--vault", self.vault, *args],
+                                  env=self.env, check=True, capture_output=True, text=True)
+            self.assertNotIn("unclosed file", done.stderr, name)
+        self.assertFalse(os.path.exists(self.path(".config", "opencode", "plugin", "ecx.js")))
+
     def test_someone_elses_opencode_plugin_is_left_alone(self):
         p = self.path(".config", "opencode", "plugin", "ecx.js")
         os.makedirs(os.path.dirname(p))

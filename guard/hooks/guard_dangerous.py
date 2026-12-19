@@ -42,17 +42,21 @@ ASK = [
 
 # Commands that wipe data outside the repo: cloud resources, databases, volumes.
 # Checked one statement at a time, so a dry run of one does not hide another.
+# OPTS: options can come before the verb, as in "kubectl -n prod delete" or "terraform -chdir=infra destroy".
+OPTS = r"(\s+-\S+(\s+[^-\s]\S*)?)*\s+"
 INFRA = [
-    (r"\bterraform\s+(destroy\b|apply\b.*\s-destroy\b)|\bpulumi\s+destroy\b", "destroys cloud infrastructure"),
-    (r"\bkubectl\s+delete\b|\bhelm\s+(uninstall|delete)\b", "deletes Kubernetes resources"),
+    (rf"\bterraform{OPTS}(destroy\b|apply\b.*\s-destroy\b)|\bpulumi{OPTS}destroy\b", "destroys cloud infrastructure"),
+    (rf"\bkubectl{OPTS}delete\b|\bhelm{OPTS}(uninstall|delete)\b", "deletes Kubernetes resources"),
     (r"\baws\b.*\bs3\s+rm\b.*--recursive|\baws\b.*\bs3\s+rb\b|\baws\b.*\bs3\s+sync\b.*\s--delete\b"
      r"|\baws\b.*\b(terminate-instances|delete-[a-z-]+)\b|\b(gcloud|az)\b.*\bdelete\b", "deletes cloud resources"),
-    (r"\bprisma\s+migrate\s+reset\b|--force-reset\b|\balembic\s+downgrade\s+base\b|\bsupabase\s+db\s+reset\b"
+    (rf"\bprisma\s+migrate\s+reset\b|--force-reset\b|\balembic{OPTS}downgrade\s+base\b|\bsupabase\s+db\s+reset\b"
      r"|\b(rails|rake)\s+db:(drop|reset)\b|\bdropdb\b|\bredis-cli\b.*\bflush(all|db)\b", "wipes a database"),
     (r"\bDELETE\s+FROM\s+[\w.\"`]+\s*(;|'|\"|$)", "deletes every row of a table"),
-    (r"\bdocker\s+(volume\s+(rm|prune)|system\s+prune)\b", "deletes Docker volumes and their data"),
+    (rf"\bdocker{OPTS}(volume\s+(rm|prune)|system\s+prune)\b", "deletes Docker volumes and their data"),
 ]
-DRY_RUN = r"\s(--dry-?run|-n)\b"
+DRY_RUN = r"\s--dry-?run\b"
+# -n is a dry run for git push only. For kubectl and helm it is the namespace, for az a name, for redis-cli a database.
+PUSH_DRY_RUN = r"\s(--dry-run|-n)\b"
 
 # Commands that throw away uncommitted work. They only lose something when the
 # tree has changes, so these ask only then (or when the tree can't be checked).
@@ -68,7 +72,7 @@ def _statements(cmd):
 
 
 def _force_push(stmt):
-    if not re.search(r"\bgit\b.*\bpush\b", stmt) or re.search(DRY_RUN, stmt):
+    if not re.search(r"\bgit\b.*\bpush\b", stmt) or re.search(PUSH_DRY_RUN, stmt):
         return False
     return bool(re.search(r"\s(--force\b|--force-with-lease\b|-[a-zA-Z]*f\b|\+\S)", stmt.split("push", 1)[1]))
 
@@ -183,7 +187,20 @@ def log(decision, reason, cmd, cwd):
         f.write(json.dumps(entry) + "\n")
 
 
+def installed_guard_on():
+    """install.py put this guard in ~/.claude/settings.json, so the plugin's copy would only check twice."""
+    try:
+        with open(os.path.join(os.path.expanduser("~"), ".claude", "settings.json"), encoding="utf-8") as f:
+            entries = json.load(f).get("hooks", {}).get("PreToolUse", [])
+        return any("guard_dangerous.py" in str(h.get("command", ""))
+                   for e in entries for h in e.get("hooks", []))
+    except (OSError, ValueError, AttributeError, TypeError):
+        return False
+
+
 def main():
+    if "--plugin" in sys.argv[1:] and installed_guard_on():
+        return
     hook = json.load(sys.stdin)
     if hook.get("tool_name") != "Bash":
         return

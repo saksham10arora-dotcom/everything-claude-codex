@@ -41,7 +41,7 @@ class LinkDir(unittest.TestCase):
     @unittest.skipUnless(os.name == "nt", "directory junctions are Windows only")
     def test_a_junction_counts_as_a_link_for_install_and_uninstall(self):
         import _winapi
-        skills = os.path.join(uninstall.ECX, "skills")
+        skills = os.path.join(uninstall.ECX, "plugin", "skills")
         name = sorted(os.listdir(skills))[0]
         link = os.path.join(tempfile.mkdtemp(), name)
         _winapi.CreateJunction(os.path.join(skills, name), link)
