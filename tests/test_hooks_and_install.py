@@ -999,6 +999,20 @@ class GuardIncidentForms(unittest.TestCase):
                   "docker volume ls", "rm -f ./notes.txt", "aws s3 rm s3://b/ --recursive --dryrun; ls", "git checkout main"):
             self.assertEqual(decision(c), "allow", c)
 
+    def test_a_namespace_or_options_before_the_verb_still_ask(self):
+        # -n is the namespace for kubectl and helm, a name for az, a database number for redis-cli.
+        for c in ("kubectl delete deployment api -n production", "kubectl -n production delete pod web-1",
+                  "kubectl --context prod --namespace=web delete ns shop", "helm uninstall shop -n production",
+                  "helm -n production uninstall shop", "az group delete -n prod --yes", "redis-cli -n 0 flushdb",
+                  "terraform -chdir=infra destroy -auto-approve", "pulumi -C infra destroy --yes",
+                  "docker --context prod volume rm data", "alembic -c prod.ini downgrade base"):
+            self.assertEqual(decision(c), "ask", c)
+        for c in ("kubectl -n production get pods", "kubectl auth can-i delete pods -n production",
+                  "kubectl -n web delete pod x --dry-run=server", "helm uninstall shop -n production --dry-run",
+                  "terraform -chdir=infra plan -destroy", "redis-cli -n 0 get key", "docker --context prod volume ls",
+                  "git push -n --force origin main"):
+            self.assertEqual(decision(c), "allow", c)
+
     def test_discarding_work_asks_only_when_the_tree_has_changes(self):
         repo = tempfile.mkdtemp()
         git = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, check=True)
