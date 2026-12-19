@@ -127,6 +127,66 @@ class SetupParts(unittest.TestCase):
         self.assertTrue(parts["mcp"]["installed"])
         self.assertIn("Cursor", parts["mcp"]["detail"])
 
+    def test_existing_vault_hooks_are_visible_but_not_managed(self):
+        # The vault predates the packaged installer. Paths can contain spaces.
+        self.vault = os.path.join(self.home, "My notes")
+        def write(relative, contents):
+            path = os.path.join(self.home, relative)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as f:
+                f.write(contents if isinstance(contents, str) else json.dumps(contents))
+            return path
+
+        sync = write("My notes/scripts/vault-sync/sync.sh", "exit 1")
+        bridge = write("My notes/scripts/agent-sync/ecx_bridge.py", "raise SystemExit(1)")
+        agy = ".gemini/config/hooks.json"
+        plugin = ".config/opencode/plugin/ecx.js"
+        write(agy, {"ecx-session-start": {"SessionStart": [
+            {"type": "command", "command": f'python3 "{bridge}" --me agy --format agy'}]}})
+        write(plugin, f'// ECX for OpenCode\nconst BRIDGE = {json.dumps(bridge)}\n')
+        for settings in ("My notes/.claude/settings.json", "My notes/.codex/hooks.json"):
+            cmd = f'(nohup /bin/bash "{sync}" >/dev/null 2>&1 &)'
+            write(settings, {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": cmd}]}]}})
+            before = self.snapshot()
+            parts = self.status()
+            for key in ("phone", "agy", "opencode"):
+                self.assertTrue(parts[key]["installed"], parts[key])
+                self.assertFalse(parts[key]["removable"], parts[key])
+            self.assertIn("no origin", parts["phone"]["detail"])
+            self.assertEqual(before, self.snapshot())
+            write(settings, {})
+
+        # An existing file or a command that only mentions it does not activate sync.
+        write(settings, {"hooks": {"Stop": [{"hooks": [{"command": f'echo "{sync}"'}]}]}})
+        self.assertFalse(self.status()["phone"]["installed"])
+        self.vault = os.path.join(self.home, "notes")
+        for key in ("agy", "opencode"):
+            part = self.status()[key]
+            self.assertFalse(part["installed"], part)
+            self.assertFalse(part["removable"], part)
+
+    def test_broken_local_paths_and_wrong_events_do_not_enable_sync_or_agy(self):
+        def configure(folder, name, config):
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, name), "w") as f:
+                json.dump(config, f)
+
+        cmd = f'bash "{self.vault}/scripts/vault-sync/sync.sh"'
+        bridge = f'python3 "{self.vault}/scripts/agent-sync/ecx_bridge.py" --me agy --format agy'
+        for event in ("Stop", "SessionStart"):
+            configure(os.path.join(self.vault, ".codex"), "hooks.json",
+                      {"hooks": {event: [{"hooks": [{"command": cmd}, {"command": "bash '"}]}]}})
+            configure(os.path.join(self.home, ".gemini/config"), "hooks.json",
+                      {"ecx-session-start": {event: [{"command": bridge}]}})
+            parts = self.status()
+            self.assertFalse(parts["phone"]["installed"])
+            self.assertFalse(parts["agy"]["installed"])
+            for relative in ("vault-sync/sync.sh", "agent-sync/ecx_bridge.py"):
+                path = os.path.join(self.vault, "scripts", relative)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                open(path, "a").close()
+            bridge = bridge.replace("--me agy", "--me other")
+
     def test_status_changes_nothing_and_calls_no_network_tool(self):
         self.install("--agents", "claude,codex,agy", "--search", "keyword", "--mcp")
         self.personal_os()

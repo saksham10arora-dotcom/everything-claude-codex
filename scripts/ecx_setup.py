@@ -52,14 +52,16 @@ import copy
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 
 if __package__:
-    from . import ecx_bridges, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd, uninstall
+    from . import ecx_inventory, ecx_bridges, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd, uninstall
 else:
     import ecx_bridges
+    import ecx_inventory
     import ecx_mcp
     import ecx_packs
     import ecx_plugin
@@ -341,6 +343,75 @@ def would_strip(path, strip):
     return strip(copy.deepcopy(load_json(path)))
 
 
+def command_args(command):
+    """Inspect command arguments without running the hook or expanding shell expressions."""
+    try:
+        return shlex.split(command.lstrip(" ("))
+    except ValueError:
+        return []
+
+
+def vault_sync(cfg, vault):
+    """Recognize an existing vault's own Stop hook, never an unrelated sync.sh."""
+    script = os.path.join(vault, "scripts", "vault-sync", "sync.sh")
+    hooks = cfg.get("hooks")
+    if not isinstance(hooks, dict) or not os.path.isfile(script):
+        return False
+    for command in hook_commands({"hooks": {"Stop": hooks.get("Stop")}}):
+        args = command_args(command)
+        if args and os.path.basename(args[0]) == "nohup":
+            args = args[1:]
+        if args and os.path.basename(args[0]) in ("bash", "sh"):
+            args = args[1:]
+        if args and args[0] == script:
+            return True
+    return False
+
+
+def vault_bridge_paths(aid):
+    """Look for the pre-installer bridge in the actual registration, not just a file on disk."""
+    if aid == "agy":
+        cfg = load_json(os.path.join(home(), ".gemini", "config", "hooks.json"))
+        for group in cfg.values():
+            entries = group.get("SessionStart") if isinstance(group, dict) else None
+            if not isinstance(entries, list):
+                continue
+            for entry in entries:
+                if not isinstance(entry, dict) or entry.get("type", "command") != "command":
+                    continue
+                cmd = entry.get("command")
+                args = command_args(cmd) if isinstance(cmd, str) else []
+                if (len(args) == 6 and args[2:] == ["--me", "agy", "--format", "agy"]
+                        and re.fullmatch(r"python[0-9.]*", os.path.basename(args[0]))):
+                    yield args[1]
+    elif aid == "opencode":
+        try:
+            with open(uninstall.opencode_plugin(), encoding="utf-8", errors="replace") as f:
+                plugin = f.read()
+            if "ECX for OpenCode" in plugin:
+                match = re.search(r"^\s*const\s+BRIDGE\s*=\s*(.+?)\s*;?\s*$", plugin, re.M)
+                if match:
+                    path = json.loads(match[1])
+                    if isinstance(path, str):
+                        yield path
+        except (OSError, ValueError):
+            return
+
+
+def local_bridge(aid, vault):
+    """Report vault-owned hooks separately so Setup never offers to remove or replace them."""
+    suffix = os.path.join("scripts", "agent-sync", "ecx_bridge.py")
+    paths = [p for p in vault_bridge_paths(aid) if p.endswith(os.sep + suffix)]
+    if not paths:
+        return None
+    script = os.path.join(vault, suffix)
+    if script not in paths:
+        return False, "Bridge configured for a different vault"
+    if not os.path.isfile(script):
+        return False, "Vault bridge script missing"
+    return True, "Using this vault’s existing bridge"
+
+
 def agent_registered(aid, vault):
     """Whether an optional agent's bridge or hook is registered, by the rules uninstall removes it by."""
     h = home()
@@ -381,21 +452,26 @@ def status(vault):
     g = load_json(os.path.join(h, ".claude", "settings.json"))
     gcmds = " ".join(hook_commands(g))
     files = sum(os.path.isfile(os.path.join(vault, f)) for f in VAULT_FILES)
-    guard = "guard_dangerous.py" in gcmds
-    hooks = sum(s in gcmds for s in GLOBAL_HOOKS)
-    line = g.get("statusLine")
-    statusline = isinstance(line, dict) and "statusline/statusline.sh" in str(line.get("command", "")).replace("\\", "/")
+    claude_cfg = load_json(os.path.join(vault, ".claude", "settings.json"))
+    global_guard = ecx_inventory.guard(g)
+    guard = global_guard or ecx_inventory.guard(claude_cfg)
+    scope = " (vault)" if guard and not global_guard else ""
+    hooks = int(global_guard) + sum(s in gcmds for s in GLOBAL_HOOKS[1:])
+    statusline = ecx_inventory.status_line(g) or ecx_inventory.status_line(claude_cfg)
     skills = ecx_plugin.skills()
     linked = sum(uninstall.points_into_ecx(os.path.join(h, ".claude", "skills", s)) for s in skills)
+    available = ecx_inventory.skills_present(h, vault, skills)
     skill_note = ("skills: ECX plugin (/ecx:boot, ...)" if ecx_plugin.enabled(h)
+                  else f"core skills {len(available)}/{len(skills)} available" if len(available) > linked
                   else f"core skills {linked}/{len(skills)} linked")
     part("core", PART_NAMES["core"], os.path.isfile(os.path.join(vault, VAULT_FILES[2])) and guard,
-         f"vault files {files}/{len(VAULT_FILES)}, danger guard {'on' if guard else 'off'}, "
+         f"vault files {files}/{len(VAULT_FILES)}, danger guard {'on' if guard else 'off'}{scope}, "
          f"global hooks {hooks}/{len(GLOBAL_HOOKS)}, status line {'on' if statusline else 'off'}, " + skill_note,
          False)
 
-    v = " ".join(hook_commands(load_json(os.path.join(vault, ".claude", "settings.json"))))
-    c = " ".join(hook_commands(load_json(os.path.join(vault, ".codex", "hooks.json"))))
+    v = " ".join(hook_commands(claude_cfg))
+    codex_cfg = load_json(os.path.join(vault, ".codex", "hooks.json"))
+    c = " ".join(hook_commands(codex_cfg))
     claude = "inject --me claude" in v
     part("claude", AGENTS["claude"][0], claude,
          "memory and agent mail hooks in the vault's .claude/settings.json" if claude else "not set up for this vault",
@@ -405,6 +481,10 @@ def status(vault):
          "agent mail hook in the vault's .codex/hooks.json (approve once in Codex: /hooks, press t)" if codex
          else "not set up for this vault", False)
     for aid in uninstall.OPTIONAL_AGENTS:
+        local = local_bridge(aid, vault)
+        if local is not None:
+            part(aid, AGENTS[aid][0], *local, False)
+            continue
         on = agent_registered(aid, vault)
         part(aid, AGENTS[aid][0], on, "bridge registered" if on else "not registered", True)
 
@@ -420,16 +500,24 @@ def status(vault):
                   + ("" if state.get("qmd") is False else " and qmd keyword search"))
     else:
         detail = f"{level} search with qmd" + ("" if qmd else ", but qmd is not on PATH")
-    part("search", PART_NAMES["search"], state, detail, True, level=level if state else "none")
+    external = ecx_inventory.existing_search(load_json(os.path.join(vault, ".mcp.json")))
+    if external and not state:
+        part("search", "Vault search", True, "Configured in this vault: " + ", ".join(external),
+             False, level="advanced")
+    else:
+        part("search", PART_NAMES["search"], state, detail, True, level=level if state else "none")
 
     phone = "phone-vault/sync.sh" in (v + " " + c).replace("\\", "/")
     url = origin(vault, shutil.which("git"))
     remote = remote_name(url) if url else ""
-    if phone:
+    existing = vault_sync(claude_cfg, vault) or vault_sync(codex_cfg, vault)
+    if existing:
+        detail = f"Existing vault sync to {remote}" if remote else "Vault sync configured, but no origin remote"
+    elif phone:
         detail = f"syncs after every reply to {remote}" if remote else "sync hooks on, but the vault has no origin remote"
     else:
         detail = "off" + (f" (the vault's remote is {remote})" if remote else "")
-    part("phone", PART_NAMES["phone"], phone, detail, True)
+    part("phone", PART_NAMES["phone"], phone or existing, detail, not existing)
 
     clients = [client_name(p) for p in ecx_mcp.client_paths(h) if ecx_mcp.is_ours(ecx_mcp.server(load_json(p)), ECX, vault)]
     part("mcp", PART_NAMES["mcp"], clients, "registered in " + ", ".join(clients) if clients else "not registered", True)

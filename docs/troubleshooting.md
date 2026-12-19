@@ -17,7 +17,9 @@ Start with doctor. It checks every part and prints the exact fix for anything th
 | `git` | git is not on `PATH` | Install git |
 | `hot.md (who you are, right now)` | `.remember/hot.md` is missing from the vault | Re-run `./install.sh --vault <same vault>`; it writes only missing files |
 | `skills: ECX plugin on in Claude Code (/ecx:boot, ...)` | Claude Code loads ECX's skills from the ECX plugin, as `/ecx:boot`, `/ecx:ship` and so on | Nothing to do |
-| `skills linked for Claude (n/m)` | There is no ECX plugin (the `claude` command was missing at install), and some skills are not linked into `~/.claude/skills` | Re-run `./install.sh`. With `claude` on your `PATH`, the re-run registers the plugin instead. If you moved the ECX folder, the re-run repoints the links |
+| `Vault search configured` | Your vault already declares local search servers | ECX checks the command and script files. Test a query in your client to confirm the index is responding. |
+| `vault: guard_dangerous.py` | Claude uses the safety hook in this vault | A vault hook covers only that folder. Other projects require a global hook for the same protection. |
+| `Claude skills available (n/m)` | There is no ECX plugin (the `claude` command was missing at install), and some core skills are missing from both the vault and user skill folders | Re-run `./install.sh`. With `claude` on your `PATH`, the re-run registers the plugin instead. If you moved the ECX folder, the re-run repoints the links |
 
 ## Hooks
 
