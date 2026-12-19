@@ -23,8 +23,9 @@ Start with doctor. It checks every part and prints the exact fix for anything th
 
 | Doctor line | Meaning | Fix |
 |---|---|---|
-| `global: guard_dangerous.py`, `mcp_health.py`, `usage_tracker.py`, `notify_done.py`, `tests_before_done.py` | That global hook is missing from `~/.claude/settings.json` | Re-run `./install.sh`. A settings file that is not valid JSON stops the install and names the file: fix the JSON first |
-| `vault: session context`, `agent-sync`, `hot.md refresh after /compact`, `session-start doctor` | That hook is missing from the vault's `.claude/settings.json` | Re-run `./install.sh` with the same `--vault`. Open Claude Code in the vault folder, not a subfolder |
+| `small install (--core), without the other skills and hooks` | You installed with `--core`: the shared memory, agent-sync, the danger guard and `/boot` | Nothing is required. Run `./install.sh` without `--core` to add the rest |
+| `global: guard_dangerous.py`, `mcp_health.py`, `usage_tracker.py`, `notify_done.py`, `tests_before_done.py` | That global hook is missing from `~/.claude/settings.json`, or the Python it starts isn't there. On Windows, installs up to 1.1.0 wrote a Python path that Git Bash can't read | Re-run `./install.sh`. A settings file that is not valid JSON stops the install and names the file: fix the JSON first |
+| `vault: session context`, `agent-sync`, `hot.md refresh after /compact`, `session-start doctor` | That hook is missing from the vault's `.claude/settings.json`, or the Python it starts isn't there | Re-run `./install.sh` with the same `--vault`. Open Claude Code in the vault folder, not a subfolder |
 | `Codex: agent-sync` | The Codex hook is missing from the vault's `.codex/hooks.json` | Re-run `./install.sh`, then in Codex type `/hooks` and press `t`. Codex does not run new hooks until you trust them |
 | `Codex: tests before done` | Missing from `~/.codex/hooks.json` | Same as above |
 
