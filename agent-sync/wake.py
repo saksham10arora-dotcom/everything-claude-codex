@@ -15,6 +15,7 @@ import importlib.util
 import contextlib
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -189,12 +190,88 @@ def _prune(agent, now):
     return keep
 
 
+# Codex's own chat files (~/.codex/sessions/**/rollout-*-<id>.jsonl): what a chat is doing, and which chats exist.
+BUSY_STALE = 600         # a running turn that has written nothing for this long counts as stopped
+TURN_EVENTS = re.compile(rb'"type":\s*"(task_started|task_complete|turn_aborted)"')
+CHAT_SOURCES = ("vscode", "cli")   # the Codex app and the terminal; not `codex exec` runs or subagents
+
+
+def _codex_home():
+    return os.environ.get("CODEX_HOME") or os.path.join(os.path.expanduser("~"), ".codex")
+
+
+def _rollouts():
+    for folder, _, files in os.walk(os.path.join(_codex_home(), "sessions")):
+        for name in files:
+            if name.startswith("rollout-") and name.endswith(".jsonl"):
+                yield os.path.join(folder, name)
+
+
+def _codex_busy(session_id, now):
+    """True while the chat is in the middle of a turn: a wake sent now only waits in its queue."""
+    path = next((p for p in _rollouts() if p.endswith(f"-{session_id}.jsonl")), None)
+    try:
+        if not path or now.timestamp() - os.path.getmtime(path) > BUSY_STALE:
+            return False
+        with open(path, "rb") as f:
+            end = f.seek(0, os.SEEK_END)
+            pos, tail = end, b""
+            while pos > 0 and end - pos < 16 * 1024 * 1024:
+                step = min(1024 * 1024, pos)
+                pos -= step
+                f.seek(pos)
+                tail = f.read(step) + tail
+                found = TURN_EVENTS.findall(tail)
+                if found:
+                    return found[-1] == b"task_started"
+    except OSError:
+        pass
+    return False
+
+
+def _wired(cwd):
+    """Whether Codex chats in this folder run the agent-sync hook (the vault's hooks or Codex's global ones)."""
+    for path in (os.path.join(cwd, ".codex", "hooks.json"), os.path.join(_codex_home(), "hooks.json")):
+        try:
+            with open(path, encoding="utf-8") as f:
+                if "inject --me codex" in f.read():
+                    return True
+        except OSError:
+            pass
+    return False
+
+
+def _found_codex_chats(now):
+    """Codex chats seen in the last SESSION_TTL in a wired folder, newest first, as session records."""
+    found = []
+    for path in _rollouts():
+        try:
+            mtime = os.path.getmtime(path)
+            if now.timestamp() - mtime > SESSION_TTL:
+                continue
+            with open(path, encoding="utf-8") as f:
+                first = json.loads(f.readline())
+        except (OSError, ValueError):
+            continue
+        meta = first.get("payload") if isinstance(first, dict) else None
+        if not isinstance(meta, dict) or first.get("type") != "session_meta":
+            continue
+        sid, cwd = meta.get("id") or meta.get("session_id"), meta.get("cwd") or ""
+        if sid and meta.get("source") in CHAT_SOURCES and meta.get("thread_source", "user") == "user" and _wired(cwd):
+            seen = datetime.fromtimestamp(mtime, timezone.utc).isoformat()
+            found.append({"agent": "codex", "session_id": sid, "cwd": cwd, "seen": seen, "last_human": None})
+    found.sort(key=lambda r: r["seen"], reverse=True)
+    return found
+
+
 def _targets(agent, wake, now):
     """Chats to try, best first: the ones this agent wrote on these threads from, then the most recent."""
     threads = {m["thread"] for m in wake}
     wrote = [m.get("sid") for m in reversed(sync._mail_all())
              if m["from"] == agent and m["thread"] in threads and m.get("sid")]
     live = [s for s in _prune(agent, now) if _usable(agent, s)]
+    if agent == "codex" and not live:
+        live = _found_codex_chats(now)   # open chats the user has not typed in since the hook went in
     rank = {sid: i for i, sid in reversed(list(enumerate(wrote)))}
     live.sort(key=lambda s: rank.get(s["session_id"], len(rank)))   # stable: recency order stays within ties
     return live[:MAX_TARGETS]
@@ -326,6 +403,8 @@ def _tick(now, send, page):
             if not targets:
                 page_once(agent, wake, "Claude is in bypass mode, which holds incoming messages")
                 continue
+        if agent == "codex" and _codex_busy(first["session_id"], now):
+            wake = [m for m in wake if str(m["id"]) not in steps]   # mid-turn: the earlier wake is still queued
         still = {m["id"] for m in sync.owed(agent)}   # answered while we looked: send nothing for it
         wake = [m for m in wake if m["id"] in still]
         if not wake:
