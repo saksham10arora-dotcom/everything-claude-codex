@@ -152,7 +152,8 @@ cd ~/ecx && ./install.sh
 - The watchdog runs on macOS (launchd) and Linux (systemd user service), not yet on Windows.
 - The Cline bridge needs a POSIX shell, so `--with-cline` is refused on Windows.
 - Phone sync (`--with-phone`) copies your session summaries and Claude's memory into the vault repo with `rsync`, which Git for Windows doesn't include. Without it, your notes still sync, but those two folders don't.
-- Hooks start Git Bash and Python on every call, which takes about 0.1 s on Windows.
+- In Codex, the hooks for agent-sync and doctor don't start on Windows yet ([#181](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/181)). In Claude Code both work.
+- Hooks start Git Bash and Python on every call, which takes about 0.25 s on Windows.
 
 Anything else not working on Windows? [Open an issue](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/new/choose).
 
