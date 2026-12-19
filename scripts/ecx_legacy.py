@@ -21,8 +21,9 @@ RETIRED_HOOK_MARKERS = ("ai_tell_guard", "inbox_nudge.sh", "archive_now.sh", "au
 RETIRED_SCRIPTS = {"hooks/ai_tell_guard.py", "hooks/ai_tell_guard.sh", "hooks/inbox_nudge.sh",
                    "hooks/archive_now.sh", "hooks/auto_allow_reads.py"}
 
-# Skill folders older installs linked from: the core skills and the personal OS pack.
-SKILL_HOMES = (("skills",), ("packs", "personal-os", "skills"))
+# Skill folders installs link from: the core skills (in the plugin since 2026-12; at the top level before)
+# and the personal OS pack.
+SKILL_HOMES = (("plugin", "skills"), ("skills",), ("packs", "personal-os", "skills"))
 
 # The vault search MCP servers --with-search registered in the vault's .mcp.json.
 SEARCH_SERVERS = {

@@ -161,6 +161,17 @@ class McpHealthAndUsage(unittest.TestCase):
         self.assertEqual(row["models"]["claude-x"]["output_tokens"], 5)
         self.assertEqual(row["models"]["claude-x"]["messages"], 1)
 
+    def test_usage_tracker_closes_its_state_file(self):
+        transcript = os.path.join(self.home, "t.jsonl")
+        with open(transcript, "w") as f:
+            f.write(json.dumps({"type": "assistant", "message": {"id": "m1", "model": "claude-x", "usage": {"output_tokens": 5}}}) + "\n")
+        payload = json.dumps({"session_id": "s1", "transcript_path": transcript, "cwd": "/p/demo"})
+        for step in ("write", "read"):  # the first run writes the state file, the second one reads it back
+            out = subprocess.run([sys.executable, "-W", "always::ResourceWarning", os.path.join(HOOKS, "usage_tracker.py")],
+                                 input=payload, capture_output=True, text=True, encoding="utf-8", env={**os.environ, **self.env})
+            with self.subTest(step):
+                self.assertNotIn("unclosed file", out.stderr)
+
 
 class TestsBeforeDone(unittest.TestCase):
     """Stop hook: the agent can't call it done while the project's tests fail."""
@@ -801,9 +812,10 @@ class DoctorVaultSync(unittest.TestCase):
             os.chmod(os.path.join(fake, "gh"), 0o755)
         env = {**os.environ, "HOME": home, "USERPROFILE": home, "PATH": fake + os.pathsep + os.environ["PATH"]}
         env.pop("ECX_ALLOW_PUBLIC_VAULT", None)
-        out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "doctor.py"), "--vault", vault, "--json"],
-                             capture_output=True, text=True, env=env).stdout
-        return {c["name"]: c for c in json.loads(out)["checks"]}
+        out = subprocess.run([sys.executable, "-W", "always::ResourceWarning", os.path.join(ROOT, "scripts", "doctor.py"),
+                              "--vault", vault, "--json"], capture_output=True, text=True, env=env)
+        self.stderr = out.stderr
+        return {c["name"]: c for c in json.loads(out.stdout)["checks"]}
 
     def test_signed_out_gh_is_a_failing_check(self):
         checks = self.run_doctor(gh_exit=1)
@@ -815,6 +827,10 @@ class DoctorVaultSync(unittest.TestCase):
         checks = self.run_doctor(gh_exit=0)
         last = [c for n, c in checks.items() if n.startswith("last sync:")]
         self.assertEqual([c["ok"] for c in last], [False])
+
+    def test_closes_the_sync_log(self):
+        self.run_doctor(gh_exit=0)
+        self.assertNotIn("unclosed file", self.stderr)
 
 
 if __name__ == "__main__":
@@ -1010,6 +1026,20 @@ class GuardIncidentForms(unittest.TestCase):
         for c in ("terraform plan -destroy", "aws s3 rm s3://bucket/ --recursive --dryrun", "kubectl get ns production",
                   "git push --dry-run --force-with-lease origin main", "git stash list", "git restore --staged .",
                   "docker volume ls", "rm -f ./notes.txt", "aws s3 rm s3://b/ --recursive --dryrun; ls", "git checkout main"):
+            self.assertEqual(decision(c), "allow", c)
+
+    def test_a_namespace_or_options_before_the_verb_still_ask(self):
+        # -n is the namespace for kubectl and helm, a name for az, a database number for redis-cli.
+        for c in ("kubectl delete deployment api -n production", "kubectl -n production delete pod web-1",
+                  "kubectl --context prod --namespace=web delete ns shop", "helm uninstall shop -n production",
+                  "helm -n production uninstall shop", "az group delete -n prod --yes", "redis-cli -n 0 flushdb",
+                  "terraform -chdir=infra destroy -auto-approve", "pulumi -C infra destroy --yes",
+                  "docker --context prod volume rm data", "alembic -c prod.ini downgrade base"):
+            self.assertEqual(decision(c), "ask", c)
+        for c in ("kubectl -n production get pods", "kubectl auth can-i delete pods -n production",
+                  "kubectl -n web delete pod x --dry-run=server", "helm uninstall shop -n production --dry-run",
+                  "terraform -chdir=infra plan -destroy", "redis-cli -n 0 get key", "docker --context prod volume ls",
+                  "git push -n --force origin main"):
             self.assertEqual(decision(c), "allow", c)
 
     def test_discarding_work_asks_only_when_the_tree_has_changes(self):

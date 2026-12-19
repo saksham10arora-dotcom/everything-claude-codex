@@ -20,6 +20,6 @@ This installs the full ECX setup, the danger guard included, from a clone in `~/
    `--with-mcp` (the shared memory as an MCP server for Claude Desktop, Cursor and Windsurf) and the `--with-<agent>` bridges
    (`--with-agy`, `--with-cursor`, `--with-opencode`, `--with-gemini`, `--with-copilot`, `--with-cline`, `--with-amp`).
 5. Run `~/ecx/bin/ecx doctor` and report what passed and the exact fix for anything that failed.
-6. Tell them to restart Claude Code and Codex so the new hooks and skills load, then to try `/boot`.
+6. Tell them to restart Claude Code and Codex so the new hooks and skills load, then to try `/ecx:boot`.
 
 If the ECX plugin from GitHub is also installed, its guard and the installed one make the same decision, so keeping both is harmless.

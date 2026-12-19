@@ -16,8 +16,8 @@ class ReadmeCounts(unittest.TestCase):
         self.readme = read("README.md")
 
     def test_skill_count_matches_skills_folder(self):
-        skills = [d for d in os.listdir(os.path.join(ROOT, "skills"))
-                  if os.path.isfile(os.path.join(ROOT, "skills", d, "SKILL.md"))]
+        skills = [d for d in os.listdir(os.path.join(ROOT, "plugin", "skills")) if d != "setup"
+                  and os.path.isfile(os.path.join(ROOT, "plugin", "skills", d, "SKILL.md"))]
         self.assertIn(f"| Skills | **{len(skills)}** |", self.readme)
         self.assertIn(f"{len(skills)} skills:", self.readme)
 
@@ -41,7 +41,7 @@ class ReadmeCounts(unittest.TestCase):
 class WindowsPython(unittest.TestCase):
     def test_skills_that_run_python_say_what_to_type_on_windows(self):
         for skill in ("catchup", "watchdog"):
-            text = read("skills", skill, "SKILL.md")
+            text = read("plugin", "skills", skill, "SKILL.md")
             self.assertIn("`python3`", text, skill)
             self.assertIn("(`python` on Windows", text, skill)
 
