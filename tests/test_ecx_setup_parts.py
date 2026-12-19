@@ -14,10 +14,10 @@ from fake_tools import SKIP_WINDOWS, FakeTools  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETUP = os.path.join(ROOT, "scripts", "ecx_setup.py")
-SKILLS = sorted(os.listdir(os.path.join(ROOT, "skills")))
+SKILLS = sorted(s for s in os.listdir(os.path.join(ROOT, "plugin", "skills")) if s != "setup")
 PACKS = ["pack:superpowers", "pack:mattpocock", "pack:anthropic", "pack:openai", "pack:wshobson", "pack:trailofbits"]
 REMOVABLE = ["agy", "opencode", "cursor", "gemini", "copilot", "cline", "amp", "search", "phone", "mcp",
-             "personal_os"] + PACKS
+             "wake", "personal_os"] + PACKS
 
 
 def hook_commands(path):
@@ -105,7 +105,7 @@ class SetupParts(unittest.TestCase):
     def test_status_on_a_fresh_home_then_after_install(self):
         parts = self.status()
         self.assertEqual(list(parts), ["core", "claude", "codex", "agy", "opencode", "cursor", "gemini", "copilot",
-                                       "cline", "amp", "search", "phone", "mcp", "personal_os"] + PACKS)
+                                       "cline", "amp", "search", "phone", "mcp", "wake", "personal_os"] + PACKS)
         self.assertFalse(any(p["installed"] for p in parts.values()), parts)
         self.assertEqual([i for i, p in parts.items() if p["removable"]], REMOVABLE)
         self.assertEqual(parts["search"]["level"], "none")
@@ -310,6 +310,38 @@ class SetupParts(unittest.TestCase):
             self.assertEqual(json.load(f), {"mcpServers": {"mine": {"command": "mine"}}})
         self.assertFalse(os.path.exists(os.path.join(self.home, ".codeium", "windsurf", "mcp_config.json")))
         self.assertFalse(self.status()["mcp"]["installed"])
+
+    def test_plan_lists_the_wake_service_only_when_asked(self):
+        plan = json.loads(self.call("plan", "--vault", self.vault, "--mode", "open").stdout)
+        self.assertFalse(plan["wake"])
+        plan = json.loads(self.call("plan", "--vault", self.vault, "--mode", "open", "--wake").stdout)
+        self.assertTrue(plan["wake"])
+        self.assertTrue(any("wake" in c for c in plan["changes"]), plan["changes"])
+
+    def test_wake_part_shows_installed_when_its_service_file_exists(self):
+        self.assertFalse(self.status()["wake"]["installed"])
+        if sys.platform == "darwin":
+            path = os.path.join(self.home, "Library", "LaunchAgents", "dev.ecx.wake.plist")
+        else:
+            path = os.path.join(self.home, ".config", "systemd", "user", "ecx-wake.service")
+        os.makedirs(os.path.dirname(path))
+        open(path, "w").close()
+        self.assertTrue(self.status()["wake"]["installed"])
+
+    def test_rerun_refreshes_the_wake_service_copy(self):
+        self.install()
+        path = os.path.join(self.home, "Library", "LaunchAgents", "dev.ecx.wake.plist") if sys.platform == "darwin" \
+            else os.path.join(self.home, ".config", "systemd", "user", "ecx-wake.service")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "w").close()
+        self.install()
+        self.assertTrue(os.path.isfile(os.path.join(self.home, ".agent-sync", "bin", "wake.py")))
+
+    def test_remove_wake_dry_run_changes_nothing(self):
+        before = self.snapshot()
+        r, events = self.remove("wake", "--dry-run")
+        self.assertEqual(events[-1]["status"], "done", events)
+        self.assertEqual(self.snapshot(), before)
 
     def test_remove_personal_os_takes_only_its_links(self):
         self.install()

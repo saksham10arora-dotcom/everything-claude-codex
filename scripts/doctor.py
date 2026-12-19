@@ -19,12 +19,13 @@ import subprocess
 import sys
 
 if __package__:
-    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_qmd
+    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd
 else:
     import ecx_advanced
     import ecx_legacy
     import ecx_mcp
     import ecx_packs
+    import ecx_plugin
     import ecx_qmd
 
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -133,9 +134,12 @@ def run(vault, quick=False):
     check(sys.version_info >= (3, 9), f"python {sys.version.split()[0]}", "install Python 3.9+")
     check(shutil.which("git") is not None, "git", "install git")
     check(os.path.isfile(os.path.join(vault, ".remember", "hot.md")), "hot.md (who you are, right now)", "run scripts/install.py")
-    skills = os.listdir(os.path.join(ECX, "skills"))
-    linked = [s for s in skills if os.path.exists(os.path.join(HOME, ".claude", "skills", s))]
-    check(len(linked) == len(skills), f"skills linked for Claude ({len(linked)}/{len(skills)})", "run scripts/install.py")
+    skills = ecx_plugin.skills()
+    if ecx_plugin.enabled(HOME):
+        check(True, "skills: ECX plugin on in Claude Code (/ecx:boot, ...)", "")
+    else:
+        linked = [s for s in skills if os.path.exists(os.path.join(HOME, ".claude", "skills", s))]
+        check(len(linked) == len(skills), f"skills linked for Claude ({len(linked)}/{len(skills)})", "run scripts/install.py")
 
     print("Hooks")
     g = " ".join(commands(load(os.path.join(HOME, ".claude", "settings.json"))))
