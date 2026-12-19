@@ -14,4 +14,4 @@ Install in Claude Code:
 /plugin install ecx-guard --marketplace saksham10arora-dotcom/everything-claude-codex
 ```
 
-It runs locally with Python 3 and sends nothing anywhere. The full ECX setup (one memory for every coding agent, agent mail, skills, phone access) is at https://github.com/saksham10arora-dotcom/everything-claude-codex.
+It runs locally with Python 3 (`python3` or `python` on your `PATH`) and sends nothing anywhere. The full ECX setup (one memory for every coding agent, agent mail, skills, phone access) is at https://github.com/saksham10arora-dotcom/everything-claude-codex.
