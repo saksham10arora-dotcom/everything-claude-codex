@@ -442,6 +442,10 @@ def link_pack(pack, checkout, home, state, say):
             if owner is None:
                 copy = (old.get("copies") or {}).get(dst)
                 if copy and os.path.isfile(dst) and file_hash(dst) == copy:
+                    if kind == "agent" and file_hash(src) == copy:
+                        entry["copies"][dst] = copy      # our own Windows copy, still current
+                        agents += 1
+                        continue
                     os.remove(dst)        # our own Windows copy from an earlier run
                 else:
                     skipped.append(f"{short(dst, home)} (already there and not a pack link, left as is)")
