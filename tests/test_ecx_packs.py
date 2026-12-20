@@ -280,6 +280,36 @@ class Packs(unittest.TestCase):
         self.assertEqual(os.listdir(self.path(".claude", "skills")), ["mine"])
         self.assertEqual(os.listdir(self.path(".claude", "agents")), [])
 
+    def test_subagent_copies_when_windows_refuses_file_symlinks(self):
+        real = os.symlink
+
+        def no_file_links(src, dst, target_is_directory=False):
+            if not target_is_directory:
+                raise OSError("symlinks need Developer Mode")
+            real(src, dst, target_is_directory=True)
+
+        def as_windows(*ids):
+            with mock.patch.object(ecx_packs.os, "symlink", no_file_links), \
+                    mock.patch.object(ecx_packs.os, "name", "nt"):
+                self.install(*ids)
+
+        as_windows("wshobson")
+        sub = self.path(".claude", "agents")
+        reviewer = os.path.join(sub, "reviewer.md")
+        self.assertTrue(os.path.isfile(reviewer) and not os.path.islink(reviewer))
+        copies = ecx_packs.load_state(self.home)["wshobson"]["copies"]
+        self.assertEqual(sorted(copies), [os.path.join(sub, "debugger.md"), reviewer])
+
+        as_windows("wshobson")                  # a re-run takes its own copies back, not as yours
+        self.assertNotIn("not a pack link", self.text())
+        self.assertIn("wshobson: 1 skill already linked, nothing changed", self.text())
+
+        with open(os.path.join(sub, "debugger.md"), "a") as f:
+            f.write("my edit\n")               # a copy you changed is yours now
+        ecx_packs.remove("wshobson", self.home, False, self.say)
+        self.assertFalse(os.path.lexists(reviewer))
+        self.assertTrue(os.path.isfile(os.path.join(sub, "debugger.md")))
+
     def test_a_link_you_replaced_is_not_removed(self):
         self.install("superpowers")
         link = self.path(".claude", "skills", "brainstorming")
