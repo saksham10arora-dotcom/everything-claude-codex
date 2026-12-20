@@ -14,7 +14,7 @@ Start with doctor. It checks every part and prints the exact fix for anything th
 | Doctor line | Meaning | Fix |
 |---|---|---|
 | `python 3.x` | ECX needs Python 3.9 or newer | Install Python 3.9+. On Git Bash, make sure `python3` is not the Microsoft Store placeholder |
-| `git` | git is not on `PATH` | Install git |
+| `git` | git is not on `PATH`. On a Mac without Apple's command line developer tools, `/usr/bin/git` is only a stub that opens Apple's install dialog, so ECX counts it as missing and never runs it | Mac: run `xcode-select --install` or `brew install git`. Elsewhere: install git |
 | `hot.md (who you are, right now)` | `.remember/hot.md` is missing from the vault | Re-run `./install.sh --vault <same vault>`; it writes only missing files |
 | `skills: ECX plugin on in Claude Code (/ecx:boot, ...)` | Claude Code loads ECX's skills from the ECX plugin, as `/ecx:boot`, `/ecx:ship` and so on | Nothing to do |
 | `Vault search configured` | Your vault already declares local search servers | ECX checks the command and script files. Test a query in your client to confirm the index is responding. |

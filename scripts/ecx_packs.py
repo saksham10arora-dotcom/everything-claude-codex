@@ -30,6 +30,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 
 GITHUB = "https://github.com"
 
@@ -259,6 +260,31 @@ def found_agents(pack, checkout):
 
 # Fetch
 
+APPLE_GIT_STUB = "/usr/bin/git"
+GIT_MISSING = ("git is not installed. On a Mac, install Apple's command line developer tools "
+               "(xcode-select --install) or git from Homebrew")
+
+
+def find_git(env=None, platform=None, shim=APPLE_GIT_STUB, select_link="/var/db/xcode_select_link",
+             default_dir="/Library/Developer/CommandLineTools"):
+    """The git to run, or None. On macOS without the developer tools /usr/bin/git is only a stub that
+    opens Apple's install dialog, so it counts as missing and is never run. The developer folder is
+    read from disk the way `xcode-select -p` finds it: DEVELOPER_DIR, then xcode-select's choice."""
+    env = os.environ if env is None else env
+    found = shutil.which("git", path=env.get("PATH"))
+    if (platform or sys.platform) != "darwin" or not found or os.path.realpath(found) != os.path.realpath(shim):
+        return found
+    folder = (env.get("DEVELOPER_DIR") or "").strip()
+    if not folder:
+        try:
+            folder = os.readlink(select_link)
+        except OSError:
+            folder = default_dir
+    if folder.endswith(".app"):
+        folder = os.path.join(folder, "Contents", "Developer")
+    return found if os.path.isfile(os.path.join(folder, "usr", "bin", "git")) else None
+
+
 def git_run(git, *args, cwd=None):
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_ADVICE": "0"}
     try:
@@ -275,11 +301,11 @@ def last_line(r):
 
 def fetch(pack, sha, url, home, say):
     """Make ~/.ecx/packs/<id> a checkout of exactly sha. Returns the checkout path, or None after saying why."""
-    git = shutil.which("git")
+    git = find_git()
     dest = os.path.join(packs_dir(home), pack["id"])
     pid = pack["id"]
     if not git:
-        say("!", f"{pid}: git is not installed, so the pack was skipped")
+        say("!", f"{pid}: {GIT_MISSING}, so the pack was skipped")
         return None
     if os.path.lexists(dest) and not os.path.isdir(os.path.join(dest, ".git")):
         say("!", f"{pid}: {short(dest, home)} exists and is not a git checkout, so the pack was skipped. "

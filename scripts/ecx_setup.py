@@ -172,7 +172,7 @@ def repo_name(vault):
 
 def phone_plan(vault):
     """What prepare_phone would do, from local, read-only checks only. Nothing is run on GitHub."""
-    git = shutil.which("git")
+    git = ecx_packs.find_git()
     steps = []
     if not is_repo(vault):
         steps.append(f"would run git init -b {BRANCH} in the vault (phone sync runs on {BRANCH})")
@@ -201,10 +201,10 @@ def gh_signed_in(gh):
 
 def prepare_phone(vault):
     """Run the phone steps, emitting an event for each. Returns True when phone sync can go on."""
-    git, gh = shutil.which("git"), shutil.which("gh")
+    git, gh = ecx_packs.find_git(), shutil.which("gh")
     emit("phone", "started", "Preparing the vault repo for phone sync")
     if not git:
-        emit("phone", "error", "git is not installed. Install git, then run setup again.", substep="git")
+        emit("phone", "error", f"{ecx_packs.GIT_MISSING}, then run setup again.", substep="git")
         return False
     if not is_repo(vault):
         os.makedirs(vault, exist_ok=True)
@@ -508,7 +508,7 @@ def status(vault):
         part("search", PART_NAMES["search"], state, detail, True, level=level if state else "none")
 
     phone = "phone-vault/sync.sh" in (v + " " + c).replace("\\", "/")
-    url = origin(vault, shutil.which("git"))
+    url = origin(vault, ecx_packs.find_git())
     remote = remote_name(url) if url else ""
     existing = vault_sync(claude_cfg, vault) or vault_sync(codex_cfg, vault)
     if existing:

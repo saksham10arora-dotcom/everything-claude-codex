@@ -906,8 +906,9 @@ def main():
                 shutil.copy(os.path.join(ECX, "phone-vault", "inbox-automerge.yml"), wf)
         say("+", "vault syncs to its GitHub remote after every reply; phone captures auto-merge into inbox/")
         say("i", "make sure the vault is a git repo with a PRIVATE GitHub remote before you rely on this")
-        branch = subprocess.run(["git", "-C", vault, "symbolic-ref", "--short", "HEAD"],
-                                capture_output=True, text=True).stdout.strip()
+        git = ecx_packs.find_git()
+        branch = subprocess.run([git, "-C", vault, "symbolic-ref", "--short", "HEAD"],
+                                capture_output=True, text=True).stdout.strip() if git else ""
         if branch and branch != "master":   # sync.sh only runs on master
             say("!", f"the vault is on {branch}, and phone sync only runs on master: rename it with "
                      "`git branch -m master`, push master and make it the default branch on GitHub")
