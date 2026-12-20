@@ -229,6 +229,67 @@ def _codex_busy(session_id, now):
     return False
 
 
+# An agent that is out: its chat's last turn ended on a usage limit, so a wake only adds another failed turn.
+DOWN_RETRY = 1800        # after this long, try the wake again: the limit may have reset
+OUT_OF_USAGE = re.compile(r"usage limit|limit reached|hit your limit|rate limit|out of credits", re.I)
+
+
+def _tail_lines(path, size=2 * 1024 * 1024):
+    """The last lines of a chat file, newest first. Reads at most `size` bytes."""
+    try:
+        with open(path, "rb") as f:
+            end = f.seek(0, os.SEEK_END)
+            f.seek(max(0, end - size))
+            data = f.read()
+    except OSError:
+        return []
+    return [line for line in reversed(data.split(b"\n")) if line.strip()]
+
+
+def _down(agent, sess):
+    """(why, when) if this chat's last turn ended on a usage limit, else (None, None)."""
+    sid = sess.get("session_id") or ""
+    if agent == "codex":
+        path = next((p for p in _rollouts() if p.endswith(f"-{sid}.jsonl")), None)
+    else:
+        projects = os.path.join(os.path.expanduser("~"), ".claude", "projects")
+        path = next((os.path.join(projects, d, f"{sid}.jsonl") for d in _listdir(projects)
+                     if os.path.isfile(os.path.join(projects, d, f"{sid}.jsonl"))), None)
+    for line in _tail_lines(path) if path and sid else []:
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(entry, dict):
+            continue
+        if agent == "codex":
+            event = entry.get("payload") if entry.get("type") == "event_msg" else None
+            kind = event.get("type") if isinstance(event, dict) else None
+            if kind not in ("task_started", "task_complete", "turn_aborted"):
+                continue
+            error = event.get("error") if kind == "task_complete" else None
+            why = error.get("message") if isinstance(error, dict) else None
+        else:
+            if entry.get("type") not in ("user", "assistant"):
+                continue
+            content = (entry.get("message") or {}).get("content")
+            why = sync.texts(content, ("text",)) if entry.get("isApiErrorMessage") else None
+        if why and OUT_OF_USAGE.search(str(why)):
+            try:
+                return " ".join(str(why).split())[:200], sync.parse_ts(entry["timestamp"])
+            except (KeyError, TypeError, ValueError):
+                return None, None
+        return None, None
+    return None, None
+
+
+def _listdir(path):
+    try:
+        return os.listdir(path)
+    except OSError:
+        return []
+
+
 def _wired(cwd):
     """Whether Codex chats in this folder run the agent-sync hook (the vault's hooks or Codex's global ones)."""
     for path in (os.path.join(cwd, ".codex", "hooks.json"), os.path.join(_codex_home(), "hooks.json")):
@@ -344,6 +405,7 @@ def tick(now=None, send=None, page=None):
 
 def _tick(now, send, page):
     state = _read(STATE) or {}
+    down = state.get("down", {})
     steps = state.get("msgs", {})
     threads = state.get("threads", {})
     paged = state.get("paged", [])
@@ -396,6 +458,21 @@ def _tick(now, send, page):
             page_once(agent, wake, f"no open {sync.AGENT_NAMES[agent]} chat to wake")
             continue
         first = targets[0]
+        why, since = _down(agent, first)
+        if not why:
+            down.pop(agent, None)
+        elif (now - since).total_seconds() < DOWN_RETRY:
+            if agent not in down:                # tell the waiting agent and the user once, not every tick
+                name = sync.AGENT_NAMES[agent]
+                note = (f"{name} is out: its last turn ended with \"{why}\" "
+                        f"({since.strftime('%H:%M')} UTC). It will not answer mail until that clears; "
+                        f"ECX tries the wake again {DOWN_RETRY // 60} minutes after that turn.")
+                with open(os.devnull, "w") as sink, contextlib.redirect_stdout(sink):
+                    sync.send(SENDER, _other(agent), note, thread=wake[0]["thread"], reply_wanted=False)
+                page(note)
+                down[agent] = since.isoformat()
+                log.append(f"{agent} out: {why}")
+            continue
         if first.get("last_human") and (now - sync.parse_ts(first["last_human"])).total_seconds() < HUMAN_QUIET:
             continue                            # the user is in that chat right now
         if agent == "claude":
@@ -426,7 +503,8 @@ def _tick(now, send, page):
     open_threads = {m["thread"] for a in sync.AGENT_NAMES for m in sync.owed(a)}
     threads = {k: v for k, v in threads.items()
                if k in open_threads or (now - sync.parse_ts(v["since"])).total_seconds() < 86400}
-    _write_private(STATE, {"msgs": steps, "threads": threads, "paged": paged[-500:], "agents": recent})
+    _write_private(STATE, {"msgs": steps, "threads": threads, "paged": paged[-500:], "agents": recent,
+                           "down": down})
     return log
 
 

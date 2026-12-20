@@ -4,6 +4,12 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 
 ## Unreleased
 
+### Added
+- The watchdog notices when Claude or Codex is out of usage. It stops waking that agent, tells the other agent once by mail and pings you once, then tries again after 30 minutes [#220].
+
+### Changed
+- Setup and doctor recognize what a vault already has (a vault-level danger guard and skills, existing sync, agent bridges and search servers) and leave it alone [#219].
+
 ## 2.0.0 (2026-12-20)
 
 Everything merged since 1.1.0. ECX is now the engine only: shared memory for every coding agent, the danger guard, agent mail, bridges to other agents, the memory server, phone sync and ten skills. duo and the personal skills moved out, which is why this is 2.0.0 and not 1.2.0. Run `./install.sh` once after updating: it removes what older versions installed and this one no longer has.
@@ -325,3 +331,5 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#216]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/216
 [#217]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/217
 [#218]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/218
+[#219]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/219
+[#220]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/220
