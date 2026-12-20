@@ -239,7 +239,7 @@ Want the maintainer's own personal workflow (daily notes, wiki, outreach, resume
 
 ### 7. Optimize: curated packs
 
-The app's Optimize step (or `./install.sh --with-packs default`) adds skill packs from other projects. ECX vendors none of them: each pack is fetched with git from its own repo at one pinned commit into `~/.ecx/packs/<id>`, checked to be at exactly that commit, and its skill folders are linked into `~/.claude/skills` and `~/.agents/skills`. Nothing from a pack is ever run, and every pack keeps its own license.
+The app's Optimize step (or `./install.sh --with-packs default`) adds skill packs from other projects. ECX vendors none of them: each pack is fetched with git from its own repo at one pinned commit into `~/.ecx/packs/<id>`, checked to be at exactly that commit, and its skill folders are linked into `~/.claude/skills` and `~/.agents/skills`. Nothing from a pack is ever run, and every pack keeps its own license. If Claude Code or Codex already has Superpowers as a plugin, that agent's folder is left out so you don't see every skill twice.
 
 | Pack | What it adds | License | Default |
 |---|---|---|---|
