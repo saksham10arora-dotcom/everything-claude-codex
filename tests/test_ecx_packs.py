@@ -182,7 +182,16 @@ class Packs(unittest.TestCase):
         with mock.patch.object(ecx_packs.subprocess, "run", side_effect=AssertionError("git ran")):
             self.install("superpowers", dry=True)
         self.assertEqual(snapshot(self.home), before)
-        self.assertIn("superpowers: would link 2 skills", self.text())
+        self.assertIn("superpowers: nothing new to link (2 skills already linked)", self.text())
+
+        os.makedirs(self.path(".claude", "skills", "mine"))
+        self.install("anthropic")
+        os.remove(self.path(".agents", "skills", "pdf"))
+        with mock.patch.object(ecx_packs.subprocess, "run", side_effect=AssertionError("git ran")):
+            self.install("anthropic", dry=True)
+        self.assertIn("anthropic: would link 1 new skill into ~/.claude/skills, ~/.agents/skills; "
+                      "1 already linked; 1 skipped because a skill of yours or an earlier pack has the name",
+                      self.text())
 
     def test_a_rerun_changes_nothing(self):
         self.install("superpowers", "anthropic", "openai", "wshobson")
@@ -191,7 +200,41 @@ class Packs(unittest.TestCase):
         self.assertEqual(snapshot(self.home, skip=(".ecx",)), before)
         self.assertEqual(ecx_packs.load_state(self.home), state)
         self.assertIn("superpowers: ~/.ecx/packs/superpowers is already at", self.text())
+        self.assertIn("superpowers: 2 skills already linked, nothing changed", self.text())
         self.assertNotIn("fetching", self.text())
+
+    def enable_plugin(self, claude=None, codex=None):
+        if claude is not None:
+            os.makedirs(self.path(".claude"), exist_ok=True)
+            with open(self.path(".claude", "settings.json"), "w") as f:
+                json.dump({"enabledPlugins": {"superpowers@claude-plugins-official": claude}}, f)
+        if codex is not None:
+            os.makedirs(self.path(".codex"), exist_ok=True)
+            with open(self.path(".codex", "config.toml"), "w") as f:
+                f.write('model = "x"\n\n[plugins."superpowers@openai-curated"]\n'
+                        f"enabled = {'true' if codex else 'false'}\n\n[plugins.\"other@x\"]\nenabled = true\n")
+
+    def test_a_pack_your_agent_already_has_as_a_plugin_is_not_linked_twice(self):
+        self.enable_plugin(claude=True, codex=False)
+        self.install("superpowers")
+        self.assertFalse(os.path.lexists(self.path(".claude", "skills", "brainstorming")))
+        self.assertTrue(os.path.islink(self.path(".agents", "skills", "brainstorming")))
+        self.assertIn("superpowers: Claude Code already has the superpowers plugin, so ~/.claude/skills was left out",
+                      self.text())
+        self.assertIn("superpowers: 2 skills linked into ~/.agents/skills", self.text())
+
+        self.enable_plugin(claude=False, codex=True)
+        self.install("superpowers")
+        self.assertTrue(os.path.islink(self.path(".claude", "skills", "brainstorming")))
+        self.assertFalse(os.path.lexists(self.path(".agents", "skills", "brainstorming")))
+
+        self.enable_plugin(claude=True, codex=True)
+        self.install("superpowers")
+        for target in (".claude", ".agents"):
+            self.assertFalse(os.path.lexists(self.path(target, "skills", "brainstorming")))
+        self.assertIn("superpowers: Claude Code and Codex already have the superpowers plugin, "
+                      "so ECX links nothing from it", self.text())
+        self.assertNotIn("superpowers", ecx_packs.load_state(self.home))
 
     def test_a_bumped_pin_moves_the_checkout_and_relinks(self):
         self.install("superpowers")

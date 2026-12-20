@@ -9,6 +9,7 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 
 ### Fixed
 - On a Mac without Apple's command line developer tools, setup, doctor, packs and phone sync no longer run the `/usr/bin/git` stub, which opened Apple's "install developer tools" dialog. That git counts as missing, with a message saying how to install it [#221].
+- Packs no longer link Superpowers into an agent that already has it as a plugin, so its skills don't show up twice. A re-run says when nothing changed, and a dry run counts the skills it would add, the ones already linked and the names it would skip [#222].
 
 ### Changed
 - Setup and doctor recognize what a vault already has (a vault-level danger guard and skills, existing sync, agent bridges and search servers) and leave it alone [#219].
@@ -337,3 +338,4 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#219]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/219
 [#220]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/220
 [#221]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/221
+[#222]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/222

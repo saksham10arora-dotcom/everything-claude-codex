@@ -39,7 +39,7 @@ GITHUB = "https://github.com"
 PACKS = [
     {"id": "superpowers", "name": "Superpowers", "repo": "obra/superpowers",
      "commit": "522986dabe61efd8bee711a6ffe30df679cf6195", "license": "MIT", "default": "on",
-     "skills": ["skills/*"], "agents": [], "target": "both",
+     "skills": ["skills/*"], "agents": [], "target": "both", "plugin": "superpowers",
      "adds": "brainstorming, plans, test-driven development, systematic debugging, code review loops"},
     {"id": "mattpocock", "name": "Matt Pocock's skills", "repo": "mattpocock/skills",
      "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3", "license": "MIT", "default": "on",
@@ -80,6 +80,50 @@ def state_path(home):
 def skill_targets(home, pack):
     claude, agents = os.path.join(home, ".claude", "skills"), os.path.join(home, ".agents", "skills")
     return {"claude": [claude], "agents": [agents], "both": [claude, agents]}[pack["target"]]
+
+
+def _claude_plugins(home):
+    """Plugin names Claude Code has switched on in its user settings."""
+    try:
+        with open(os.path.join(home, ".claude", "settings.json"), encoding="utf-8") as f:
+            on = json.load(f).get("enabledPlugins", {})
+    except (OSError, ValueError, AttributeError):
+        return set()
+    return {key.split("@")[0] for key, value in on.items() if value is True} if isinstance(on, dict) else set()
+
+
+def _codex_plugins(home):
+    """Plugin names in Codex's config.toml that are not switched off."""
+    try:
+        with open(os.path.join(home, ".codex", "config.toml"), encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except (OSError, ValueError):
+        return set()
+    on, section = set(), None
+    for line in lines:
+        line = line.split("#", 1)[0].strip()
+        if line.startswith("["):
+            m = re.match(r'^\[plugins\."([^"@]+)(?:@[^"]*)?"\]$', line)
+            section = m.group(1) if m else None
+            if section:
+                on.add(section)
+        elif section and re.match(r"^enabled\s*=\s*false$", line):
+            on.discard(section)
+    return on
+
+
+def plugin_covered(home, pack):
+    """Skill folders this pack is left out of because that agent already has it as a plugin."""
+    name = pack.get("plugin")
+    if not name:
+        return []
+    claude, agents = os.path.join(home, ".claude", "skills"), os.path.join(home, ".agents", "skills")
+    return ([claude] if name in _claude_plugins(home) else []) + ([agents] if name in _codex_plugins(home) else [])
+
+
+def targets(home, pack):
+    covered = plugin_covered(home, pack)
+    return [t for t in skill_targets(home, pack) if t not in covered]
 
 
 def agent_target(home):
@@ -344,11 +388,39 @@ def plan_links(pack, checkout, home):
     """[(kind, name, src, dst)] for everything the pack would link from this checkout."""
     out = []
     skills, _ = found_skills(pack, checkout)
-    for target in skill_targets(home, pack):
+    for target in targets(home, pack):
         out += [("skill", name, src, os.path.join(target, name)) for name, src in skills]
     agents, _ = found_agents(pack, checkout)
     out += [("agent", name, src, os.path.join(agent_target(home), name)) for name, src in agents]
     return out
+
+
+def preview(pack, checkout, home, state):
+    """(new, linked, taken) skill-name counts for what link_pack would do now, without changing anything."""
+    pid, old = pack["id"], state.get(pack["id"]) or {}
+    rank = {}
+    for kind, name, src, dst in plan_links(pack, checkout, home):
+        if kind != "skill":
+            continue
+        owner = pack_of(dst, home) if os.path.lexists(dst) else pid
+        if not os.path.lexists(dst):
+            what = "new"
+        elif owner is None:
+            copy = (old.get("copies") or {}).get(dst)
+            what = "linked" if copy and os.path.isfile(dst) and file_hash(dst) == copy else "taken"
+        elif owner != pid and ORDER.get(owner, len(PACKS)) < ORDER[pid]:
+            what = "taken"
+        elif owner == pid and os.path.exists(dst) and link_target(dst) == os.path.normcase(os.path.abspath(src)):
+            what = "linked"
+        else:
+            what = "new"
+        order = ("taken", "linked", "new")
+        rank[name] = max(rank.get(name, "taken"), what, key=order.index)
+    return tuple(sum(v == k for v in rank.values()) for k in ("new", "linked", "taken"))
+
+
+def _skills(n):
+    return f"{n} skill{'s' if n != 1 else ''}"
 
 
 def link_pack(pack, checkout, home, state, say):
@@ -362,7 +434,7 @@ def link_pack(pack, checkout, home, state, say):
         say("i", f"{pid}: skill {name} appears twice in the pack; the first one is linked")
     for name in sorted(set(adupes)):
         say("i", f"{pid}: subagent {name} appears twice in the pack; the first one is linked")
-    names, agents, skipped = set(), 0, []
+    names, agents, skipped, fresh = set(), 0, [], set()
     for kind, name, src, dst in plan_links(pack, checkout, home):
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         if os.path.lexists(dst):
@@ -394,7 +466,9 @@ def link_pack(pack, checkout, home, state, say):
             link_dir(src, dst)
             entry["links"].append(dst)
             names.add(name)
+            fresh.add(name)
         else:
+            fresh.add(name)
             copied = link_file(src, dst)
             if copied:
                 entry["copies"][dst] = copied
@@ -408,7 +482,7 @@ def link_pack(pack, checkout, home, state, say):
         if path not in entry["links"] and pack_of(path, home) == pid:
             unlink(path)
     state[pid] = entry
-    return len(names), agents
+    return len(names), agents, len(fresh)
 
 
 def install(ids, home, dry, say):
@@ -420,17 +494,35 @@ def install(ids, home, dry, say):
     for pid in ids:
         pack = BY_ID[pid]
         sha, url = pins[pid], f"{base}/{pack['repo']}"
-        where = ", ".join(short(t, home) for t in skill_targets(home, pack))
+        where = ", ".join(short(t, home) for t in targets(home, pack))
+        covered = plugin_covered(home, pack)
+        if covered:
+            agents_named = " and ".join(["Claude Code", "Codex"][i] for i, t in enumerate(
+                [os.path.join(home, ".claude", "skills"), os.path.join(home, ".agents", "skills")]) if t in covered)
+            has = "have" if " and " in agents_named else "has"
+            if not targets(home, pack) and not pack["agents"]:
+                say("i", f"{pid}: {agents_named} already {has} the {pack['plugin']} plugin, so ECX links nothing from it")
+                if pid in state and not dry:
+                    remove(pid, home, False, say)
+                    state = load_state(home)
+                continue
+            say("i", f"{pid}: {agents_named} already {has} the {pack['plugin']} plugin, so "
+                     f"{', '.join(short(t, home) for t in covered)} was left out")
         if dry:
             checkout = os.path.join(packs_dir(home), pid)
             if head_of(checkout) == sha:
-                links = plan_links(pack, checkout, home)
-                skills = len({n for k, n, _s, _d in links if k == "skill"})
-                agents = sum(k == "agent" for k, *_ in links)
+                new, linked, taken = preview(pack, checkout, home, state)
+                agents = sum(k == "agent" for k, *_ in plan_links(pack, checkout, home))
                 say("=", f"{pid}: {short(checkout, home)} is already at {sha[:7]}")
-                say("+", f"{pid}: would link {skills} skills into {where}"
-                         + (f" and {agents} subagents into {short(agent_target(home), home)}" if agents else "")
-                         + " (names you already have are skipped)")
+                if not new:
+                    say("=", f"{pid}: nothing new to link ({_skills(linked)} already linked)"
+                             + (f"; {taken} skipped because the name is taken" if taken else ""))
+                else:
+                    say("+", f"{pid}: would link {new} new skill{'s' if new != 1 else ''} into {where}"
+                             + (f"; {linked} already linked" if linked else "")
+                             + (f"; {taken} skipped because a skill of yours or an earlier pack has the name"
+                                if taken else "")
+                             + (f"; subagents: {agents} into {short(agent_target(home), home)}" if agents else ""))
             else:
                 say("+", f"{pid}: would fetch {url} at {sha[:7]} into {short(checkout, home)} (license: {pack['license']})")
                 say("+", f"{pid}: would link its skill folders ({', '.join(pack['skills'])}) into {where}"
@@ -441,13 +533,16 @@ def install(ids, home, dry, say):
         if not checkout:
             continue
         try:
-            skills, agents = link_pack(pack, checkout, home, state, say)
+            skills, agents, fresh = link_pack(pack, checkout, home, state, say)
         except OSError as e:
             say("!", f"{pid}: linking stopped ({e}). Re-run to finish.")
             continue
         finally:
             save_state(home, state)
-        say("+", f"{pid}: {skills} skills linked into {where}"
+        if not fresh:
+            say("=", f"{pid}: {_skills(skills)} already linked, nothing changed")
+            continue
+        say("+", f"{pid}: {_skills(skills)} linked into {where}"
                  + (f", {agents} subagents into {short(agent_target(home), home)}" if agents else ""))
 
 
