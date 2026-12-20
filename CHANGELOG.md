@@ -7,6 +7,9 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 ### Added
 - The watchdog notices when Claude or Codex is out of usage. It stops waking that agent, tells the other agent once by mail and pings you once, then tries again after 30 minutes [#220].
 
+### Fixed
+- On a Mac without Apple's command line developer tools, setup, doctor, packs and phone sync no longer run the `/usr/bin/git` stub, which opened Apple's "install developer tools" dialog. That git counts as missing, with a message saying how to install it [#221].
+
 ### Changed
 - Setup and doctor recognize what a vault already has (a vault-level danger guard and skills, existing sync, agent bridges and search servers) and leave it alone [#219].
 
@@ -333,3 +336,4 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#218]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/218
 [#219]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/219
 [#220]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/220
+[#221]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/221

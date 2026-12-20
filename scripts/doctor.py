@@ -165,8 +165,9 @@ def run(vault, quick=False):
                   f"ecx-memory registered in {path}", "run scripts/install.py --with-mcp")
 
     check(sys.version_info >= (3, 9), f"python {sys.version.split()[0]}", "install Python 3.9+")
-    git = which("git")
-    check(git is not None, "git", "install git")
+    git = ecx_packs.find_git() if sys.platform == "darwin" else which("git")
+    check(git is not None, "git", "install Apple's command line developer tools (xcode-select --install) or git "
+          "from Homebrew" if sys.platform == "darwin" else "install git")
     check(os.path.isfile(os.path.join(vault, ".remember", "hot.md")), "hot.md (who you are, right now)", "run scripts/install.py")
     skills = ecx_plugin.skills()
     left_out = ()
