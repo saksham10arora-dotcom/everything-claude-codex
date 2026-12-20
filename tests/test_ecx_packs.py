@@ -40,6 +40,13 @@ def snapshot(root, skip=("remote", "work", "fakestate")):
 
 
 class Table(unittest.TestCase):
+    def test_default_packs_are_trimmed_to_a_short_list(self):
+        for pack in ecx_packs.PACKS:
+            self.assertEqual(len(pack.get("skip", [])), len(set(pack.get("skip", []))), pack["id"])
+        self.assertIn("handoff", ecx_packs.BY_ID["mattpocock"]["skip"])          # ECX ships its own
+        self.assertIn("slack-gif-creator", ecx_packs.BY_ID["anthropic"]["skip"])
+        self.assertIn("winui-app", ecx_packs.BY_ID["openai"]["skip"])
+
     def test_every_pack_is_pinned_to_a_full_commit(self):
         self.assertEqual([p["id"] for p in ecx_packs.PACKS],
                          ["superpowers", "mattpocock", "anthropic", "openai", "wshobson", "trailofbits"])
@@ -108,10 +115,11 @@ class Packs(unittest.TestCase):
         claude, agents = self.path(".claude", "skills"), self.path(".agents", "skills")
         packs = self.path(".ecx", "packs")
         for target in (claude, agents):
-            for name in ("brainstorming", "shared", "tdd", "handoff", "scaffold-exercises", "pdf",
-                         "python-testing", "semgrep"):
+            for name in ("brainstorming", "shared", "tdd", "pdf", "python-testing", "semgrep"):
                 self.assertTrue(os.path.islink(os.path.join(target, name)), (target, name))
-            for name in ("notaskill", "half-done", "template", "skill-creator", "panel-review"):
+            # trimmed from the default packs: handoff is ECX's own, scaffold-exercises is course tooling
+            for name in ("notaskill", "half-done", "template", "skill-creator", "panel-review",
+                         "handoff", "scaffold-exercises"):
                 self.assertFalse(os.path.lexists(os.path.join(target, name)), name)
         # superpowers is first in the list: its "shared" wins everywhere
         self.assertEqual(self.into(os.path.join(claude, "shared")), os.path.join(packs, "superpowers", "skills", "shared"))

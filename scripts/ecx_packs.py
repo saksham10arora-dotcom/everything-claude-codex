@@ -44,14 +44,27 @@ PACKS = [
     {"id": "mattpocock", "name": "Matt Pocock's skills", "repo": "mattpocock/skills",
      "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3", "license": "MIT", "default": "on",
      "skills": ["skills/engineering/*", "skills/misc/*", "skills/productivity/*"], "agents": [], "target": "both",
-     "adds": "engineering and productivity skills: specs, tickets, TDD, triage, handoffs (skills/in-progress is left out)"},
+     # left out: what ECX, Superpowers or Claude Code already do, repeats, and course or repo setup tools
+     "skip": ["handoff", "code-review", "diagnosing-bugs", "git-guardrails-claude-code", "grilling",
+              "grill-with-docs", "implement-spec", "ask-matt", "setup-matt-pocock-skills", "migrate-to-shoehorn",
+              "scaffold-exercises", "wait-what", "retro", "teach", "to-questionnaire", "wizard"],
+     "adds": "engineering and productivity skills: specs, tickets, TDD, triage, architecture reviews"},
     {"id": "anthropic", "name": "Anthropic skills", "repo": "anthropics/skills",
      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0", "license": "per skill", "default": "on",
      "skills": ["skills/*"], "agents": [], "target": "both",
+     # left out: art, Anthropic branding, Slack and company-comms skills
+     "skip": ["academy-guide", "algorithmic-art", "brand-guidelines", "canvas-design", "discernment-nudge",
+              "internal-comms", "slack-gif-creator", "theme-factory"],
      "adds": "documents (docx, pdf, pptx, xlsx), frontend design, MCP builder, skill creator"},
     {"id": "openai", "name": "OpenAI skills", "repo": "openai/skills",
      "commit": "49f948faa9258a0c61caceaf225e179651397431", "license": "per skill", "default": "codex",
      "skills": ["skills/.curated/*"], "agents": [], "target": "agents",
+     # left out: one-platform stacks, most of the Figma and Notion sets, and repeats
+     "skip": ["aspnet-core", "winui-app", "hatch-pet", "figma-code-connect-components",
+              "figma-create-design-system-rules", "figma-create-new-file", "figma-generate-design",
+              "figma-generate-library", "notion-meeting-intelligence", "notion-research-documentation",
+              "render-deploy", "security-ownership-map", "speech", "migrate-to-codex", "yeet",
+              "playwright-interactive", "screenshot"],
      "adds": "Codex's curated skills: deploys, Figma, Notion, Linear, Sentry, Playwright, GitHub CI fixes"},
     {"id": "wshobson", "name": "wshobson agents", "repo": "wshobson/agents",
      "commit": "ec7a90c03fcb6a453bf79e14de611b23d04c1c53", "license": "MIT", "default": "off",
@@ -278,6 +291,8 @@ def found_skills(pack, checkout):
             if not os.path.isfile(os.path.join(folder, "SKILL.md")):
                 continue
             name = os.path.basename(folder)
+            if name in pack.get("skip", ()):
+                continue
             if name in seen:
                 dupes.append(name)
                 continue

@@ -13,6 +13,7 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 - On Windows without symlink rights, a pack re-run keeps its own subagent copies instead of deleting and copying them again each time [#223].
 
 ### Changed
+- The default skill packs are trimmed from 64 skills to 40 for Claude Code (about 103 to 61 for Codex): skills that repeat ECX, Superpowers or the agent's own commands, and ones built for one platform or someone else's repo, are left out [#224].
 - Setup and doctor recognize what a vault already has (a vault-level danger guard and skills, existing sync, agent bridges and search servers) and leave it alone [#219].
 
 ## 2.0.0 (2026-12-20)
@@ -341,3 +342,4 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#221]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/221
 [#222]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/222
 [#223]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/223
+[#224]: https://github.com/saksham10arora-dotcom/everything-claude-codex/pull/224
