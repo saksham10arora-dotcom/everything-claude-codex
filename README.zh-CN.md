@@ -244,9 +244,9 @@ Claude app 会自动读取仓库的 CLAUDE.md，无需额外的一句话。Claud
 | 技能包 | 内容 | 许可证 | 默认 |
 |---|---|---|---|
 | [superpowers](https://github.com/obra/superpowers) | 15 个 skills：头脑风暴、计划、测试驱动开发、系统化调试、代码评审循环 | MIT | 开 |
-| [mattpocock](https://github.com/mattpocock/skills) | 30 个工程与效率 skills：规格、工单、TDD、分诊、教学（不含 in-progress 文件夹） | MIT | 开 |
-| [anthropic](https://github.com/anthropics/skills) | 19 个 skills：Word、PDF、PowerPoint 和 Excel 文件、前端设计、MCP 构建、skill 创建 | 按 skill 各自声明 | 开 |
-| [openai](https://github.com/openai/skills) | 39 个精选 Codex skills（只放在 `~/.agents/skills`）：部署、Figma、Notion、Linear、Sentry、Playwright、修复 GitHub CI | 按 skill 各自声明 | 设置了 Codex 时开启 |
+| [mattpocock](https://github.com/mattpocock/skills) | 其 30 个工程与效率 skills 中的 14 个：规格、工单、TDD、分诊、架构评审 | MIT | 开 |
+| [anthropic](https://github.com/anthropics/skills) | 其 19 个 skills 中的 11 个：Word、PDF、PowerPoint 和 Excel 文件、前端设计、MCP 构建、skill 创建 | 按 skill 各自声明 | 开 |
+| [openai](https://github.com/openai/skills) | 其 39 个精选 Codex skills 中的 22 个（只放在 `~/.agents/skills`）：部署、Figma、Notion、Linear、Sentry、Playwright、修复 GitHub CI | 按 skill 各自声明 | 设置了 Codex 时开启 |
 | [wshobson](https://github.com/wshobson/agents) | 186 个语言、云、数据和机器学习 skills，以及放在 `~/.claude/agents` 的 134 个 Claude Code 子代理 | MIT | 关 |
 | [trailofbits](https://github.com/trailofbits/skills) | 98 个安全 skills：静态分析、模糊测试、智能合约审计、变体分析 | CC-BY-SA-4.0 | 关 |
 
