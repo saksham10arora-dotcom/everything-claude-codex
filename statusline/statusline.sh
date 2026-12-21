@@ -5,6 +5,7 @@
 # Git Bash can report OSTYPE=cygwin too; real Cygwin (no msys-2.0.dll) keeps python3.
 PY=python3
 case $OSTYPE in msys*) PY=python ;; cygwin*) [[ -e /usr/bin/msys-2.0.dll ]] && PY=python ;; esac
+PY="${ECX_PYTHON:-$PY}"
 read -r DATA
 PERCENT=$(printf '%s\n' "$DATA" | "$PY" -c 'import json,sys; print(max(0, min(100, int(float((json.load(sys.stdin).get("context_window") or {}).get("used_percentage") or 0)))))' 2>/dev/null)
 [ -n "$PERCENT" ] || exit 0

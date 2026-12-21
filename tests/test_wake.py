@@ -144,9 +144,56 @@ class CodexSender(WakeCase):
 
 
 class DefaultSend(WakeCase):
-    def test_codex_daemon_check_is_a_no_op_off_macos(self):
-        with mock.patch.object(self.wake.sys, "platform", "linux"):
-            self.assertIsNone(self.wake._ensure_codex_daemon("codex"))
+    def test_daemon_starts_once_per_tick(self):
+        for platform in ("linux", "win32"):
+            with mock.patch.object(self.wake.sys, "platform", platform), \
+                    mock.patch.object(self.wake, "_codex_bin", return_value="codex"), \
+                    mock.patch.object(self.wake.subprocess, "run", return_value=mock.Mock(returncode=0, stderr="")) as run:
+                send = self.wake._default_send()
+                for sid in ("one", "two"):
+                    self.assertTrue(send("codex", {"session_id": sid}, "hello"))
+                self.assertEqual(run.call_args_list[0].args[0], ["codex", "app-server", "daemon", "start"])
+                self.assertEqual(run.call_count, 3)
+
+    def test_queue_warning_does_not_claim_a_wake(self):
+        result = mock.Mock(returncode=0, stderr="warning: failed to resume thread")
+        with mock.patch.object(self.wake.subprocess, "run", return_value=result):
+            with self.assertRaises(self.wake.ResumeFailed):
+                self.wake.send_codex("th", "test")
+
+    def test_pipe_is_local_only_and_auth_is_stdin(self):
+        with mock.patch.object(self.wake.sys, "platform", "win32"), \
+                mock.patch.object(self.wake.sync, "windows_command", return_value=mock.Mock(returncode=0)) as run:
+            for bad in (r"\\host\pipe\claude", r"C:\tmp\file", r"\\.\pipe\..\file"):
+                self.assertFalse(self.wake.send_claude(bad, "secret", "hello"))
+            run.assert_not_called()
+            pipe = r"\\.\pipe\claude-123"
+            self.assertTrue(self.wake._usable("claude", {"socket": pipe}))
+            self.assertTrue(self.wake.send_claude(pipe, "secret", "hello"))
+            code, env, data, _ = run.call_args.args
+            self.assertNotIn("secret", code)
+            self.assertEqual(env["ECX_INBOX"], "claude-123")
+            auth, msg = map(json.loads, data.splitlines())
+            self.assertEqual(auth, {"type": "auth", "token": "secret"})
+            self.assertIn("hello", msg["message"]["content"])
+            run.side_effect = subprocess.TimeoutExpired("pipe", 5)
+            self.assertFalse(self.wake.send_claude(pipe, "secret", "hello"))
+
+    def test_alerts_keep_untrusted_text_as_data(self):
+        text = '$(test) "quoted"'
+        for platform in ("win32", "linux"):
+            with mock.patch.object(self.wake.sys, "platform", platform), \
+                    mock.patch.object(self.wake.subprocess, "run") as run, \
+                    mock.patch.object(self.wake.sync, "_ping_telegram", return_value=True):
+                self.assertTrue(self.wake.sync._ping(text))
+                args = run.call_args.args[0]
+                if platform == "linux":
+                    self.assertEqual(args, ["notify-send", "--", "agent-sync", text])
+                else:
+                    self.assertNotIn(text, args[-1])
+                    self.assertEqual(run.call_args.kwargs["env"]["ECX_TOAST_BODY"], text)
+                run.side_effect = FileNotFoundError()
+                self.assertTrue(self.wake.sync._ping(text))
 
 
 if __name__ == "__main__":

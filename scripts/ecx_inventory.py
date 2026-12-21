@@ -21,6 +21,9 @@ def configured(entry, name, interpreter):
     except ValueError:
         return False
     args = [arg.strip('"') for arg in args]
+    # Leading NAME=value settings (ECX_PYTHON=...) belong to the shell, not the command.
+    while args and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", args[0]):
+        args = args[1:]
     if len(args) > 1 and re.fullmatch(interpreter, os.path.basename(args[0]), re.I):
         if os.path.isabs(args[0]) and not executable(args[0]):
             return False

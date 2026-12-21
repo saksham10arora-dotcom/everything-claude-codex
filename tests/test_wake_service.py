@@ -46,11 +46,28 @@ class Service(WakeCase):
         self.assertIn("Restart=always", text)
         self.assertIn(f"AGENT_SYNC_DIR={self.state}", text)
 
-    def test_windows_not_supported(self):
-        with mock.patch.object(self.wake.sys, "platform", "win32"):
-            code, out = self.quiet(self.wake.service_on, dry_run=True)
-        self.assertEqual(code, 1)
-        self.assertIn("not supported", out)
+    def test_windows_service_lifecycle(self):
+        with mock.patch.object(self.wake.sys, "platform", "win32"), \
+                mock.patch.object(self.wake.sync, "windows_command", return_value=mock.Mock(returncode=0)) as run:
+            self.assertEqual(self.quiet(self.wake.service_on, dry_run=True)[0], 0)
+            run.assert_not_called()
+            self.assertFalse(self.wake.installed())
+            self.assertEqual(self.quiet(self.wake.service_on)[0], 0)
+            self.assertTrue(self.wake.is_running())
+            args = run.call_args_list[0].args
+            self.assertIn("Interactive -RunLevel Limited", args[0])
+            self.assertNotIn(self.state, args[0])
+            self.assertTrue(args[1]["ECX_SCRIPT"].endswith("wake.py"))
+            self.assertIn("Start-ScheduledTask", run.call_args_list[1].args[0])
+            self.assertEqual(self.quiet(self.wake.service_off)[0], 0)
+            self.assertIn("Unregister-ScheduledTask", run.call_args.args[0])
+            self.assertFalse(self.wake.installed())
+
+    def test_windows_register_failure_has_no_marker(self):
+        with mock.patch.object(self.wake.sys, "platform", "win32"), \
+                mock.patch.object(self.wake.sync, "windows_command", side_effect=OSError("unavailable")):
+            self.assertEqual(self.quiet(self.wake.service_on)[0], 1)
+            self.assertFalse(self.wake.installed())
 
     def test_off_leaves_a_service_from_another_home_alone(self):
         calls = []

@@ -6,6 +6,7 @@
 # Git Bash can report OSTYPE=cygwin too; real Cygwin (no msys-2.0.dll) keeps python3.
 PY=python3
 case $OSTYPE in msys*) PY=python ;; cygwin*) [[ -e /usr/bin/msys-2.0.dll ]] && PY=python ;; esac
+PY="${ECX_PYTHON:-$PY}"
 R="${ECX_VAULT:-$HOME/vault}/.remember"
 ctx=""
 [ -f "$R/hot.md" ]     && ctx="=== HOT CONTEXT (current state) ===
