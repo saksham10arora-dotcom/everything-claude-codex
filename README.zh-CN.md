@@ -483,6 +483,12 @@ CI 会在 macOS 和 Linux（Python 3.9 与 3.12）以及 Windows（Python 3.12�
 
 正在使用 ECX 做项目？[告诉我们](https://github.com/saksham10arora-dotcom/ecx/issues/new?title=Add%20me%20to%20the%20ECX%20wall)，你的头像将会展示在 [saksham.digital/ecx](https://saksham.digital/ecx#wall) 的展示墙上。
 
+## Star 增长历史
+
+<a href="https://star-history.com/#saksham10arora-dotcom/ecx&Date">
+  <img src="https://api.star-history.com/svg?repos=saksham10arora-dotcom/ecx&type=Date" alt="Star 历史趋势" width="100%" />
+</a>
+
 ## 许可证
 
 MIT 许可证。尽情使用、Fork 并定制属于你的版本。

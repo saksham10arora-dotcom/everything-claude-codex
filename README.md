@@ -485,6 +485,12 @@ Everyone who starred it, thank you:
 
 Using ECX for something? [Tell us](https://github.com/saksham10arora-dotcom/ecx/issues/new?title=Add%20me%20to%20the%20ECX%20wall) and you go on the wall at [saksham.digital/ecx](https://saksham.digital/ecx#wall).
 
+## Star history
+
+<a href="https://star-history.com/#saksham10arora-dotcom/ecx&Date">
+  <img src="https://api.star-history.com/svg?repos=saksham10arora-dotcom/ecx&type=Date" alt="Star history" width="100%" />
+</a>
+
 ## License
 
 MIT. Take it, fork it, make it yours.
