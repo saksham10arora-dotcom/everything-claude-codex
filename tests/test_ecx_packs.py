@@ -222,6 +222,21 @@ class Packs(unittest.TestCase):
                 f.write('model = "x"\n\n[plugins."superpowers@openai-curated"]\n'
                         f"enabled = {'true' if codex else 'false'}\n\n[plugins.\"other@x\"]\nenabled = true\n")
 
+    def test_setup_shows_a_pack_your_agents_already_have_as_a_plugin(self):
+        status = lambda: {p["id"]: p for p in ecx_packs.status_parts(self.home)}["pack:superpowers"]
+        self.assertFalse(status()["installed"])
+
+        self.enable_plugin(claude=True, codex=False)
+        part = status()
+        self.assertFalse(part["installed"])
+        self.assertEqual(part["detail"], "Claude Code already has it as a plugin; installing adds it to Codex")
+
+        self.enable_plugin(claude=True, codex=True)
+        part = status()
+        self.assertTrue(part["installed"])
+        self.assertFalse(part["removable"])
+        self.assertEqual(part["detail"], "already in Claude Code and Codex as a plugin")
+
     def test_a_pack_your_agent_already_has_as_a_plugin_is_not_linked_twice(self):
         self.enable_plugin(claude=True, codex=False)
         self.install("superpowers")
