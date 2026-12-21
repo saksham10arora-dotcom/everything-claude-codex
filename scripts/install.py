@@ -36,7 +36,7 @@ else:
 ECX = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Opt-in install count: one download of a tiny file from a GitHub release. GitHub's own
 # download counter is the number; nothing about the user is sent.
-COUNT_URL = "https://github.com/saksham10arora-dotcom/everything-claude-codex/releases/download/install-count/ping.txt"
+COUNT_URL = "https://github.com/saksham10arora-dotcom/ecx/releases/download/install-count/ping.txt"
 HOME = os.path.expanduser("~")
 PY = sys.executable
 PYTHON = "python" if os.name == "nt" else "python3"

@@ -90,7 +90,7 @@ Start with doctor. It checks every part and prints the exact fix for anything th
 | A tool call is blocked with an MCP health message | The server's dependency is down, or it failed twice in 10 minutes; the message names the fix. A failure block lifts after 10 minutes, or as soon as a call to that server succeeds |
 | You want ECX gone | `./install.sh --uninstall --vault <vault>` (add `--dry-run` to see the plan) |
 
-Still stuck? Open an [issue](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/new/choose) with the output of `ecx doctor --json`.
+Still stuck? Open an [issue](https://github.com/saksham10arora-dotcom/ecx/issues/new/choose) with the output of `ecx doctor --json`.
 
 ## Shared memory over MCP
 

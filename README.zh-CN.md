@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="assets/hero.png" alt="ECX: everything claude codex. Claude Code 与 Codex 协同工作，共享同一记忆。" width="100%" />
+  <img src="assets/hero.png" alt="ECX. One memory. Every AI." width="100%" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/saksham10arora-dotcom/everything-claude-codex/stargazers"><img src="https://img.shields.io/github/stars/saksham10arora-dotcom/everything-claude-codex?style=flat&color=c2a4ff" alt="Star 数量" /></a>
-  <a href="https://github.com/saksham10arora-dotcom/everything-claude-codex/actions/workflows/test.yml"><img src="https://github.com/saksham10arora-dotcom/everything-claude-codex/actions/workflows/test.yml/badge.svg" alt="测试" /></a>
+  <a href="https://github.com/saksham10arora-dotcom/ecx/stargazers"><img src="https://img.shields.io/github/stars/saksham10arora-dotcom/ecx?style=flat&color=c2a4ff" alt="Star 数量" /></a>
+  <a href="https://github.com/saksham10arora-dotcom/ecx/actions/workflows/test.yml"><img src="https://github.com/saksham10arora-dotcom/ecx/actions/workflows/test.yml/badge.svg" alt="测试" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT 许可证" /></a>
   <a href="https://claude.ai/plugins/id/2c8401dd-9c00-44a9-a6ad-5a3643bd47d3%40anthropic-plugin-directory?via=directory"><img src="https://img.shields.io/badge/Claude%20plugin%20directory-listed-e8835f" alt="Listed in the Claude plugin directory" /></a>
   <img src="https://img.shields.io/badge/Claude%20Code-supported-e8835f" alt="Claude Code" />
@@ -15,7 +15,7 @@
 
 <p align="center"><a href="README.md">English</a> | 简体中文</p>
 
-# ECX: everything claude codex
+# ECX
 
 **让你使用的每一个编程 Agent 共享同一份记忆，并由同一道防护守住它们。**
 
@@ -46,13 +46,13 @@
 **在 Claude Code 中**，仅需一行。高危命令防护立即可用，随后输入 `/ecx:setup`，它会引导你完成其余部分的安装：
 
 ```text
-/plugin install ecx --marketplace saksham10arora-dotcom/everything-claude-codex
+/plugin install ecx --marketplace saksham10arora-dotcom/ecx
 ```
 
 **在 Codex 中：**
 
 ```bash
-codex plugin marketplace add saksham10arora-dotcom/everything-claude-codex
+codex plugin marketplace add saksham10arora-dotcom/ecx
 codex plugin add ecx@ecx
 ```
 
@@ -61,7 +61,7 @@ codex plugin add ecx@ecx
 **只想要高危命令防护？** 在 Claude Code 中一行安装，不安装其他任何内容：
 
 ```text
-/plugin install ecx-guard --marketplace saksham10arora-dotcom/everything-claude-codex
+/plugin install ecx-guard --marketplace saksham10arora-dotcom/ecx
 ```
 
 ECX 也已上架 [Claude 官方插件目录](https://claude.ai/plugins/id/2c8401dd-9c00-44a9-a6ad-5a3643bd47d3%40anthropic-plugin-directory?via=directory)，其中的 `/ecx:setup` 会引导你按照这里的步骤安装。
@@ -69,7 +69,7 @@ ECX 也已上架 [Claude 官方插件目录](https://claude.ai/plugins/id/2c8401
 **或者在终端中执行：**
 
 ```bash
-git clone https://github.com/saksham10arora-dotcom/everything-claude-codex ~/ecx
+git clone https://github.com/saksham10arora-dotcom/ecx ~/ecx
 cd ~/ecx && ./install.sh
 ```
 
@@ -142,7 +142,7 @@ ECX 支持在 Windows 10 和 11 上原生运行，无需 WSL。CI 同样在 Wind
 **安装**：在 Git Bash 中执行，与 macOS 和 Linux 相同：
 
 ```bash
-git clone https://github.com/saksham10arora-dotcom/everything-claude-codex ~/ecx
+git clone https://github.com/saksham10arora-dotcom/ecx ~/ecx
 cd ~/ecx && ./install.sh
 ```
 
@@ -152,10 +152,10 @@ cd ~/ecx && ./install.sh
 - watchdog 支持 macOS（launchd）和 Linux（systemd 用户服务），暂不支持 Windows。
 - Cline 桥接需要 POSIX shell，因此在 Windows 上会拒绝 `--with-cline`。
 - 手机同步（`--with-phone`）使用 `rsync` 将会话摘要和 Claude 的记忆复制到 vault 仓库，而 Git for Windows 不包含 `rsync`。没有它时笔记仍会同步，但这两个目录不会。
-- 在 Windows 上，Codex 暂时还无法启动 agent-sync 和 doctor 的 hook（[#181](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/181)）。在 Claude Code 中两者均可正常工作。
+- 在 Windows 上，Codex 暂时还无法启动 agent-sync 和 doctor 的 hook（[#181](https://github.com/saksham10arora-dotcom/ecx/issues/181)）。在 Claude Code 中两者均可正常工作。
 - Hooks 每次调用都会启动 Git Bash 和 Python，在 Windows 上大约需要 0.25 秒。
 
-在 Windows 上遇到其他问题？[提交 Issue](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/new/choose)。
+在 Windows 上遇到其他问题？[提交 Issue](https://github.com/saksham10arora-dotcom/ecx/issues/new/choose)。
 
 ## 包含内容
 
@@ -167,7 +167,7 @@ cd ~/ecx && ./install.sh
 | 测试 | **200+** | Hooks、安装程序、doctor 与各个桥接均针对真实 payload 测试，覆盖 macOS、Linux 与 Windows |
 
 ```text
-everything-claude-codex/
+ecx/
 |-- agent-sync/      each agent sees the others' newest messages, agent-to-agent mail, the bridges
 |                    and the ecx-memory MCP server
 |-- guard/           the danger guard as its own plugin
@@ -291,10 +291,10 @@ Claude app 会自动读取仓库的 CLAUDE.md，无需额外的一句话。Claud
 
 ## 贡献指南
 
-完整指南请参阅 [CONTRIBUTING.md](CONTRIBUTING.md)。请遵守[行为准则](CODE_OF_CONDUCT.md)。初次参与？可以从带有 [`good first issue`](https://github.com/saksham10arora-dotcom/everything-claude-codex/labels/good%20first%20issue) 标签的 issue 开始。每个 issue 都会明确指出需要修改的文件。
+完整指南请参阅 [CONTRIBUTING.md](CONTRIBUTING.md)。请遵守[行为准则](CODE_OF_CONDUCT.md)。初次参与？可以从带有 [`good first issue`](https://github.com/saksham10arora-dotcom/ecx/labels/good%20first%20issue) 标签的 issue 开始。每个 issue 都会明确指出需要修改的文件。
 
 **如何认领 Issue：**
-- `good first issue` 仅留给尚未在本仓库合并过 PR 的开发者。当你的首个 PR 合并之后，请改从 [`help wanted`](https://github.com/saksham10arora-dotcom/everything-claude-codex/labels/help%20wanted) 中挑选，以确保新人始终有参与机会。
+- `good first issue` 仅留给尚未在本仓库合并过 PR 的开发者。当你的首个 PR 合并之后，请改从 [`help wanted`](https://github.com/saksham10arora-dotcom/ecx/labels/help%20wanted) 中挑选，以确保新人始终有参与机会。
 - 请先在 issue 下回复 “I'll take this”，且一次只认领一个 issue。若认领的 issue 超过 7 天没有提交 PR，将被重新开放认领。
 
 **添加 Skill**（无需写代码）：对 skill 还不熟悉？请先阅读[编写你的第一个 Skill](docs/first-skill.md)，其中端到端讲解了 `/standup` 的实现。
@@ -312,7 +312,7 @@ python -m unittest discover -s tests -v
 
 CI 会在 macOS 和 Linux（Python 3.9 与 3.12）以及 Windows（Python 3.12）上运行完全相同的命令。对 `hooks/` 或 `scripts/` 的任何改动都必须添加对应测试。每个 PR 只包含一项变更。
 
-在自己的配置中有觉得别人也会需要的 skill 或 hook？欢迎在 [Discussions](https://github.com/saksham10arora-dotcom/everything-claude-codex/discussions) 中分享。优秀的方案会被合并进来并注明原作者致谢。
+在自己的配置中有觉得别人也会需要的 skill 或 hook？欢迎在 [Discussions](https://github.com/saksham10arora-dotcom/ecx/discussions) 中分享。优秀的方案会被合并进来并注明原作者致谢。
 
 ## ECX 贡献墙
 
@@ -481,7 +481,7 @@ CI 会在 macOS 和 Linux（Python 3.9 与 3.12）以及 Windows（Python 3.12�
 </p>
 <!-- wall:stars:end -->
 
-正在使用 ECX 做项目？[告诉我们](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/new?title=Add%20me%20to%20the%20ECX%20wall)，你的头像将会展示在 [saksham.digital/ecx](https://saksham.digital/ecx#wall) 的展示墙上。
+正在使用 ECX 做项目？[告诉我们](https://github.com/saksham10arora-dotcom/ecx/issues/new?title=Add%20me%20to%20the%20ECX%20wall)，你的头像将会展示在 [saksham.digital/ecx](https://saksham.digital/ecx#wall) 的展示墙上。
 
 ## 许可证
 

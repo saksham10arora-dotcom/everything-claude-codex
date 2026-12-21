@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. For a security problem, don't open an issue: see [SECURITY.md](https://github.com/saksham10arora-dotcom/everything-claude-codex/blob/main/SECURITY.md).
+        Thanks for reporting. For a security problem, don't open an issue: see [SECURITY.md](https://github.com/saksham10arora-dotcom/ecx/blob/main/SECURITY.md).
   - type: textarea
     id: what
     attributes:

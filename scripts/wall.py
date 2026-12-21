@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 import subprocess
 
-REPO = "saksham10arora-dotcom/everything-claude-codex"
+REPO = "saksham10arora-dotcom/ecx"
 README = Path(__file__).resolve().parents[1] / "README.md"
 
 

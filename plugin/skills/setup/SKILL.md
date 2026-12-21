@@ -8,7 +8,7 @@ description: Install the full ECX setup (one memory shared by Claude Code and Co
 This installs the full ECX setup, the danger guard included, from a clone in `~/ecx`.
 
 1. Get the code. If `~/ecx/install.sh` exists, run `git -C ~/ecx pull --ff-only`. Otherwise run
-   `git clone --depth 1 https://github.com/saksham10arora-dotcom/everything-claude-codex ~/ecx`.
+   `git clone --depth 1 https://github.com/saksham10arora-dotcom/ecx ~/ecx`.
 2. Ask the user three things in one message:
    - Where their notes folder should live (default `~/vault`; an existing folder is fine, nothing in it is overwritten).
    - Their first name, which the agents use.
