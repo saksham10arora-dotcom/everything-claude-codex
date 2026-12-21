@@ -6,11 +6,11 @@ Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Find an issue
 
-- **First PR here?** Pick a [`good first issue`](https://github.com/saksham10arora-dotcom/everything-claude-codex/labels/good%20first%20issue). These are kept for people who haven't had a PR merged yet.
-- **Already merged one?** Pick from [`help wanted`](https://github.com/saksham10arora-dotcom/everything-claude-codex/labels/help%20wanted), so newcomers always have a way in.
+- **First PR here?** Pick a [`good first issue`](https://github.com/saksham10arora-dotcom/ecx/labels/good%20first%20issue). These are kept for people who haven't had a PR merged yet.
+- **Already merged one?** Pick from [`help wanted`](https://github.com/saksham10arora-dotcom/ecx/labels/help%20wanted), so newcomers always have a way in.
 - Comment "I'll take this" on the issue first, and work on one issue at a time. If a claimed issue has no PR after 7 days, it's open again.
 
-The current list, grouped by what you'd be working on, is in [#34](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/34).
+The current list, grouped by what you'd be working on, is in [#34](https://github.com/saksham10arora-dotcom/ecx/issues/34).
 
 Stuck or unsure? Ask on the issue. Questions are welcome and get answered.
 
@@ -27,8 +27,8 @@ You need git and Python 3.9 or newer. No packages are needed to run the tests.
 Then fork the repo on GitHub and:
 
 ```bash
-git clone https://github.com/<you>/everything-claude-codex
-cd everything-claude-codex
+git clone https://github.com/<you>/ecx
+cd ecx
 python3 -m unittest discover -s tests -v
 ```
 
@@ -86,7 +86,7 @@ New to skills? Start with [Write your first skill](docs/first-skill.md), which w
 2. Write the steps the agent should follow and the exact output format.
 3. Re-run the installer (`./install.sh`, or `python scripts/install.py` with the same flags on Windows). It links every folder in `skills/`, so your skill shows up in Claude Code and Codex right away.
 
-Got a skill or hook from your own setup that others would want? Share it in [Discussions](https://github.com/saksham10arora-dotcom/everything-claude-codex/discussions).
+Got a skill or hook from your own setup that others would want? Share it in [Discussions](https://github.com/saksham10arora-dotcom/ecx/discussions).
 
 ## Releasing
 

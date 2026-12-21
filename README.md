@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="assets/hero.png" alt="ECX: everything claude codex. Claude Code and Codex working as one team, with one memory." width="100%" />
+  <img src="assets/hero.png" alt="ECX. One memory. Every AI." width="100%" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/saksham10arora-dotcom/everything-claude-codex/stargazers"><img src="https://img.shields.io/github/stars/saksham10arora-dotcom/everything-claude-codex?style=flat&color=c2a4ff" alt="Stars" /></a>
-  <a href="https://github.com/saksham10arora-dotcom/everything-claude-codex/actions/workflows/test.yml"><img src="https://github.com/saksham10arora-dotcom/everything-claude-codex/actions/workflows/test.yml/badge.svg" alt="Tests" /></a>
+  <a href="https://github.com/saksham10arora-dotcom/ecx/stargazers"><img src="https://img.shields.io/github/stars/saksham10arora-dotcom/ecx?style=flat&color=c2a4ff" alt="Stars" /></a>
+  <a href="https://github.com/saksham10arora-dotcom/ecx/actions/workflows/test.yml"><img src="https://github.com/saksham10arora-dotcom/ecx/actions/workflows/test.yml/badge.svg" alt="Tests" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT" /></a>
   <a href="https://claude.ai/plugins/id/2c8401dd-9c00-44a9-a6ad-5a3643bd47d3%40anthropic-plugin-directory?via=directory"><img src="https://img.shields.io/badge/Claude%20plugin%20directory-listed-e8835f" alt="Listed in the Claude plugin directory" /></a>
   <img src="https://img.shields.io/badge/Claude%20Code-supported-e8835f" alt="Claude Code" />
@@ -15,7 +15,7 @@
 
 <p align="center">English | <a href="README.zh-CN.md">简体中文</a></p>
 
-# ECX: everything claude codex
+# ECX
 
 **One memory for every coding agent you use, and one guard for all of them.**
 
@@ -46,13 +46,13 @@ Everything in the left column is free, local and in this repo. The app is option
 **In Claude Code**, one line. The danger guard is on right away; then type `/ecx:setup` and it installs the rest with you:
 
 ```text
-/plugin install ecx --marketplace saksham10arora-dotcom/everything-claude-codex
+/plugin install ecx --marketplace saksham10arora-dotcom/ecx
 ```
 
 **In Codex:**
 
 ```bash
-codex plugin marketplace add saksham10arora-dotcom/everything-claude-codex
+codex plugin marketplace add saksham10arora-dotcom/ecx
 codex plugin add ecx@ecx
 ```
 
@@ -61,7 +61,7 @@ Then ask Codex to "set up ECX".
 **Just want the danger guard?** One line in Claude Code, nothing else installed:
 
 ```text
-/plugin install ecx-guard --marketplace saksham10arora-dotcom/everything-claude-codex
+/plugin install ecx-guard --marketplace saksham10arora-dotcom/ecx
 ```
 
 Also listed in the [Claude plugin directory](https://claude.ai/plugins/id/2c8401dd-9c00-44a9-a6ad-5a3643bd47d3%40anthropic-plugin-directory?via=directory), where `/ecx:setup` points you to these steps.
@@ -69,7 +69,7 @@ Also listed in the [Claude plugin directory](https://claude.ai/plugins/id/2c8401
 **Or from a terminal:**
 
 ```bash
-git clone https://github.com/saksham10arora-dotcom/everything-claude-codex ~/ecx
+git clone https://github.com/saksham10arora-dotcom/ecx ~/ecx
 cd ~/ecx && ./install.sh
 ```
 
@@ -143,7 +143,7 @@ ECX runs natively on Windows 10 and 11, without WSL. CI runs the full test suite
 **Install** from Git Bash, the same way as on macOS and Linux:
 
 ```bash
-git clone https://github.com/saksham10arora-dotcom/everything-claude-codex ~/ecx
+git clone https://github.com/saksham10arora-dotcom/ecx ~/ecx
 cd ~/ecx && ./install.sh
 ```
 
@@ -154,10 +154,10 @@ Run `python agent-sync/sync.py watchdog on` to start a per-user Windows task at 
 **Known limits**
 - The Cline bridge needs a POSIX shell, so `--with-cline` is refused on Windows.
 - Phone sync (`--with-phone`) copies your session summaries and Claude's memory into the vault repo with `rsync`, which Git for Windows doesn't include. Without it, your notes still sync, but those two folders don't.
-- In Codex, the hooks for agent-sync and doctor don't start on Windows yet ([#181](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/181)). In Claude Code both work.
+- In Codex, the hooks for agent-sync and doctor don't start on Windows yet ([#181](https://github.com/saksham10arora-dotcom/ecx/issues/181)). In Claude Code both work.
 - Hooks start Git Bash and Python on every call, which takes about 0.25 s on Windows.
 
-Anything else not working on Windows? [Open an issue](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/new/choose).
+Anything else not working on Windows? [Open an issue](https://github.com/saksham10arora-dotcom/ecx/issues/new/choose).
 
 ## What's inside
 
@@ -169,7 +169,7 @@ Anything else not working on Windows? [Open an issue](https://github.com/saksham
 | Tests | **200+** | Hooks, installer, doctor and bridges tested against the real payloads, on macOS, Linux and Windows |
 
 ```text
-everything-claude-codex/
+ecx/
 |-- agent-sync/      each agent sees the others' newest messages, agent-to-agent mail, the bridges
 |                    and the ecx-memory MCP server
 |-- guard/           the danger guard as its own plugin
@@ -293,10 +293,10 @@ Maintainers: Saksham Arora ([@saksham10arora-dotcom](https://github.com/saksham1
 
 ## Contributing
 
-Full guide: [CONTRIBUTING.md](CONTRIBUTING.md). Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). New here? Start with an issue labelled [`good first issue`](https://github.com/saksham10arora-dotcom/everything-claude-codex/labels/good%20first%20issue). Each one names the exact files to touch.
+Full guide: [CONTRIBUTING.md](CONTRIBUTING.md). Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). New here? Start with an issue labelled [`good first issue`](https://github.com/saksham10arora-dotcom/ecx/labels/good%20first%20issue). Each one names the exact files to touch.
 
 **How to pick an issue:**
-- `good first issue` is kept for people who haven't had a PR merged here yet. After your first one lands, pick from [`help wanted`](https://github.com/saksham10arora-dotcom/everything-claude-codex/labels/help%20wanted) instead, so newcomers always have a way in.
+- `good first issue` is kept for people who haven't had a PR merged here yet. After your first one lands, pick from [`help wanted`](https://github.com/saksham10arora-dotcom/ecx/labels/help%20wanted) instead, so newcomers always have a way in.
 - Comment "I'll take this" on the issue first, and work on one issue at a time. If a claimed issue has no PR after 7 days, it's open again.
 
 **Add a skill** (no code needed): new to skills? Start with [Write your first skill](docs/first-skill.md), which walks through `/standup` end to end.
@@ -314,7 +314,7 @@ python -m unittest discover -s tests -v
 
 CI runs the same command on macOS and Linux (Python 3.9 and 3.12) and on Windows (Python 3.12). Add a test for anything you change in `hooks/` or `scripts/`. One change per PR.
 
-Got a skill or hook in your own setup that others would want? Share it in [Discussions](https://github.com/saksham10arora-dotcom/everything-claude-codex/discussions). The best ones get merged in, with credit.
+Got a skill or hook in your own setup that others would want? Share it in [Discussions](https://github.com/saksham10arora-dotcom/ecx/discussions). The best ones get merged in, with credit.
 
 ## The ECX wall
 
@@ -483,7 +483,7 @@ Everyone who starred it, thank you:
 </p>
 <!-- wall:stars:end -->
 
-Using ECX for something? [Tell us](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/new?title=Add%20me%20to%20the%20ECX%20wall) and you go on the wall at [saksham.digital/ecx](https://saksham.digital/ecx#wall).
+Using ECX for something? [Tell us](https://github.com/saksham10arora-dotcom/ecx/issues/new?title=Add%20me%20to%20the%20ECX%20wall) and you go on the wall at [saksham.digital/ecx](https://saksham.digital/ecx#wall).
 
 ## License
 

@@ -2,7 +2,7 @@
 
 Last updated: 16 December 2026
 
-ECX (everything-claude-codex) is open-source software that runs on your own computer. It has no servers, no accounts and no analytics. The maintainer never receives your notes, your prompts, your code or anything about you.
+ECX is open-source software that runs on your own computer. It has no servers, no accounts and no analytics. The maintainer never receives your notes, your prompts, your code or anything about you.
 
 This policy covers the ECX repository, the ECX plugin for Claude Code and Codex, and the `/ecx:setup` skill.
 
@@ -43,4 +43,4 @@ ECX is a developer tool and is not intended for anyone under 18.
 
 ## Changes and contact
 
-Changes to this policy are made in this file, and its history is public in the repository. Questions: open an issue at https://github.com/saksham10arora-dotcom/everything-claude-codex/issues.
+Changes to this policy are made in this file, and its history is public in the repository. Questions: open an issue at https://github.com/saksham10arora-dotcom/ecx/issues.

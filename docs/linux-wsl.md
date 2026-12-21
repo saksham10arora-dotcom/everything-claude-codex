@@ -27,7 +27,7 @@ git --version
 In a Linux terminal (including your WSL distribution), clone ECX and run the installer:
 
 ```bash
-git clone https://github.com/saksham10arora-dotcom/everything-claude-codex ~/ecx
+git clone https://github.com/saksham10arora-dotcom/ecx ~/ecx
 cd ~/ecx
 ./install.sh --vault "$HOME/vault" --name "Your Name"
 ```

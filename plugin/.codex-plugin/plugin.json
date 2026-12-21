@@ -6,8 +6,8 @@
     "name": "Saksham Arora",
     "url": "https://github.com/saksham10arora-dotcom"
   },
-  "homepage": "https://github.com/saksham10arora-dotcom/everything-claude-codex",
-  "repository": "https://github.com/saksham10arora-dotcom/everything-claude-codex",
+  "homepage": "https://github.com/saksham10arora-dotcom/ecx",
+  "repository": "https://github.com/saksham10arora-dotcom/ecx",
   "license": "MIT",
   "keywords": ["codex", "claude-code", "memory", "setup"],
   "skills": "./skills/",
@@ -19,7 +19,7 @@
     "category": "Productivity",
     "capabilities": ["Interactive", "Read", "Write"],
     "defaultPrompt": ["Set up ECX for me."],
-    "websiteURL": "https://github.com/saksham10arora-dotcom/everything-claude-codex",
-    "supportURL": "https://github.com/saksham10arora-dotcom/everything-claude-codex/issues"
+    "websiteURL": "https://github.com/saksham10arora-dotcom/ecx",
+    "supportURL": "https://github.com/saksham10arora-dotcom/ecx/issues"
   }
 }

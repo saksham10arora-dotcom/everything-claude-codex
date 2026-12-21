@@ -81,7 +81,7 @@ class Plugin(unittest.TestCase):
         # and refuses set-up steps that fetch unpinned code, so directory/ ships a guide that points to the
         # install page; plugin/ keeps the guard and the hands-on setup for GitHub installs.
         guide = open(os.path.join(ROOT, "directory", "skills", "setup", "SKILL.md"), encoding="utf-8").read()
-        self.assertIn("https://github.com/saksham10arora-dotcom/everything-claude-codex#install-in-30-seconds", guide)
+        self.assertIn("https://github.com/saksham10arora-dotcom/ecx#install-in-30-seconds", guide)
         self.assertNotIn("git clone", guide)
         self.assertNotIn("install.sh", guide)
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
