@@ -10,7 +10,7 @@ from unittest import mock
 from scripts import ecx_bridges, install, uninstall
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-AGENTS = ["gemini", "copilot", "amp"] + (["cline"] if os.name != "nt" else [])   # Cline's bridge needs a POSIX shell
+AGENTS = ["copilot", "amp"] + (["cline"] if os.name != "nt" else [])   # Cline's bridge needs a POSIX shell
 
 
 class PythonUpdate(unittest.TestCase):
@@ -62,26 +62,6 @@ class PythonUpdate(unittest.TestCase):
         self.assertEqual(self.status(), dict.fromkeys(self.files, True))
         self.install()
         self.assertEqual(self.contents(), first)
-
-    @unittest.skipUnless(os.name == "nt", "Gemini CLI runs hooks in PowerShell on Windows only")
-    def test_gemini_hook_starts_in_powershell_and_replaces_the_old_command(self):
-        self.install()
-        installed = json.loads(self.contents()["gemini"])
-        command = installed["hooks"]["SessionStart"][0]["hooks"][0]["command"]
-        r = subprocess.run(["powershell.exe", "-NoProfile", "-Command", command], input="{}", env=self.env,
-                           capture_output=True, text=True, encoding="utf-8", timeout=60)
-        self.assertIn("--me gemini", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"], r.stderr)
-
-        bridge = os.path.join(ROOT, "agent-sync", "ecx_bridge.py")
-        for python in (sys.executable, r"C:\Program Files\Python39\python.exe"):   # without and with quotes
-            old = json.loads(json.dumps(installed))
-            old["hooks"]["SessionStart"][0]["hooks"][0]["command"] = subprocess.list2cmdline(
-                [python, bridge, "--me", "gemini", "--format", "gemini"])
-            with open(self.files["gemini"], "w", encoding="utf-8") as f:
-                json.dump(old, f)
-            self.assertTrue(self.status()["gemini"])
-            self.install()
-            self.assertEqual(json.loads(self.contents()["gemini"]), installed)
 
     def test_uninstall_takes_them_out(self):
         self.install()

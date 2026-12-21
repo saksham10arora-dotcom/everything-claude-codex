@@ -25,7 +25,7 @@ import sync  # noqa: E402
 
 TURNS_PER_AGENT = 8
 SYNC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sync.py")
-FORMATS = ("text", "agy", "cursor", "json", "gemini", "copilot", "cline")
+FORMATS = ("text", "agy", "cursor", "json", "gemini", "copilot", "cline")   # gemini: older installs' hook, until install removes it
 
 
 def latest_turns(other):

@@ -19,7 +19,7 @@
       over no network.
   ecx_setup.py remove --vault PATH --part ID [--dry-run]
       Removes one optional part and streams the same events as run, ending with step "done".
-      Parts: agy, opencode, cursor, gemini, copilot, cline, amp, search, phone, mcp, personal_os,
+      Parts: agy, opencode, cursor, copilot, cline, amp, search, phone, mcp, personal_os,
       and pack:<id> for each skill pack.
       Only what ECX added goes (the same rules as the full uninstall). claude, codex and core go
       only with the full uninstall (./install.sh --uninstall).
@@ -78,7 +78,6 @@ AGENTS = {
     "agy": ("Antigravity", ["agy"], [".gemini/antigravity"], ["Antigravity.app"], "--with-agy"),
     "opencode": ("OpenCode", ["opencode"], [".config/opencode"], [], "--with-opencode"),
     "cursor": ("Cursor / Grok Build", ["cursor-agent", "grok"], [".cursor", ".grok"], ["Cursor.app"], "--with-cursor"),
-    "gemini": ("Gemini CLI", ["gemini"], [], [], "--with-gemini"),
     "copilot": ("GitHub Copilot CLI", ["copilot"], [".copilot"], [], "--with-copilot"),
     "cline": ("Cline", ["cline"], [], [], "--with-cline"),
     "amp": ("Amp", ["amp"], [".config/amp"], [], "--with-amp"),
@@ -425,10 +424,6 @@ def agent_registered(aid, vault):
     path = ecx_bridges.paths(h)[aid]
     if not path.is_file() or path.is_symlink():
         return False
-    if aid == "gemini":
-        hooks = load_json(str(path)).get("hooks")
-        starts = hooks.get("SessionStart") if isinstance(hooks, dict) else None
-        return isinstance(starts, list) and any(ecx_bridges.is_ours(aid, e, ECX, vault) for e in starts)
     return ecx_bridges.is_ours(aid, path.read_text(encoding="utf-8", errors="replace"), ECX, vault)
 
 

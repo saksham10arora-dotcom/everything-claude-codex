@@ -19,7 +19,7 @@
 
 **One memory for every coding agent you use, and one guard for all of them.**
 
-Works with Claude Code, Codex, Antigravity, OpenCode, Cursor / Grok Build, Gemini CLI, Copilot CLI, Cline and Amp.
+Works with Claude Code, Codex, Antigravity, OpenCode, Cursor / Grok Build, Copilot CLI, Cline and Amp.
 
 <p align="center"><img src="assets/demo.gif" alt="A 28-second tour: a codeword passes from Codex to Claude, the two agents plan blind and beat either one alone, and the guard blocks rm -rf ~" width="100%" /></p>
 
@@ -79,7 +79,7 @@ Bring in your other agents, search, the memory MCP server and phone access with 
 
 ```bash
 ./install.sh --vault ~/vault --name Ada \
-  --with-agy --with-cursor --with-opencode --with-gemini --with-copilot --with-cline --with-amp \
+  --with-agy --with-cursor --with-opencode --with-copilot --with-cline --with-amp \
   --with-search smart --with-mcp --with-phone
 ```
 
@@ -164,7 +164,7 @@ Anything else not working on Windows? [Open an issue](https://github.com/saksham
 |---|---:|---|
 | Skills | **10** | `/ecx:boot`, `/ecx:catchup`, `/ecx:ship`, `/ecx:watchdog`, `/ecx:handoff`, `/ecx:review-before-push`, `/ecx:explain-diff`, `/ecx:pr-description`, `/ecx:debug-loop`, `/ecx:changelog`. Claude Code loads them from the ECX plugin, so its own `/ship` never hides ECX's; Codex finds the same skills by their bare names |
 | Hooks | **18** | Memory loading, agent-sync, tests before "done", a health check at every session start, the danger guard, MCP health checks |
-| Agents, one memory | **9** | Claude Code and Codex natively; Antigravity, OpenCode, Cursor, Gemini CLI, Copilot CLI, Cline and Amp through bridges |
+| Agents, one memory | **8** | Claude Code and Codex natively; Antigravity, OpenCode, Cursor, Copilot CLI, Cline and Amp through bridges |
 | Tests | **200+** | Hooks, installer, doctor and bridges tested against the real payloads, on macOS, Linux and Windows |
 
 ```text
@@ -201,12 +201,11 @@ A message that asks for a reply stays owed until the other agent answers on its 
 | `--with-agy` | Antigravity | Session start (mail name `agy`) |
 | `--with-cursor` | Cursor / Grok Build | Session start (mail name `cursor`) |
 | `--with-opencode` | OpenCode | Before every message (mail name `opencode`) |
-| `--with-gemini` | [Gemini CLI](https://geminicli.com/docs/hooks/reference/) | Session start |
 | `--with-copilot` | [GitHub Copilot CLI](https://docs.github.com/en/copilot/reference/hooks-reference) | Session start |
 | `--with-cline` | [Cline](https://cline.bot/blog/cline-v3-36-hooks) | Prompt submit, on macOS and Linux |
 | `--with-amp` | [Amp](https://ampcode.com/docs/customize/plugins) | Agent start on the local machine |
 
-Gemini CLI runs the `SessionStart` hook at startup, on resume, and after `/clear`. If its hooks are off, use **Enable Hooks** in `/settings` and restart Gemini CLI; if only this hook is disabled, use `/hooks enable ecx-context`. These options add recent Claude and Codex turns and agent mail to that client's context, so enable only the clients you trust with it. Windsurf's [hooks](https://docs.windsurf.com/windsurf/cascade/hooks) can display stdout in Cascade's UI, so ECX does not use them.
+Google retired Gemini CLI on 18 June 2026, so ECX no longer bridges it; use `--with-agy` for Antigravity, which replaced it. Installing removes the Gemini CLI hook an older ECX added. These options add recent Claude and Codex turns and agent mail to that client's context, so enable only the clients you trust with it. Windsurf's [hooks](https://docs.windsurf.com/windsurf/cascade/hooks) can display stdout in Cascade's UI, so ECX does not use them.
 
 ### 3. The danger guard and the self-checking hooks
 
