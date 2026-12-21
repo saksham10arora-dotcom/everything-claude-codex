@@ -218,6 +218,11 @@ def hook_python():
     return PY if re.fullmatch(r"[\w@%+=:,./-]+", PY, re.ASCII) else q(PY)
 
 
+def ps_quote(value):
+    """A literal argument inside a PowerShell hook, including paths with spaces."""
+    return '"' + value.replace(chr(96), chr(96)*2).replace('$', chr(96)+'$').replace('"', chr(96)+'"') + '"'
+
+
 def command_line(*args):
     """A command line for tools that may run it without a shell: POSIX quoting, or the
     Windows rules on Windows (single quotes are not quotes there)."""
@@ -592,7 +597,7 @@ def main():
     ap.add_argument("--with-mcp", action="store_true", help="register the local ecx-memory server for Claude Desktop, Cursor and Windsurf")
     ap.add_argument("--with-phone", action="store_true", help="sync the vault to its GitHub remote after every reply")
     ap.add_argument("--with-wake", action="store_true",
-                    help="background service: wake Claude or Codex when agent mail needs a reply (macOS, Linux)")
+                    help="background service: wake Claude or Codex when agent mail needs a reply (macOS, Linux, Windows)")
     ap.add_argument("--with-search", nargs="?", const="keyword", choices=ecx_qmd.LEVELS + ("advanced",),
                     help="search the vault with qmd: keyword (the default) or smart (also downloads models, in the "
                          "background); advanced adds ChromaDB semantic search and a LightRAG knowledge graph")
@@ -739,7 +744,7 @@ def main():
             n += add_hooks(g, "Stop", f"{py} {q(h + '/notify_done.py')}", None, 8)
             n += add_hooks(g, "Stop", f"{py} {q(h + '/tests_before_done.py')}", None, 600)
         if "statusLine" not in g and not a.core:
-            g["statusLine"] = {"type": "command", "command": f"bash {q(ECX + '/statusline/statusline.sh')}"}
+            g["statusLine"] = {"type": "command", "command": f"ECX_PYTHON={q(PY)} bash {q(ECX + '/statusline/statusline.sh')}"}
             say("+", "status line: context bar + unread agent mail")
         save_json(gpath, g)
         say("+", f"{n} global hooks added to ~/.claude/settings.json")
@@ -748,36 +753,40 @@ def main():
         v = load_json(vpath)
         v.setdefault("env", {}).update(env)
         n = 0
-        n += add_hooks(v, "SessionStart", f"{E} bash {q(h + '/session_context.sh')}", None, 10)
+        n += add_hooks(v, "SessionStart", f"{E} ECX_PYTHON={q(PY)} bash {q(h + '/session_context.sh')}", None, 10)
         n += add_hooks(v, "SessionStart", f"{E} {py} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
         n += add_hooks(v, "UserPromptSubmit", f"{E} {py} {q(ECX + '/agent-sync/sync.py')} inject --me claude", None, 5)
         n += add_hooks(v, "PostCompact", f"{E} {py} {q(ECX + '/memory/update_hot.py')}", None, 10)
-        n += add_hooks(v, "Stop", f"{E} bash {q(ECX + '/phone-vault/remember_on_stop.sh')}", None, 5)
+        n += add_hooks(v, "Stop", f"{E} ECX_PYTHON={q(PY)} bash {q(ECX + '/phone-vault/remember_on_stop.sh')}", None, 5)
         if a.with_phone:
             n += add_hooks(v, "Stop", f"({E} nohup bash {q(ECX + '/phone-vault/sync.sh')} >/dev/null 2>&1 &)", None, 5)
         save_json(vpath, v)
         say("+", f"{n} vault hooks added to {vpath.replace(HOME, '~')}")
 
     # 5. Codex: same agent-sync hook (Codex asks you to trust new hooks once)
-    # On Windows Codex runs hooks with PowerShell, where a quoted path is just text, so Python's path
-    # stays as it is there.
+    quote = q
     if os.name == "nt":
-        py = PY
+        quote = ps_quote
+        E = f"$env:ECX_VAULT={quote(vault)}; $env:ECX_DATA={quote(data)}; $env:AGENT_SYNC_USER={quote(a.name)};"
+        py = "& " + quote(PY)
     if not CODEX:
         say("i", "Codex left out: nothing written to its settings")
     else:
         c = load_json(cpath)
-        n = int(add_hooks(c, "UserPromptSubmit", f"{E} {py} {q(ECX + '/agent-sync/sync.py')} inject --me codex", None, 5))
-        n += add_hooks(c, "SessionStart", f"{E} {py} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
+        n = int(add_hooks(c, "UserPromptSubmit", f"{E} {py} {quote(ECX + '/agent-sync/sync.py')} inject --me codex", None, 5))
+        n += add_hooks(c, "SessionStart", f"{E} {py} {quote(ECX + '/scripts/doctor.py')} --vault {quote(vault)} --hook", "startup", 15)
         if a.with_phone:
-            n += add_hooks(c, "Stop", f"({E} nohup bash {q(ECX + '/phone-vault/sync.sh')} >/dev/null 2>&1 &)", None, 5)
+            sync_script = quote(ECX + "/phone-vault/sync.sh")
+            phone_cmd = (f"{E} & bash {sync_script}" if os.name == "nt"
+                         else f"({E} nohup bash {sync_script} >/dev/null 2>&1 &)")
+            n += add_hooks(c, "Stop", phone_cmd, None, 60 if os.name == "nt" else 5)
         save_json(cpath, c)
         say("+", f"{n} Codex hooks added to .codex/hooks.json (approve them once: run `codex`, type /hooks, press t)")
 
         # Codex, every project: tests run before Codex can call a task done
         if not a.core:
             cg = load_json(cgpath)
-            n = int(add_hooks(cg, "Stop", f"{py} {q(h + '/tests_before_done.py')}", None, 600))
+            n = int(add_hooks(cg, "Stop", f"{py} {quote(h + '/tests_before_done.py')}", None, 600))
             save_json(cgpath, cg)
             say("+", f"{n} Codex hooks added to ~/.codex/hooks.json (tests before done; approve once in Codex: /hooks, press t)")
 

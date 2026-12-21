@@ -130,7 +130,7 @@ Open Claude Code in your vault and type `/ecx:boot`. To see two agents share a f
 
 ## Linux and WSL
 
-ECX's Bash and Python parts run on Linux and inside WSL. The completion notification uses `osascript` on macOS, `notify-send` on Linux (install `libnotify-bin` on Ubuntu) and PowerShell on Windows. The watchdog's automatic `launchd` service is macOS-only; on Linux and WSL, schedule `sync.py watchdog check --notify` with cron. See the [Linux and WSL guide](docs/linux-wsl.md).
+ECX's Bash and Python parts run on Linux and inside WSL. The completion notification uses `osascript` on macOS, `notify-send` on Linux (install `libnotify-bin` on Ubuntu) and PowerShell on Windows. The watchdog runs under launchd on macOS and user systemd on Linux. Without systemd, schedule `sync.py watchdog check` with cron. See the [Linux and WSL guide](docs/linux-wsl.md).
 
 ## Windows
 
@@ -149,8 +149,9 @@ cd ~/ecx && ./install.sh
 
 **What works:** memory and the session hooks, the completion notification, agent-sync and the status line, the skills, doctor, and uninstall. Skills are linked with a directory junction when Windows refuses a symlink, so you don't need Developer Mode or admin rights.
 
+Run `python agent-sync/sync.py watchdog on` to start a per-user Windows task at sign-in. Use `status` to check it and `off` to remove it. Claude Code needs an open chat with a local messaging pipe. For closed-app delivery, Codex needs a CLI with queue and app-server daemon support.
+
 **Known limits**
-- The watchdog runs on macOS (launchd) and Linux (systemd user service), not yet on Windows.
 - The Cline bridge needs a POSIX shell, so `--with-cline` is refused on Windows.
 - Phone sync (`--with-phone`) copies your session summaries and Claude's memory into the vault repo with `rsync`, which Git for Windows doesn't include. Without it, your notes still sync, but those two folders don't.
 - In Codex, the hooks for agent-sync and doctor don't start on Windows yet ([#181](https://github.com/saksham10arora-dotcom/everything-claude-codex/issues/181)). In Claude Code both work.

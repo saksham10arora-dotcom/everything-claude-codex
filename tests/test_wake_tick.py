@@ -1,7 +1,6 @@
 """wake.tick(): grace, one wake per agent, backoff, paging, the human-typing and thread-cap guards."""
 import io
 import os
-import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -35,6 +34,8 @@ class Tick(unittest.TestCase):
         if agent == "claude":
             sock = os.path.join(self.home, f"{sid}.sock")
             open(sock, "w").close()
+            if os.name == "nt":
+                sock = rf"\\.\pipe\claude-{sid}"
             env = {"CLAUDE_CODE_MESSAGING_SOCKET": sock, "CLAUDE_CODE_MESSAGING_TOKEN": "t"}
         self.wake.record(agent, hook, env, now=at - timedelta(seconds=human_ago))
 
@@ -232,7 +233,6 @@ class Tick(unittest.TestCase):
         self.assertEqual(len(self.sent), self.wake.AGENT_HOURLY_CAP)
         self.assertGreaterEqual(len(self.pages), 1)
 
-    @unittest.skipIf(sys.platform == "win32", "no fcntl and no service on Windows")
     def test_a_second_tick_at_the_same_time_does_nothing(self):
         m, t = self.mail()
         self.session(at=t)
