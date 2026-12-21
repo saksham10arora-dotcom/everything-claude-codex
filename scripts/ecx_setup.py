@@ -83,7 +83,7 @@ AGENTS = {
     "cline": ("Cline", ["cline"], [], [], "--with-cline"),
     "amp": ("Amp", ["amp"], [".config/amp"], [], "--with-amp"),
 }
-REQUIRED = ("claude", "codex")   # shared memory and agent mail are built on these two today
+DEFAULT = ("claude", "codex")   # what plain `ecx_setup.py run` sets up; any agent can be left out
 
 
 def home():
@@ -97,7 +97,7 @@ def detect(path_env=None, apps_dir="/Applications"):
         found += [f"folder ~/{d}" for d in dirs if os.path.isdir(os.path.join(home(), d))]
         found += [f"app {a}" for a in apps if os.path.isdir(os.path.join(apps_dir, a))]
         out.append({"id": aid, "name": name, "installed": bool(found), "found": found,
-                    "required": aid in REQUIRED})
+                    "required": False})   # kept for older apps: no agent is required any more
     return out
 
 
@@ -118,6 +118,7 @@ def check(vault, mode, agents):
     if unknown:
         raise ValueError(f"Unknown agent: {', '.join(unknown)}")
     args = ["--vault", vault]
+    args += [f"--no-{aid}" for aid in ("claude", "codex") if aid not in agents]
     for aid in agents:
         flag = AGENTS[aid][4]
         if flag:
@@ -602,7 +603,7 @@ def main(argv=None):
         p = sub.add_parser(name)
         p.add_argument("--vault", required=True)
         p.add_argument("--mode", required=True, choices=["new", "open"])
-        p.add_argument("--agents", default=",".join(REQUIRED))
+        p.add_argument("--agents", default=",".join(DEFAULT))
         p.add_argument("--name")
         p.add_argument("--core", action="store_true")
         p.add_argument("--phone", action="store_true", help="sync the vault to its GitHub remote after every reply")
@@ -629,9 +630,6 @@ def main(argv=None):
         return remove(vault, a.part, a.dry_run)
 
     agents = [x for x in a.agents.split(",") if x]
-    for r in REQUIRED:
-        if r not in agents:
-            agents.insert(0, r)
     try:
         vault, args = check(a.vault, a.mode, agents)
         packs = ecx_packs.resolve(a.packs, codex="codex" in agents)

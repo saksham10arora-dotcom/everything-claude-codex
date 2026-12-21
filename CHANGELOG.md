@@ -13,6 +13,7 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 - On Windows without symlink rights, a pack re-run keeps its own subagent copies instead of deleting and copying them again each time [#223].
 
 ### Changed
+- Claude Code and Codex are no longer required. `--no-claude` and `--no-codex` leave either one out, setup only sets up the agents you pick, and doctor checks only the agents the vault is set up for.
 - The default skill packs are trimmed from 64 skills to 40 for Claude Code (about 103 to 61 for Codex): skills that repeat ECX, Superpowers or the agent's own commands, and ones built for one platform or someone else's repo, are left out [#224].
 - Setup and doctor recognize what a vault already has (a vault-level danger guard and skills, existing sync, agent bridges and search servers) and leave it alone [#219].
 

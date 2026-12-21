@@ -32,7 +32,7 @@ class EcxSetup(unittest.TestCase):
         self.assertIn("folder ~/.codex", agents["codex"]["found"])
         self.assertIn("command agy", agents["agy"]["found"])
         self.assertFalse(agents["amp"]["installed"])
-        self.assertTrue(agents["claude"]["required"])
+        self.assertFalse(any(a["required"] for a in agents.values()))
 
     def test_new_refuses_a_folder_with_files_and_open_refuses_a_missing_one(self):
         full = os.path.join(self.home, "notes")
@@ -60,7 +60,7 @@ class EcxSetup(unittest.TestCase):
         mine = os.path.join(vault, "CLAUDE.md")
         with open(mine, "w") as f:
             f.write("my own rules\n")
-        r = self.call("run", "--vault", vault, "--mode", "open", "--agents", "agy", "--name", "Ada")
+        r = self.call("run", "--vault", vault, "--mode", "open", "--agents", "claude,agy", "--name", "Ada")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         events = [json.loads(line) for line in r.stdout.splitlines()]
         self.assertEqual(events[-1], {"step": "done", "status": "done", "message": "ECX is set up."})
@@ -84,6 +84,33 @@ class EcxSetup(unittest.TestCase):
         self.assertTrue(finish[0]["message"].startswith("Done. Open Claude Code in"))
         self.assertTrue(finish[1]["message"].startswith("Check everything any time:"))
         self.assertEqual(events[-1]["step"], "done")
+
+    def test_plan_defaults_to_claude_and_codex(self):
+        out = json.loads(self.call("plan", "--vault", os.path.join(self.home, "fresh"), "--mode", "new").stdout)
+        self.assertEqual(out["agents"], ["claude", "codex"])
+
+    def test_codex_only_setup_leaves_claude_untouched(self):
+        vault = os.path.join(self.home, "v")
+        out = json.loads(self.call("plan", "--vault", vault, "--mode", "new", "--agents", "codex").stdout)
+        self.assertEqual(out["agents"], ["codex"])
+        r = self.call("run", "--vault", vault, "--mode", "new", "--agents", "codex")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.home, ".claude")))
+        self.assertFalse(os.path.exists(os.path.join(vault, ".claude")))
+        with open(os.path.join(vault, ".codex", "hooks.json")) as f:
+            self.assertIn("inject --me codex", f.read())
+        events = [json.loads(line) for line in r.stdout.splitlines()]
+        finish = [e["message"] for e in events if e["step"] == "finish"]
+        self.assertTrue(finish[0].startswith("Done. Open Codex in"), finish)
+
+    def test_claude_only_setup_leaves_codex_untouched(self):
+        vault = os.path.join(self.home, "v")
+        r = self.call("run", "--vault", vault, "--mode", "new", "--agents", "claude")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.home, ".codex")))
+        self.assertFalse(os.path.exists(os.path.join(vault, ".codex")))
+        with open(os.path.join(vault, ".claude", "settings.json")) as f:
+            self.assertIn("inject --me claude", f.read())
 
     def test_plan_passes_the_phone_and_memory_server_extras(self):
         vault = os.path.join(self.home, "fresh")
