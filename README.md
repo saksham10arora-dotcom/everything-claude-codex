@@ -98,6 +98,7 @@ Advanced search installs its packages while you wait (a few minutes), then build
 **Phone access (highly recommended).** `--with-phone` syncs the vault to a private GitHub repo after every reply, so agents on your phone see the same memory. The vault must be a git repo with a private `origin`. The desktop app's setup wizard does this in one step: it runs `git init`, makes a first commit (with a `.gitignore` that keeps out `.obsidian/workspace*`, `.DS_Store`, `.ecx-bak` files and `.env` files), and creates a private repo with `gh repo create --private` if there is no `origin`. It refuses phone sync if `origin` is not private.
 
 - `--core` installs only the shared memory, agent-sync, the danger guard and `/ecx:boot` (Codex gets only `boot`; Claude Code's ECX plugin always carries all ten skills). Run `./install.sh` again later to add the rest.
+- `--no-claude` or `--no-codex` leaves that agent out: nothing is written to its settings, and doctor skips its checks. Use it when you only have one of them, or neither.
 - `--dry-run` lists every file the installer would write, link or merge, and changes nothing.
 - `./install.sh --help` lists every option.
 

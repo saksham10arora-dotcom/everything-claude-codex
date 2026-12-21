@@ -429,6 +429,44 @@ class Install(unittest.TestCase):
             self.assertIn("doctor.py", json.dumps(json.load(f)["hooks"]["SessionStart"]))
 
 
+class InstallOneAgent(unittest.TestCase):
+    """--no-claude / --no-codex: nothing goes into the left-out agent's settings, and doctor
+    only checks the agents that are set up."""
+
+    def install(self, *flags):
+        home = tempfile.mkdtemp()
+        vault = os.path.join(home, "my vault")
+        env = {**os.environ, "HOME": home, "USERPROFILE": home, "ECX_CLAUDE_BIN": ""}
+        out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "install.py"), "--vault", vault,
+                              "--name", "Ada", *flags], env=env, check=True, capture_output=True, text=True).stdout
+        doctor = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "doctor.py"), "--vault", vault],
+                                env=env, capture_output=True, text=True)
+        return home, vault, out, doctor
+
+    def test_codex_only(self):
+        home, vault, out, doctor = self.install("--no-claude")
+        self.assertFalse(os.path.exists(os.path.join(home, ".claude")))
+        self.assertFalse(os.path.exists(os.path.join(vault, ".claude")))
+        self.assertIn("Open Codex in", out)
+        self.assertEqual(doctor.returncode, 0, doctor.stdout)
+
+    def test_claude_only(self):
+        home, vault, out, doctor = self.install("--no-codex")
+        self.assertFalse(os.path.exists(os.path.join(home, ".codex")))
+        self.assertFalse(os.path.exists(os.path.join(vault, ".codex")))
+        self.assertIn("Open Claude Code in", out)
+        self.assertEqual(doctor.returncode, 0, doctor.stdout)
+
+    def test_neither(self):
+        home, vault, out, doctor = self.install("--no-claude", "--no-codex", "--with-cursor")
+        for d in (".claude", ".codex"):
+            self.assertFalse(os.path.exists(os.path.join(home, d)), d)
+            self.assertFalse(os.path.exists(os.path.join(vault, d)), d)
+        self.assertTrue(os.path.exists(os.path.join(vault, "AGENTS.md")))
+        self.assertIn("Open your agent in", out)
+        self.assertEqual(doctor.returncode, 0, doctor.stdout)
+
+
 class InstallCore(unittest.TestCase):
     def test_core_installs_memory_guard_and_boot_only_then_full_adds_the_rest(self):
         home = tempfile.mkdtemp()

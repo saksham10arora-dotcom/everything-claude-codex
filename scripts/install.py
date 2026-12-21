@@ -41,6 +41,7 @@ HOME = os.path.expanduser("~")
 PY = sys.executable
 PYTHON = "python" if os.name == "nt" else "python3"
 DRY = False   # set by --dry-run: report every change, make none
+CODEX = True  # cleared by --no-codex: nothing is written to Codex's settings
 VAULT_DIRS = ["inbox", "daily", "projects", "personal", "research", "wiki", "content", "archive", ".remember", "agents"]
 
 if __package__:
@@ -388,22 +389,23 @@ def setup_search(level, vault, mcp_path):
             say("i", f"{mcp_path.replace(HOME, '~')} already has a different qmd server, left as is")
 
     # Codex: append [mcp_servers.qmd] to ~/.codex/config.toml only if it isn't defined there
-    tpath = os.path.join(HOME, ".codex", "config.toml")
-    text = ""
-    if os.path.exists(tpath):
-        with open(tpath, encoding="utf-8") as f:
-            text = f.read()
-    has = ecx_qmd.codex_has_qmd(text)
-    if has is None:
-        say("!", "~/.codex/config.toml isn't valid TOML, so qmd was not registered for Codex. "
-                 "Fix the file, then re-run with --with-search")
-    elif has:
-        say("=", "qmd MCP server already in ~/.codex/config.toml, left as is")
-    elif DRY:
-        say("~" if text else "+", "would add [mcp_servers.qmd] to ~/.codex/config.toml (nothing else in it changes)")
-    else:
-        write_codex_toml(tpath, ecx_qmd.codex_add(text))
-        say("+", "qmd MCP server registered for Codex in ~/.codex/config.toml")
+    if CODEX:
+        tpath = os.path.join(HOME, ".codex", "config.toml")
+        text = ""
+        if os.path.exists(tpath):
+            with open(tpath, encoding="utf-8") as f:
+                text = f.read()
+        has = ecx_qmd.codex_has_qmd(text)
+        if has is None:
+            say("!", "~/.codex/config.toml isn't valid TOML, so qmd was not registered for Codex. "
+                     "Fix the file, then re-run with --with-search")
+        elif has:
+            say("=", "qmd MCP server already in ~/.codex/config.toml, left as is")
+        elif DRY:
+            say("~" if text else "+", "would add [mcp_servers.qmd] to ~/.codex/config.toml (nothing else in it changes)")
+        else:
+            write_codex_toml(tpath, ecx_qmd.codex_add(text))
+            say("+", "qmd MCP server registered for Codex in ~/.codex/config.toml")
 
     if level == "smart":
         log = os.path.join(HOME, ".ecx", "qmd-embed.log")
@@ -529,22 +531,23 @@ def setup_advanced(vault, mcp_path, vpath, images, env_prefix):
             say("i", f"{mcp_path.replace(HOME, '~')} already has a different {ecx_advanced.SERVER} server, left as is")
 
     # Codex: append [mcp_servers.ecx-vault-search] to ~/.codex/config.toml only if it isn't there
-    tpath = os.path.join(HOME, ".codex", "config.toml")
-    text = ""
-    if os.path.exists(tpath):
-        with open(tpath, encoding="utf-8") as f:
-            text = f.read()
-    has = ecx_advanced.codex_has(text)
-    if has is None:
-        say("!", "~/.codex/config.toml isn't valid TOML, so the advanced search server was not registered for Codex")
-    elif has:
-        say("=", f"{ecx_advanced.SERVER} MCP server already in ~/.codex/config.toml, left as is")
-    elif DRY:
-        say("~" if text else "+", f"would add [mcp_servers.{ecx_advanced.SERVER}] to ~/.codex/config.toml "
-                                  "(nothing else in it changes)")
-    else:
-        write_codex_toml(tpath, ecx_advanced.codex_add(text, reg))
-        say("+", f"{ecx_advanced.SERVER} MCP server registered for Codex in ~/.codex/config.toml")
+    if CODEX:
+        tpath = os.path.join(HOME, ".codex", "config.toml")
+        text = ""
+        if os.path.exists(tpath):
+            with open(tpath, encoding="utf-8") as f:
+                text = f.read()
+        has = ecx_advanced.codex_has(text)
+        if has is None:
+            say("!", "~/.codex/config.toml isn't valid TOML, so the advanced search server was not registered for Codex")
+        elif has:
+            say("=", f"{ecx_advanced.SERVER} MCP server already in ~/.codex/config.toml, left as is")
+        elif DRY:
+            say("~" if text else "+", f"would add [mcp_servers.{ecx_advanced.SERVER}] to ~/.codex/config.toml "
+                                      "(nothing else in it changes)")
+        else:
+            write_codex_toml(tpath, ecx_advanced.codex_add(text, reg))
+            say("+", f"{ecx_advanced.SERVER} MCP server registered for Codex in ~/.codex/config.toml")
 
     # Re-index at session start: detached, and a no-op when no note changed
     v = load_json(vpath)
@@ -590,6 +593,8 @@ def main():
     ap.add_argument("--with-packs", metavar="IDS",
                     help="curated skill packs, each pinned to one commit: default, or ids from "
                          + ", ".join(ecx_packs.BY_ID) + " (comma separated)")
+    ap.add_argument("--no-claude", action="store_true", help="leave Claude Code out: nothing is written to its settings")
+    ap.add_argument("--no-codex", action="store_true", help="leave Codex out: nothing is written to its settings")
     ap.add_argument("--core", action="store_true", help="start small: shared memory, agent-sync, the danger guard and /ecx:boot only; re-run without --core to add the rest")
     ap.add_argument("--dry-run", action="store_true", help="print every file it would write, link or merge, and change nothing")
     ap.add_argument("--count-install", action="store_true", help="add this install to the public install count (one request to GitHub, no data sent)")
@@ -604,10 +609,11 @@ def main():
     a = ap.parse_args(argv)
     if a.with_advanced_images:
         a.with_search = "advanced"
-    global DRY
+    global DRY, CODEX
     DRY = a.dry_run
+    CODEX = not a.no_codex
     try:
-        packs = ecx_packs.resolve(a.with_packs, codex=True)   # install always sets up Codex
+        packs = ecx_packs.resolve(a.with_packs, codex=CODEX)
     except ValueError as e:
         ap.error(str(e))
 
@@ -680,9 +686,9 @@ def main():
     # 2. Skills: Claude Code loads them from the ECX plugin (/ecx:boot, so Claude Code's own /ship never
     #    hides ECX's); Codex and other agents get folder links. No claude command: links for Claude too.
     print("Skills")
-    if not DRY and ecx_plugin.claude_bin():
+    if not DRY and not a.no_claude and ecx_plugin.claude_bin():
         backup_once(gpath)   # registering writes ~/.claude/settings.json: back it up first
-    plugin = ecx_plugin.register(DRY, say)
+    plugin = False if a.no_claude else ecx_plugin.register(DRY, say)
     claude_skills = os.path.join(HOME, ".claude", "skills")
     if plugin and os.path.isdir(claude_skills):
         old = [n for n in sorted(os.listdir(claude_skills)) if ecx_skill_link(os.path.join(claude_skills, n))]
@@ -692,7 +698,7 @@ def main():
         if old:
             say("-", f"{len(old)} old skill links {'would be ' if DRY else ''}removed from ~/.claude/skills (the plugin has them)")
     targets = [os.path.join(HOME, ".agents", "skills")]
-    if not plugin:
+    if not plugin and not a.no_claude:
         targets.insert(0, claude_skills)
     for target in targets:
         mkdir(target)
@@ -720,57 +726,63 @@ def main():
 
     # 3. Global hooks: work in every project
     print("Hooks")
-    g = load_json(gpath)
     h = os.path.join(ECX, "hooks")
     py = hook_python()
-    n = 0
-    n += add_hooks(g, "PreToolUse", f"{py} {q(h + '/guard_dangerous.py')}", "Bash", 5)
-    if not a.core:
-        n += add_hooks(g, "PreToolUse", f"{py} {q(h + '/mcp_health.py')} pre", "^mcp__", 3)
-        n += add_hooks(g, "PostToolUse", f"{py} {q(h + '/mcp_health.py')} ok", "^mcp__", 3)
-        n += add_hooks(g, "PostToolUseFailure", f"{py} {q(h + '/mcp_health.py')} fail", "^mcp__", 3)
-        n += add_hooks(g, "Stop", f"{py} {q(h + '/usage_tracker.py')}", None, 15)
-        n += add_hooks(g, "Stop", f"{py} {q(h + '/notify_done.py')}", None, 8)
-        n += add_hooks(g, "Stop", f"{py} {q(h + '/tests_before_done.py')}", None, 600)
-    if "statusLine" not in g and not a.core:
-        g["statusLine"] = {"type": "command", "command": f"bash {q(ECX + '/statusline/statusline.sh')}"}
-        say("+", "status line: context bar + unread agent mail")
-    save_json(gpath, g)
-    say("+", f"{n} global hooks added to ~/.claude/settings.json")
+    if a.no_claude:
+        say("i", "Claude Code left out: nothing written to its settings")
+    else:
+        g = load_json(gpath)
+        n = 0
+        n += add_hooks(g, "PreToolUse", f"{py} {q(h + '/guard_dangerous.py')}", "Bash", 5)
+        if not a.core:
+            n += add_hooks(g, "PreToolUse", f"{py} {q(h + '/mcp_health.py')} pre", "^mcp__", 3)
+            n += add_hooks(g, "PostToolUse", f"{py} {q(h + '/mcp_health.py')} ok", "^mcp__", 3)
+            n += add_hooks(g, "PostToolUseFailure", f"{py} {q(h + '/mcp_health.py')} fail", "^mcp__", 3)
+            n += add_hooks(g, "Stop", f"{py} {q(h + '/usage_tracker.py')}", None, 15)
+            n += add_hooks(g, "Stop", f"{py} {q(h + '/notify_done.py')}", None, 8)
+            n += add_hooks(g, "Stop", f"{py} {q(h + '/tests_before_done.py')}", None, 600)
+        if "statusLine" not in g and not a.core:
+            g["statusLine"] = {"type": "command", "command": f"bash {q(ECX + '/statusline/statusline.sh')}"}
+            say("+", "status line: context bar + unread agent mail")
+        save_json(gpath, g)
+        say("+", f"{n} global hooks added to ~/.claude/settings.json")
 
-    # 4. Vault hooks: memory, agent-sync, doctor, phone sync
-    v = load_json(vpath)
-    v.setdefault("env", {}).update(env)
-    n = 0
-    n += add_hooks(v, "SessionStart", f"{E} bash {q(h + '/session_context.sh')}", None, 10)
-    n += add_hooks(v, "SessionStart", f"{E} {py} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
-    n += add_hooks(v, "UserPromptSubmit", f"{E} {py} {q(ECX + '/agent-sync/sync.py')} inject --me claude", None, 5)
-    n += add_hooks(v, "PostCompact", f"{E} {py} {q(ECX + '/memory/update_hot.py')}", None, 10)
-    n += add_hooks(v, "Stop", f"{E} bash {q(ECX + '/phone-vault/remember_on_stop.sh')}", None, 5)
-    if a.with_phone:
-        n += add_hooks(v, "Stop", f"({E} nohup bash {q(ECX + '/phone-vault/sync.sh')} >/dev/null 2>&1 &)", None, 5)
-    save_json(vpath, v)
-    say("+", f"{n} vault hooks added to {vpath.replace(HOME, '~')}")
+        # 4. Vault hooks: memory, agent-sync, doctor, phone sync
+        v = load_json(vpath)
+        v.setdefault("env", {}).update(env)
+        n = 0
+        n += add_hooks(v, "SessionStart", f"{E} bash {q(h + '/session_context.sh')}", None, 10)
+        n += add_hooks(v, "SessionStart", f"{E} {py} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
+        n += add_hooks(v, "UserPromptSubmit", f"{E} {py} {q(ECX + '/agent-sync/sync.py')} inject --me claude", None, 5)
+        n += add_hooks(v, "PostCompact", f"{E} {py} {q(ECX + '/memory/update_hot.py')}", None, 10)
+        n += add_hooks(v, "Stop", f"{E} bash {q(ECX + '/phone-vault/remember_on_stop.sh')}", None, 5)
+        if a.with_phone:
+            n += add_hooks(v, "Stop", f"({E} nohup bash {q(ECX + '/phone-vault/sync.sh')} >/dev/null 2>&1 &)", None, 5)
+        save_json(vpath, v)
+        say("+", f"{n} vault hooks added to {vpath.replace(HOME, '~')}")
 
     # 5. Codex: same agent-sync hook (Codex asks you to trust new hooks once)
     # On Windows Codex runs hooks with PowerShell, where a quoted path is just text, so Python's path
     # stays as it is there.
     if os.name == "nt":
         py = PY
-    c = load_json(cpath)
-    n = int(add_hooks(c, "UserPromptSubmit", f"{E} {py} {q(ECX + '/agent-sync/sync.py')} inject --me codex", None, 5))
-    n += add_hooks(c, "SessionStart", f"{E} {py} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
-    if a.with_phone:
-        n += add_hooks(c, "Stop", f"({E} nohup bash {q(ECX + '/phone-vault/sync.sh')} >/dev/null 2>&1 &)", None, 5)
-    save_json(cpath, c)
-    say("+", f"{n} Codex hooks added to .codex/hooks.json (approve them once: run `codex`, type /hooks, press t)")
+    if not CODEX:
+        say("i", "Codex left out: nothing written to its settings")
+    else:
+        c = load_json(cpath)
+        n = int(add_hooks(c, "UserPromptSubmit", f"{E} {py} {q(ECX + '/agent-sync/sync.py')} inject --me codex", None, 5))
+        n += add_hooks(c, "SessionStart", f"{E} {py} {q(ECX + '/scripts/doctor.py')} --vault {q(vault)} --hook", "startup", 15)
+        if a.with_phone:
+            n += add_hooks(c, "Stop", f"({E} nohup bash {q(ECX + '/phone-vault/sync.sh')} >/dev/null 2>&1 &)", None, 5)
+        save_json(cpath, c)
+        say("+", f"{n} Codex hooks added to .codex/hooks.json (approve them once: run `codex`, type /hooks, press t)")
 
-    # Codex, every project: tests run before Codex can call a task done
-    if not a.core:
-        cg = load_json(cgpath)
-        n = int(add_hooks(cg, "Stop", f"{py} {q(h + '/tests_before_done.py')}", None, 600))
-        save_json(cgpath, cg)
-        say("+", f"{n} Codex hooks added to ~/.codex/hooks.json (tests before done; approve once in Codex: /hooks, press t)")
+        # Codex, every project: tests run before Codex can call a task done
+        if not a.core:
+            cg = load_json(cgpath)
+            n = int(add_hooks(cg, "Stop", f"{py} {q(h + '/tests_before_done.py')}", None, 600))
+            save_json(cgpath, cg)
+            say("+", f"{n} Codex hooks added to ~/.codex/hooks.json (tests before done; approve once in Codex: /hooks, press t)")
 
     # Antigravity, Cursor and OpenCode: no per-message hook, so a bridge hands them the
     # newest Claude/Codex turns and their agent mail (agent-sync/ecx_bridge.py)
@@ -920,7 +932,13 @@ def main():
     if DRY:
         print("\nDry run finished. Nothing was changed. Re-run without --dry-run to apply.\n")
         return
-    print(f"\nDone. Open Claude Code in {vault} and say: {'/ecx:boot' if plugin else '/boot'}\n"
+    if not a.no_claude:
+        start = f"Open Claude Code in {vault} and say: {'/ecx:boot' if plugin else '/boot'}"
+    elif CODEX:
+        start = f"Open Codex in {vault} and ask it to use the boot skill"
+    else:
+        start = f"Open your agent in {vault} and ask it to read AGENTS.md"
+    print(f"\nDone. {start}\n"
           f"Check everything any time: {PYTHON} {ECX}/scripts/doctor.py --vault {vault}\n")
 
 

@@ -169,42 +169,57 @@ def run(vault, quick=False):
     check(git is not None, "git", "install Apple's command line developer tools (xcode-select --install) or git "
           "from Homebrew" if sys.platform == "darwin" else "install git")
     check(os.path.isfile(os.path.join(vault, ".remember", "hot.md")), "hot.md (who you are, right now)", "run scripts/install.py")
+    # Check only the agents this vault is set up for (install --no-claude / --no-codex leaves one out).
+    # A vault install never touched gets every check, so it is told to run install.
+    claude_on = os.path.exists(os.path.join(vault, ".claude", "settings.json"))
+    codex_on = os.path.exists(os.path.join(vault, ".codex", "hooks.json"))
+    sync = load(os.path.join(HOME, ".agent-sync", "config.json"))
+    installed = isinstance(sync, dict) and isinstance(sync.get("vault"), str) and \
+        os.path.realpath(sync["vault"]) == os.path.realpath(vault)
+    if not (claude_on or codex_on or installed):
+        claude_on = codex_on = True
     skills = ecx_plugin.skills()
     left_out = ()
-    if ecx_plugin.enabled(HOME):
-        check(True, "skills: ECX plugin on in Claude Code (/ecx:boot, ...)", "")
-    else:
-        available = ecx_inventory.skills_present(HOME, vault, skills)
-        if available == {"boot"}:   # install.sh --core links only /boot, and leaves these hooks out
-            left_out = ("mcp_health.py", "usage_tracker.py", "notify_done.py", "tests_before_done.py")
-            warn("small install (--core), without the other skills and hooks", "optional: run scripts/install.py to add them")
+    if claude_on:
+        if ecx_plugin.enabled(HOME):
+            check(True, "skills: ECX plugin on in Claude Code (/ecx:boot, ...)", "")
         else:
-            label = f"Claude skills available ({len(available)}/{len(skills)})"
-            if available and len(available) < len(skills):
-                warn(label, "Optional skills missing: " + ", ".join(sorted(set(skills) - available)))
+            available = ecx_inventory.skills_present(HOME, vault, skills)
+            if available == {"boot"}:   # install.sh --core links only /boot, and leaves these hooks out
+                left_out = ("mcp_health.py", "usage_tracker.py", "notify_done.py", "tests_before_done.py")
+                warn("small install (--core), without the other skills and hooks", "optional: run scripts/install.py to add them")
             else:
-                check(bool(available), label, fix="run scripts/install.py")
+                label = f"Claude skills available ({len(available)}/{len(skills)})"
+                if available and len(available) < len(skills):
+                    warn(label, "Optional skills missing: " + ", ".join(sorted(set(skills) - available)))
+                else:
+                    check(bool(available), label, fix="run scripts/install.py")
 
     print("Hooks")
-    global_cfg = load(os.path.join(HOME, ".claude", "settings.json"))
-    vault_cfg = load(os.path.join(vault, ".claude", "settings.json"))
-    g = commands(global_cfg)
-    global_guard = hook_runs(g, "guard_dangerous.py") or ecx_inventory.guard(global_cfg)
-    vault_guard = not global_guard and ecx_inventory.guard(vault_cfg)
-    where = "vault" if vault_guard else "global"
-    check(global_guard or vault_guard, f"{where}: guard_dangerous.py", "run scripts/install.py")
-    for script in ("mcp_health.py", "usage_tracker.py", "notify_done.py", "tests_before_done.py"):
-        if script not in left_out:
-            check(hook_runs(g, script), f"global: {script}", "run scripts/install.py")
-    v = commands(vault_cfg)
-    for script, label in (("session_context.sh", "session context"), ("inject --me claude", "agent-sync"),
-                          ("update_hot.py", "hot.md refresh after /compact"), ("doctor.py", "session-start doctor")):
-        check(hook_runs(v, script), f"vault: {label}", "run scripts/install.py")
-    c = " ".join(commands(load(os.path.join(vault, ".codex", "hooks.json"))))
-    check("--me codex" in c, "Codex: agent-sync", "run scripts/install.py, then in Codex: /hooks, press t")
-    cg = " ".join(commands(load(os.path.join(HOME, ".codex", "hooks.json"))))
-    if "tests_before_done.py" not in left_out:
-        check("tests_before_done.py" in cg, "Codex: tests before done", "run scripts/install.py, then in Codex: /hooks, press t")
+    v, c = [], ""   # the left-out agent's hooks read as empty (phone sync below looks at both)
+    if not (claude_on or codex_on):
+        warn("no Claude Code or Codex hooks: this vault is set up for other agents only", "")
+    if claude_on:
+        global_cfg = load(os.path.join(HOME, ".claude", "settings.json"))
+        vault_cfg = load(os.path.join(vault, ".claude", "settings.json"))
+        g = commands(global_cfg)
+        global_guard = hook_runs(g, "guard_dangerous.py") or ecx_inventory.guard(global_cfg)
+        vault_guard = not global_guard and ecx_inventory.guard(vault_cfg)
+        where = "vault" if vault_guard else "global"
+        check(global_guard or vault_guard, f"{where}: guard_dangerous.py", "run scripts/install.py")
+        for script in ("mcp_health.py", "usage_tracker.py", "notify_done.py", "tests_before_done.py"):
+            if script not in left_out:
+                check(hook_runs(g, script), f"global: {script}", "run scripts/install.py")
+        v = commands(vault_cfg)
+        for script, label in (("session_context.sh", "session context"), ("inject --me claude", "agent-sync"),
+                              ("update_hot.py", "hot.md refresh after /compact"), ("doctor.py", "session-start doctor")):
+            check(hook_runs(v, script), f"vault: {label}", "run scripts/install.py")
+    if codex_on:
+        c = " ".join(commands(load(os.path.join(vault, ".codex", "hooks.json"))))
+        check("--me codex" in c, "Codex: agent-sync", "run scripts/install.py, then in Codex: /hooks, press t")
+        cg = " ".join(commands(load(os.path.join(HOME, ".codex", "hooks.json"))))
+        if "tests_before_done.py" not in left_out:
+            check("tests_before_done.py" in cg, "Codex: tests before done", "run scripts/install.py, then in Codex: /hooks, press t")
 
     search = ecx_qmd.vault_state(HOME, vault)
     external = ecx_inventory.existing_search(load(os.path.join(vault, ".mcp.json")))
