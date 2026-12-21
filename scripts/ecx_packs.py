@@ -588,8 +588,18 @@ def status_parts(home):
             detail = f"{skills} skills" + (f" and {agents} subagents" if agents else "") + f" linked at {at}"
         else:
             detail = f"not installed ({p['repo']} at {p['commit'][:7]}, {p['license']})"
+        removable = True
+        covered = plugin_covered(home, p)
+        if not installed and covered:
+            names = {os.path.join(home, ".claude", "skills"): "Claude Code", os.path.join(home, ".agents", "skills"): "Codex"}
+            has, rest = [names[t] for t in covered], [names[t] for t in skill_targets(home, p) if t not in covered]
+            if rest:
+                detail = f"{' and '.join(has)} already has it as a plugin; installing adds it to {' and '.join(rest)}"
+            else:   # every agent has it already: nothing for ECX to add or take out
+                installed, removable = True, False
+                detail = f"already in {' and '.join(has)} as a plugin"
         parts.append({"id": f"pack:{p['id']}", "name": f"Skill pack: {p['name']}", "installed": installed,
-                      "detail": detail, "removable": True, "repo": p["repo"], "license": p["license"],
+                      "detail": detail, "removable": removable, "repo": p["repo"], "license": p["license"],
                       "default": p["default"]})
     return parts
 
