@@ -434,7 +434,7 @@ def remove_cursor():
 
 
 def remove_bridge(agent, vault):
-    """The Gemini CLI, Copilot CLI, Cline or Amp bridge, only when install wrote it."""
+    """The Copilot CLI, Cline or Amp bridge, or the retired Gemini CLI hook, only when install wrote it."""
     path = ecx_bridges.paths(HOME)[agent]
     spec = ecx_bridges.specs(ECX, install.PY, vault)[agent]
     if agent == "cline":
@@ -442,20 +442,7 @@ def remove_bridge(agent, vault):
     if not path.is_file() or path.is_symlink():
         return
     if agent == "gemini":
-        def strip_gemini(cfg):
-            hooks = cfg.get("hooks")
-            starts = hooks.get("SessionStart") if isinstance(hooks, dict) else None
-            kept = [e for e in starts if not ecx_bridges.is_ours(agent, e, ECX, vault)] if isinstance(starts, list) else starts
-            if kept == starts:
-                return []
-            starts[:] = kept
-            if not starts:
-                del hooks["SessionStart"]
-            if not hooks:
-                del cfg["hooks"]
-            return ["ECX Gemini context hook"]
-
-        clean_file(str(path), strip_gemini)
+        clean_file(str(path), lambda cfg: ["ECX Gemini context hook"] if ecx_bridges.strip_gemini(cfg, ECX, vault) else [])
     elif ecx_bridges.is_ours(agent, path.read_text(encoding="utf-8", errors="replace"), ECX, vault):
         if DRY:
             say("-", f"would remove {path}")
@@ -567,12 +554,11 @@ def remove_wake(vault=None):
 
 # What ecx_setup.py remove --part can take out on its own. claude, codex and the core go only
 # with the full uninstall, because everything else is built on them.
-OPTIONAL_AGENTS = ("agy", "opencode", "cursor", "gemini", "copilot", "cline", "amp")
+OPTIONAL_AGENTS = ("agy", "opencode", "cursor", "copilot", "cline", "amp")
 PARTS = {
     "agy": lambda vault: remove_agy(),
     "cursor": lambda vault: remove_cursor(),
     "opencode": lambda vault: remove_opencode(),
-    "gemini": lambda vault: remove_bridge("gemini", vault),
     "copilot": lambda vault: remove_bridge("copilot", vault),
     "cline": lambda vault: remove_bridge("cline", vault),
     "amp": lambda vault: remove_bridge("amp", vault),

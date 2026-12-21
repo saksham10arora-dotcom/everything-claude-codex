@@ -1,4 +1,5 @@
-"""Configuration for Gemini CLI, Copilot CLI, Cline and Amp bridges."""
+"""Configuration for the Copilot CLI, Cline and Amp bridges. Gemini CLI is only here so the hook that older
+ECX versions wrote for it can be found and removed: Google retired Gemini CLI on 18 June 2026."""
 
 import json
 import os
@@ -80,16 +81,21 @@ def is_ours(agent, content, root, vault):
         return False
 
 
-def gemini_hooks(config):
-    if not isinstance(config, dict):
-        raise ValueError("Gemini settings must contain a JSON object.")
-    hooks = config.setdefault("hooks", {})
-    if not isinstance(hooks, dict):
-        raise ValueError("Gemini hooks must contain a JSON object.")
-    starts = hooks.setdefault("SessionStart", [])
+def strip_gemini(config, root, vault):
+    """Take ECX's Gemini CLI hook for this vault out of ~/.gemini/settings.json. Returns whether it changed."""
+    hooks = config.get("hooks") if isinstance(config, dict) else None
+    starts = hooks.get("SessionStart") if isinstance(hooks, dict) else None
     if not isinstance(starts, list):
-        raise ValueError("Gemini SessionStart must contain an array.")
-    return starts
+        return False
+    kept = [e for e in starts if not is_ours("gemini", e, root, vault)]
+    if len(kept) == len(starts):
+        return False
+    starts[:] = kept
+    if not starts:
+        del hooks["SessionStart"]
+    if not hooks:
+        del config["hooks"]
+    return True
 
 
 def remove_old_cline(home, spec, dry, say):

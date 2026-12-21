@@ -19,7 +19,7 @@
 
 **让你使用的每一个编程 Agent 共享同一份记忆，并由同一道防护守住它们。**
 
-支持 Claude Code、Codex、Antigravity、OpenCode、Cursor / Grok Build、Gemini CLI、Copilot CLI、Cline 和 Amp。
+支持 Claude Code、Codex、Antigravity、OpenCode、Cursor / Grok Build、Copilot CLI、Cline 和 Amp。
 
 <p align="center"><img src="assets/demo.gif" alt="28 秒演示：暗号从 Codex 传递到 Claude，两个 Agent 盲写计划并胜过单个 Agent，防护拦截 rm -rf ~" width="100%" /></p>
 
@@ -79,7 +79,7 @@ cd ~/ecx && ./install.sh
 
 ```bash
 ./install.sh --vault ~/vault --name Ada \
-  --with-agy --with-cursor --with-opencode --with-gemini --with-copilot --with-cline --with-amp \
+  --with-agy --with-cursor --with-opencode --with-copilot --with-cline --with-amp \
   --with-search smart --with-mcp --with-phone
 ```
 
@@ -163,7 +163,7 @@ cd ~/ecx && ./install.sh
 |---|---:|---|
 | Skills | **10** | `/ecx:boot`, `/ecx:catchup`, `/ecx:ship`, `/ecx:watchdog`, `/ecx:handoff`, `/ecx:review-before-push`, `/ecx:explain-diff`, `/ecx:pr-description`, `/ecx:debug-loop`, `/ecx:changelog`。Claude Code 从 ECX 插件加载它们，所以它自带的 `/ship` 不会遮住 ECX 的；Codex 用不带前缀的同名技能 |
 | Hooks | **18** | 记忆加载、agent-sync、完成前测试、每次会话启动时的健康检查、高危命令防护、MCP 健康检查 |
-| 共享记忆的 Agent | **9** | Claude Code 与 Codex 原生支持；Antigravity、OpenCode、Cursor、Gemini CLI、Copilot CLI、Cline 和 Amp 通过桥接接入 |
+| 共享记忆的 Agent | **8** | Claude Code 与 Codex 原生支持；Antigravity、OpenCode、Cursor、Copilot CLI、Cline 和 Amp 通过桥接接入 |
 | 测试 | **200+** | Hooks、安装程序、doctor 与各个桥接均针对真实 payload 测试，覆盖 macOS、Linux 与 Windows |
 
 ```text
@@ -200,12 +200,11 @@ everything-claude-codex/
 | `--with-agy` | Antigravity | 会话启动时（邮件名 `agy`） |
 | `--with-cursor` | Cursor / Grok Build | 会话启动时（邮件名 `cursor`） |
 | `--with-opencode` | OpenCode | 每条消息前（邮件名 `opencode`） |
-| `--with-gemini` | [Gemini CLI](https://geminicli.com/docs/hooks/reference/) | 会话启动时 |
 | `--with-copilot` | [GitHub Copilot CLI](https://docs.github.com/en/copilot/reference/hooks-reference) | 会话启动时 |
 | `--with-cline` | [Cline](https://cline.bot/blog/cline-v3-36-hooks) | 提交提示时，仅 macOS 和 Linux |
 | `--with-amp` | [Amp](https://ampcode.com/docs/customize/plugins) | 本机 Agent 启动时 |
 
-Gemini CLI 会在启动、恢复会话以及 `/clear` 之后运行 `SessionStart` hook。如果它的 hooks 被关闭，请在 `/settings` 中使用 **Enable Hooks** 并重启 Gemini CLI；如果只是这个 hook 被禁用，请使用 `/hooks enable ecx-context`。这些参数会把最近的 Claude 和 Codex 对话以及 agent mail 加入该客户端的上下文，请只为你信任的客户端开启。Windsurf 的 [hooks](https://docs.windsurf.com/windsurf/cascade/hooks) 可能会在 Cascade 界面中显示 stdout，因此 ECX 不使用它们。
+Google 已于 2026 年 6 月 18 日停用 Gemini CLI，因此 ECX 不再桥接它；请使用 `--with-agy` 接入取代它的 Antigravity。安装时会移除旧版 ECX 添加的 Gemini CLI hook。这些参数会把最近的 Claude 和 Codex 对话以及 agent mail 加入该客户端的上下文，请只为你信任的客户端开启。Windsurf 的 [hooks](https://docs.windsurf.com/windsurf/cascade/hooks) 可能会在 Cascade 界面中显示 stdout，因此 ECX 不使用它们。
 
 ### 3. 高危命令防护与自检 hooks
 

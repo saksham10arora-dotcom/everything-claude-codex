@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETUP = os.path.join(ROOT, "scripts", "ecx_setup.py")
 SKILLS = sorted(s for s in os.listdir(os.path.join(ROOT, "plugin", "skills")) if s != "setup")
 PACKS = ["pack:superpowers", "pack:mattpocock", "pack:anthropic", "pack:openai", "pack:wshobson", "pack:trailofbits"]
-REMOVABLE = ["agy", "opencode", "cursor", "gemini", "copilot", "cline", "amp", "search", "phone", "mcp",
+REMOVABLE = ["agy", "opencode", "cursor", "copilot", "cline", "amp", "search", "phone", "mcp",
              "wake", "personal_os"] + PACKS
 
 
@@ -104,7 +104,7 @@ class SetupParts(unittest.TestCase):
 
     def test_status_on_a_fresh_home_then_after_install(self):
         parts = self.status()
-        self.assertEqual(list(parts), ["core", "claude", "codex", "agy", "opencode", "cursor", "gemini", "copilot",
+        self.assertEqual(list(parts), ["core", "claude", "codex", "agy", "opencode", "cursor", "copilot",
                                        "cline", "amp", "search", "phone", "mcp", "wake", "personal_os"] + PACKS)
         self.assertFalse(any(p["installed"] for p in parts.values()), parts)
         self.assertEqual([i for i, p in parts.items() if p["removable"]], REMOVABLE)

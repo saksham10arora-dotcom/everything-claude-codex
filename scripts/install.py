@@ -55,6 +55,7 @@ else:
 RETIRED_FLAGS = {
     "--with-cron": "the nightly jobs were retired with vault search",
     "--with-personal-os": "the personal OS pack moved to github.com/saksham10arora-dotcom/ecx-personal-os",
+    "--with-gemini": "Google retired Gemini CLI on 18 June 2026; use --with-agy for Antigravity, which replaced it",
 }
 
 # --core: the three things to try first (shared memory, the guard, /ecx:boot)
@@ -301,6 +302,16 @@ def migrate(vault, settings_paths, mcp_path):
         if gone:
             say("-", f"{'would remove' if DRY else 'removed'} retired {gone[0]} from {mcp_path.replace(HOME, '~')}")
             save_json(mcp_path, m)
+            n += 1
+    gemini = ecx_bridges.paths(HOME)["gemini"]      # Google retired Gemini CLI; its ECX hook goes
+    if gemini.is_file() and not gemini.is_symlink():
+        try:
+            cfg = load_json(str(gemini))
+        except ValueError:
+            cfg = None
+        if ecx_bridges.strip_gemini(cfg, ECX, vault):
+            say("-", f"{'would remove' if DRY else 'removed'} the Gemini CLI hook (Google retired Gemini CLI) from {str(gemini).replace(HOME, '~')}")
+            save_json(str(gemini), cfg)
             n += 1
     links = ecx_legacy.dangling_links([os.path.join(HOME, ".claude", "skills"), os.path.join(HOME, ".agents", "skills")], ECX)
     remove_links(links)
@@ -598,7 +609,7 @@ def main():
     ap.add_argument("--core", action="store_true", help="start small: shared memory, agent-sync, the danger guard and /ecx:boot only; re-run without --core to add the rest")
     ap.add_argument("--dry-run", action="store_true", help="print every file it would write, link or merge, and change nothing")
     ap.add_argument("--count-install", action="store_true", help="add this install to the public install count (one request to GitHub, no data sent)")
-    for agent in ("gemini", "copilot", "cline", "amp"):
+    for agent in ("copilot", "cline", "amp"):
         ap.add_argument(f"--with-{agent}", action="store_true", help=f"install the {agent} context bridge")
     argv = []
     for arg in sys.argv[1:]:
@@ -646,26 +657,12 @@ def main():
 
     bridge_paths = ecx_bridges.paths(HOME)
     bridge_specs = ecx_bridges.specs(ECX, PY, vault)
-    requested_bridges = [agent for agent in bridge_paths if getattr(a, "with_" + agent)]
+    requested_bridges = [agent for agent in bridge_paths if getattr(a, "with_" + agent, False)]
     if a.with_cline and os.name == "nt":
         ap.error("The Cline bridge requires a POSIX shell.")
-    gemini = None
     for agent in requested_bridges:
         path = bridge_paths[agent]
-        if agent == "gemini":
-            try:
-                gemini = load_json(str(path))
-                starts = ecx_bridges.gemini_hooks(gemini)
-            except (OSError, ValueError) as exc:
-                ap.error(str(exc))
-            ours = [i for i, entry in enumerate(starts) if ecx_bridges.is_ours(agent, entry, ECX, vault)]
-            if ours:
-                starts[ours[0]] = bridge_specs[agent]   # in place, in case Python's path changed
-                for i in reversed(ours[1:]):
-                    del starts[i]
-            else:
-                starts.append(bridge_specs[agent])
-        elif os.path.lexists(path) and (path.is_symlink() or not path.is_file()
+        if os.path.lexists(path) and (path.is_symlink() or not path.is_file()
                                        or not ecx_bridges.is_ours(agent, path.read_text(encoding="utf-8"), ECX, vault)):
             ap.error(f"{path} already contains a different hook or plugin")
 
@@ -788,16 +785,7 @@ def main():
     # newest Claude/Codex turns and their agent mail (agent-sync/ecx_bridge.py)
     for agent in requested_bridges:
         path = bridge_paths[agent]
-        if agent == "gemini":
-            save_json(str(path), gemini)
-            settings = gemini.get("hooksConfig", {})
-            if isinstance(settings, dict):
-                if settings.get("enabled") is False:
-                    say("!", "Gemini CLI hooks are disabled in hooksConfig.enabled. Enable Hooks in /settings and restart Gemini CLI to use ECX.")
-                disabled = settings.get("disabled", [])
-                if isinstance(disabled, list) and "ecx-context" in disabled:
-                    say("!", "Gemini CLI's ecx-context hook is disabled in hooksConfig.disabled. Use /hooks enable ecx-context to enable it.")
-        elif DRY:
+        if DRY:
             say("+", f"would register {agent} in {path}")
         elif not path.exists() or path.read_text(encoding="utf-8") != bridge_specs[agent]:
             path.parent.mkdir(parents=True, exist_ok=True)
