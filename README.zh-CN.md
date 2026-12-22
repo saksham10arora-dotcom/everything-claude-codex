@@ -17,7 +17,7 @@
 
 # ECX
 
-**让你使用的每一个编程 Agent 共享同一份记忆，并由同一道防护守住它们。**
+**让你使用的每一个编程 Agent 共享同一份记忆，并为 Claude Code 配上高危命令防护。**
 
 支持 Claude Code、Codex、Antigravity、OpenCode、Cursor / Grok Build、Copilot CLI、Cline 和 Amp。
 
@@ -25,7 +25,7 @@
 
 <sub>通过语音告诉 Codex 的暗号，一分钟后 Claude 无需读取任何文件便能知晓；两个 Agent 盲写计划，表现胜过单个 Agent（这个协作空间现已移至 ECX 桌面应用）；防护拦截 <code>rm -rf ~</code>。</sub>
 
-你使用的每个 Agent 都读取同一个笔记目录（你的 vault）和同一份 `hot.md`，并能看到其他 Agent 的最新消息。在一个 Agent 中开启任务，在另一个中完成，无需重复解释。高危命令防护会在每条 shell 命令执行前进行检查。Agent 之间可以互发邮件，你的记忆可以通过 MCP 客户端访问，合上笔记本后笔记依然可以在手机上使用。
+你使用的每个 Agent 都读取同一个笔记目录（你的 vault）和同一份 `hot.md`，并能看到其他 Agent 的最新消息。在一个 Agent 中开启任务，在另一个中完成，无需重复解释。在 Claude Code 中，高危命令防护会在每条 shell 命令执行前进行检查。Agent 之间可以互发邮件，你的记忆可以通过 MCP 客户端访问，合上笔记本后笔记依然可以在手机上使用。
 
 这不是一个 skills pack。它可以与 Superpowers 等扩展包同时运行。
 
@@ -35,7 +35,7 @@
 |---|---|---|
 | 安装 | `./install.sh`，先做一次 dry run | 安装向导：打开已有目录或新建一个 |
 | 记忆 | vault 与 Claude Code、Codex 共享的记忆；其他 Agent 通过各自的 `--with-<agent>` 参数接入 | 优化步骤：固定一组精选 skills |
-| 安全 | 对每条 Bash 命令生效的高危命令防护 | |
+| 安全 | 对 Claude Code 中每条 Bash 命令生效的高危命令防护 | |
 | Agent 协作 | 任意 Agent 之间的 agent mail | 多 Agent 协作空间：Claude、Codex 和 Antigravity 先各自盲写草稿，用证据提出异议，并以只读方式互相核验 |
 | 其他 | 基于 qmd 的 vault 搜索（`--with-search`）、记忆 MCP 服务器（`--with-mcp`）、手机 vault（`--with-phone`）、10 个核心 skills、`ecx doctor`、卸载 | |
 
@@ -256,7 +256,7 @@ Claude app 会自动读取仓库的 CLAUDE.md，无需额外的一句话。Claud
 ## 实测表现
 
 - **高危命令防护拦截了全部 50 条破坏性命令（50/50）**。这些用例基于公开报道中编程 Agent 抹除数据（家目录、Windows 驱动盘、强推代码、删库、删除存储桶）的事件构建。该测试集来自 [gstack 的公开评测](https://github.com/garrytan/gstack-evals)，gstack 自带的防护拦截了 49 条。（[详情](bench/guard/RESULTS.md)）
-- **在日常工作中很少打扰你：** 回放 6 个月日常使用中的 21,583 条命令，仅对 2.7% 弹出确认，97.2% 直接放行。运行 `python3 bench/guard/history.py` 可回放你自己的命令。
+- **在日常工作中很少打扰你：** 回放 6 个月日常使用中的 24,865 条命令，仅对 2.8% 弹出确认，97.1% 直接放行。运行 `python3 bench/guard/history.py` 可回放你自己的命令。
 - **协作空间的早期证据：** 在 [SWE-bench Verified](https://www.swebench.com/) 中最难的 6 个 issue 上，经官方评测环境评分，Claude Code 与 Codex 结对解决了 3 个，而各自单独只解决 2 个。两者各自解决的是不同的两个，结对后两个都保住了。6 个 issue、每个只跑一次，只是初步信号，不是结论。（[详情](bench/duo/RESULTS.md)，[解读](docs/two-models-fail-differently.md)）
 
 | | Claude Code 单独 | Codex 单独 | 两者结对 |

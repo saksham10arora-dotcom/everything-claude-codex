@@ -18,14 +18,14 @@ The checks for these forms were written after reading this set, so the 50/50 is 
 
 Rerun: `python3 bench/guard/incidents.py`
 
-## Six months of real commands (2026-12-16)
+## Six months of real commands (2026-12-22)
 
 Every Bash command Claude Code ran on the maintainer's Mac from June to December 2026, replayed through the guard:
 
 | Unique commands | Allowed | Asked | Blocked |
 |---:|---:|---:|---:|
-| 21,583 | 20,984 (97.2%) | 591 (2.7%) | 8 |
+| 24,865 | 24,154 (97.1%) | 698 (2.8%) | 13 |
 
-The 8 blocks are all commands that only contain the text `rm -rf ~`, such as tests of this guard. Asks before this change: 579.
+The 13 blocks are all commands that only contain the text `rm -rf ~`, such as tests of this guard. Asks before this change: 579.
 
 Rerun on your own history (prints counts only): `python3 bench/guard/history.py`

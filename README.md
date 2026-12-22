@@ -17,7 +17,7 @@
 
 # ECX
 
-**One memory for every coding agent you use, and one guard for all of them.**
+**One memory for every coding agent you use, plus a danger guard for Claude Code.**
 
 Works with Claude Code, Codex, Antigravity, OpenCode, Cursor / Grok Build, Copilot CLI, Cline and Amp.
 
@@ -25,7 +25,7 @@ Works with Claude Code, Codex, Antigravity, OpenCode, Cursor / Grok Build, Copil
 
 <sub>A codeword told to Codex by voice reaches Claude a minute later without any file being read, the two agents plan blind and beat either one alone (that room now lives in the ECX desktop app), and the guard blocks <code>rm -rf ~</code>.</sub>
 
-Every agent you use reads the same notes folder (your vault) and the same `hot.md`, and sees the newest messages from the others. Start a task in one and finish it in another without explaining it twice. A danger guard checks every shell command before it runs. Agents can mail each other, your memory is reachable from MCP clients, and your notes keep working from your phone with the laptop shut.
+Every agent you use reads the same notes folder (your vault) and the same `hot.md`, and sees the newest messages from the others. Start a task in one and finish it in another without explaining it twice. In Claude Code, a danger guard checks every shell command before it runs. Agents can mail each other, your memory is reachable from MCP clients, and your notes keep working from your phone with the laptop shut.
 
 It is not a skills pack. It runs alongside packs like Superpowers.
 
@@ -35,7 +35,7 @@ It is not a skills pack. It runs alongside packs like Superpowers.
 |---|---|---|
 | Setup | `./install.sh`, with a dry run first | A setup wizard: open an existing folder or create a new one |
 | Memory | A vault and shared memory for Claude Code and Codex; every other agent through its `--with-<agent>` flag | An optimize step that pins a curated set of skills |
-| Safety | The danger guard on every Bash command | |
+| Safety | The danger guard on every Bash command in Claude Code | |
 | Agents together | Agent mail between any of them | The multi-agent room: Claude, Codex and Antigravity draft blind, object with evidence and verify each other read-only |
 | Extras | Vault search with qmd (`--with-search`), memory MCP server (`--with-mcp`), phone vault (`--with-phone`), 10 core skills, `ecx doctor`, uninstall | |
 
@@ -258,7 +258,7 @@ The default packs are trimmed: every skill's description is loaded into each ses
 ## Measured
 
 - **The danger guard stopped 50 of 50 destructive commands** rebuilt from public reports of coding agents wiping data (home folders, Windows drives, force pushes, dropped databases, deleted buckets). That set is [gstack's public eval](https://github.com/garrytan/gstack-evals), where gstack's own guard stops 49. ([details](bench/guard/RESULTS.md))
-- **It stays quiet on real work:** replayed over 21,583 commands from six months of daily use, it asked on 2.7% and let 97.2% run with no prompt. Run `python3 bench/guard/history.py` to replay your own.
+- **It stays quiet on real work:** replayed over 24,865 commands from six months of daily use, it asked on 2.8% and let 97.1% run with no prompt. Run `python3 bench/guard/history.py` to replay your own.
 - **Early evidence for the room:** on 6 of the hardest [SWE-bench Verified](https://www.swebench.com/) issues, graded by the official harness, Claude Code and Codex working as a pair solved 3, against 2 for each alone. Each alone solved a different pair; together they kept both. Six issues with one run each is a first signal, not proof. ([details](bench/duo/RESULTS.md), [what it means](docs/two-models-fail-differently.md))
 
 | | Claude Code alone | Codex alone | Both, as a pair |

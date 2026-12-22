@@ -4,7 +4,7 @@ The danger guard from [ECX](https://github.com/saksham10arora-dotcom/ecx) on its
 
 - **Blocks** commands that would wipe a disk or your home folder, such as `rm -rf ~` or `rm -rf /`.
 - **Asks you first** before force pushes, recursive deletes, discarding uncommitted work (only when the repo has changes), `git clean`, and cloud or database wipes such as `terraform destroy`, `kubectl delete`, `aws s3 rm --recursive`, `prisma migrate reset` or `DROP TABLE`.
-- **Lets everything else through.** On 21,583 real commands from six months of use it asked on 2.7% and blocked 0.04%.
+- **Lets everything else through.** On 24,865 real commands from six months of use it asked on 2.8% and blocked 0.05%.
 
 It caught 50 of 50 destructive commands rebuilt from public reports of coding agents wiping data ([benchmark](https://github.com/saksham10arora-dotcom/ecx/blob/main/bench/guard/RESULTS.md)).
 
