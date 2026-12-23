@@ -164,7 +164,8 @@ class DefaultSend(WakeCase):
     def test_pipe_is_local_only_and_auth_is_stdin(self):
         with mock.patch.object(self.wake.sys, "platform", "win32"), \
                 mock.patch.object(self.wake.sync, "windows_command", return_value=mock.Mock(returncode=0)) as run:
-            for bad in (r"\\host\pipe\claude", r"C:\tmp\file", r"\\.\pipe\..\file"):
+            for bad in (r"\\host\pipe\claude", r"C:\tmp\file", r"\\.\pipe\..\file", r"\\.\pipe\LOCAL\..\file",
+                        r"\\host\pipe\LOCAL\claude", r"\\.\pipe\other\claude", "\\\\.\\pipe\\LOCAL\\"):
                 self.assertFalse(self.wake.send_claude(bad, "secret", "hello"))
             run.assert_not_called()
             pipe = r"\\.\pipe\claude-123"
@@ -178,6 +179,31 @@ class DefaultSend(WakeCase):
             self.assertIn("hello", msg["message"]["content"])
             run.side_effect = subprocess.TimeoutExpired("pipe", 5)
             self.assertFalse(self.wake.send_claude(pipe, "secret", "hello"))
+
+    @unittest.skipUnless(os.name == "nt", "named pipes are Windows only")
+    def test_a_message_reaches_a_pipe_named_like_claude_codes(self):
+        # Claude Code 2.1 on Windows: CLAUDE_CODE_MESSAGING_SOCKET=\\.\pipe\LOCAL\cc-msg-<id>
+        name = "LOCAL\\cc-msg-" + os.path.basename(self.home)
+        server = ("$p = [IO.Pipes.NamedPipeServerStream]::new($env:T_PIPE, 'InOut', 1, 'Byte', 'Asynchronous');"
+                  "[Console]::Out.WriteLine('ready');"
+                  "if (-not $p.WaitForConnectionAsync().Wait(30000)) { exit 3 }"
+                  "[Console]::Out.Write([IO.StreamReader]::new($p).ReadToEnd())")
+        with subprocess.Popen([self.wake.sync.POWERSHELL, "-NoProfile", "-Command", server], text=True,
+                              stdout=subprocess.PIPE, env={**os.environ, "T_PIPE": name}) as p:
+            self.assertEqual(p.stdout.readline().strip(), "ready")
+            self.assertTrue(self.wake.send_claude("\\\\.\\pipe\\" + name, "secret", "hello", timeout=30))
+            auth, msg = map(json.loads, p.communicate(timeout=60)[0].splitlines())
+        self.assertEqual(auth, {"type": "auth", "token": "secret"})
+        self.assertIn("hello", msg["message"]["content"])
+
+    def test_reply_command_fits_each_agents_shell_on_windows(self):
+        # PowerShell (Codex) needs "&" before a quoted path; in Git Bash (Claude Code) it is a syntax error.
+        mail = {"id": 1, "ts": "2026-12-20T10:00:00+00:00", "from": "x", "thread": "t", "reply_wanted": True, "body": "hi"}
+        for platform, codex in (("win32", '& "'), ("linux", '"')):
+            with mock.patch.object(self.wake.sys, "platform", platform):
+                for text in (self.wake.wake_body, self.wake.sync.fmt_mail):
+                    self.assertIn(f': {codex}{sys.executable}"', text("codex", [mail]))
+                    self.assertIn(f': "{sys.executable}"', text("claude", [mail]))
 
     def test_alerts_keep_untrusted_text_as_data(self):
         text = '$(test) "quoted"'
