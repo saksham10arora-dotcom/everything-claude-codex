@@ -1,6 +1,6 @@
 # duo benchmark results
 
-> duo has moved out of this repo. The multi-agent room now lives in the ECX desktop app (coming soon). The runner scripts
+> duo has moved out of this repo. The multi-agent room now lives in the [ECX desktop app](https://github.com/saksham10arora-dotcom/ecx-releases/releases/latest). The runner scripts
 > went with it; this file stays as the published record of the results below (raw data in `results.json` and `swe_results.json`).
 
 ## SWE-bench Verified, hard subset (2026-11-10)

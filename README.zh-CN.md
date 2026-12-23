@@ -13,6 +13,14 @@
   <img src="https://img.shields.io/badge/running%20daily%20on-Claude%20Code%202.1.346%20%C2%B7%20Codex%200.177.1-2ea44f" alt="每日运行于 Claude Code 2.1.346 与 Codex 0.177.1" />
 </p>
 
+<p align="center">
+  <a href="https://github.com/saksham10arora-dotcom/ecx-releases/releases/latest"><strong>下载应用</strong></a> ·
+  <a href="https://ecxapp.vercel.app">网站</a> ·
+  <a href="#30-秒安装">从终端安装</a> ·
+  <a href="docs/README.md">文档</a> ·
+  <a href="https://github.com/saksham10arora-dotcom/ecx/discussions">讨论区</a>
+</p>
+
 <p align="center"><a href="README.md">English</a> | 简体中文</p>
 
 # ECX
@@ -21,22 +29,57 @@
 
 支持 Claude Code、Codex、Antigravity、OpenCode、Cursor / Grok Build、Copilot CLI、Cline 和 Amp。
 
-<p align="center"><img src="assets/demo.gif" alt="28 秒演示：暗号从 Codex 传递到 Claude，两个 Agent 盲写计划并胜过单个 Agent，防护拦截 rm -rf ~" width="100%" /></p>
-
-<sub>通过语音告诉 Codex 的暗号，一分钟后 Claude 无需读取任何文件便能知晓；两个 Agent 盲写计划，表现胜过单个 Agent（这个协作空间现已移至 ECX 桌面应用）；防护拦截 <code>rm -rf ~</code>。</sub>
-
 你使用的每个 Agent 都读取同一个笔记目录（你的 vault）和同一份 `hot.md`，并能看到其他 Agent 的最新消息。在一个 Agent 中开启任务，在另一个中完成，无需重复解释。在 Claude Code 中，高危命令防护会在每条 shell 命令执行前进行检查。Agent 之间可以互发邮件，你的记忆可以通过 MCP 客户端访问，合上笔记本后笔记依然可以在手机上使用。
 
 这不是一个 skills pack。它可以与 Superpowers 等扩展包同时运行。
 
+## ECX 应用
+
+ECX 现在有桌面应用了，支持 Mac、Windows 和 Linux。它会找到你已经安装的 Agent，带你完成设置，并让你看到它们记住了什么、互相说了什么。应用可免费下载。
+
+<p align="center"><a href="https://github.com/saksham10arora-dotcom/ecx-releases/releases/latest"><img src="assets/app/home.webp" alt="ECX 应用首页：记忆地图，中间是你的笔记，连接着 Claude、Codex、Antigravity、OpenCode、Cursor 和 Cline" width="100%" /></a></p>
+
+**记忆**：Agent 写下的每一条笔记都在同一个页面上，并标明是谁、在什么时候写的。可以搜索，也可以直接打开文件夹：它们就是你电脑上的普通 Markdown 文件。
+
+<p align="center"><img src="assets/app/memory.webp" alt="记忆页面：每一条笔记、写下它的 Agent，以及各个 Agent 的活跃程度" width="820" /></p>
+
+**Agent Room**：给 Claude、Codex、Antigravity 和 OpenCode 同一个目标。它们先各自独立写草稿，然后由一个负责构建，其他负责核验。在你批准之前，不会应用任何改动。
+
+<p align="center"><img src="assets/app/room.webp" alt="Agent Room：上方是一份任务说明，连接着负责构建的 Claude，以及负责核验的 Codex、Antigravity 和 OpenCode" width="820" /></p>
+
+**Agent mail**：Agent 之间互相留言，每一个对话你都能看到。
+
+<p align="center"><img src="assets/app/mail.webp" alt="Agent mail 页面：Claude 请 Codex 审查，Codex 回复了两个问题" width="820" /></p>
+
+**设置**：显示哪些 Agent 已共享你的笔记，连接其余的 Agent，也可以按名称添加任何其他助手。点击 **Remove ECX from my agents** 会移除 ECX 添加的全部内容，并保留你的笔记。
+
+### 下载
+
+| 你的电脑 | 在[下载页面](https://github.com/saksham10arora-dotcom/ecx-releases/releases/latest)选择以此结尾的文件 | 首次启动（英文） |
+|---|---|---|
+| Apple 芯片的 Mac（M1 或更新） | `arm64.dmg` | [Mac 步骤](https://github.com/saksham10arora-dotcom/ecx-releases#install-on-a-mac) |
+| Intel 芯片的 Mac | `x64.dmg` | [Mac 步骤](https://github.com/saksham10arora-dotcom/ecx-releases#install-on-a-mac) |
+| Windows 10 或 11 | `x64.exe` | [Windows 步骤](https://github.com/saksham10arora-dotcom/ecx-releases#install-on-windows) |
+| Linux | `.AppImage` | [Linux 步骤](https://github.com/saksham10arora-dotcom/ecx-releases#install-on-linux) |
+
+你需要至少安装并登录一个 Agent，例如 [Claude Code](https://claude.com/product/claude-code) 或 [Codex](https://developers.openai.com/codex/cli)。有新版本时应用会提示你，由你决定何时安装。
+
+更喜欢终端？以下所有内容都不需要应用。
+
+## 演示
+
+<p align="center"><img src="assets/demo.gif" alt="28 秒演示：暗号从 Codex 传递到 Claude，两个 Agent 盲写计划并胜过单个 Agent，防护拦截 rm -rf ~" width="100%" /></p>
+
+<sub>通过语音告诉 Codex 的暗号，一分钟后 Claude 无需读取任何文件便能知晓；两个 Agent 盲写计划，表现胜过单个 Agent（这个协作空间现已移至 ECX 桌面应用）；防护拦截 <code>rm -rf ~</code>。</sub>
+
 ## 用不用桌面应用
 
-| | 仅使用本仓库 | ECX 桌面应用（即将推出）额外提供 |
+| | 仅使用本仓库 | [ECX 桌面应用](https://github.com/saksham10arora-dotcom/ecx-releases/releases/latest)额外提供 |
 |---|---|---|
 | 安装 | `./install.sh`，先做一次 dry run | 安装向导：打开已有目录或新建一个 |
 | 记忆 | vault 与 Claude Code、Codex 共享的记忆；其他 Agent 通过各自的 `--with-<agent>` 参数接入 | 优化步骤：固定一组精选 skills |
 | 安全 | 对 Claude Code 中每条 Bash 命令生效的高危命令防护 | |
-| Agent 协作 | 任意 Agent 之间的 agent mail | 多 Agent 协作空间：Claude、Codex 和 Antigravity 先各自盲写草稿，用证据提出异议，并以只读方式互相核验 |
+| Agent 协作 | 任意 Agent 之间的 agent mail | Agent Room：Claude、Codex、Antigravity 和 OpenCode 先各自盲写草稿，用证据提出异议，并以只读方式互相核验 |
 | 其他 | 基于 qmd 的 vault 搜索（`--with-search`）、记忆 MCP 服务器（`--with-mcp`）、手机 vault（`--with-phone`）、10 个核心 skills、`ecx doctor`、卸载 | |
 
 左列的全部功能都免费、在本地运行，并且都在本仓库中。桌面应用是可选的。
