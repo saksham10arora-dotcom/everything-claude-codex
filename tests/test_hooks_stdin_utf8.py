@@ -113,6 +113,14 @@ class MultiByteCodePages(unittest.TestCase):
         reason = json.loads(out)["hookSpecificOutput"]["permissionDecisionReason"]
         self.assertIn("\u30c3", reason)
 
+    def test_mcp_health_closes_its_state_file(self):
+        home = tempfile.mkdtemp()
+        call = {"tool_name": "mcp__flaky__search", "error": "down"}
+        for mode in ("fail", "pre"):   # write the file, then read it back
+            r = hook([MCP_HEALTH, mode], call, home, PYTHONWARNINGS="always::ResourceWarning")
+            self.assertNotIn(b"unclosed file", r.stderr)
+        self.assertTrue(os.path.exists(os.path.join(home, ".claude", "metrics", "mcp-health.json")))
+
 
 if __name__ == "__main__":
     unittest.main()
