@@ -83,7 +83,7 @@ def text_of(content):
 
 
 def main():
-    hook = json.load(sys.stdin)
+    hook = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))   # UTF-8; Windows reads a pipe as cp1252
     entries = tail_entries(hook["transcript_path"])
     started, reply = None, ""
     for e in entries:

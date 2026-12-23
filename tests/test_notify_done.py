@@ -1,10 +1,13 @@
 """notify_done.py: ECX_QUIET_HOURS window parsing, the quiet-hours check, and the
 notification command used on each platform."""
 
+import io
+import json
 import os
 import sys
+import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks"))
@@ -81,6 +84,35 @@ class Notify(unittest.TestCase):
         got = [subprocess.run(["osascript", "-e", "return " + lit], capture_output=True, text=True).stdout.rstrip("\n")
                for lit in literals]
         self.assertEqual(got, [body, title, subtitle], script)
+
+
+class MainInputEncoding(unittest.TestCase):
+    def test_reads_utf8_cwd_even_when_stdin_is_cp1252(self):
+        started = (datetime.now(timezone.utc) - timedelta(seconds=120)).isoformat()
+        with tempfile.TemporaryDirectory() as tmp:
+            transcript = os.path.join(tmp, "transcript.jsonl")
+            with open(transcript, "w", encoding="utf-8") as f:
+                f.write(json.dumps({
+                    "type": "user",
+                    "timestamp": started,
+                    "message": {"content": "hello"},
+                }) + "\n")
+                f.write(json.dumps({
+                    "type": "assistant",
+                    "message": {"content": "done"},
+                }) + "\n")
+            raw = json.dumps({
+                "transcript_path": transcript,
+                "cwd": os.path.join(tmp, "Kyōto"),
+            }, ensure_ascii=False).encode("utf-8")
+            stdin = io.TextIOWrapper(io.BytesIO(raw), encoding="cp1252")
+            env = {k: v for k, v in os.environ.items() if k != "ECX_QUIET_HOURS"}
+            with mock.patch.dict(os.environ, env, clear=True), \
+                    mock.patch.object(notify_done.sys, "stdin", stdin), \
+                    mock.patch.object(notify_done, "notify") as notify_mock:
+                notify_done.main()
+        notify_mock.assert_called_once()
+        self.assertIn("Kyōto", notify_mock.call_args[0][0])
 
 
 if __name__ == "__main__":
