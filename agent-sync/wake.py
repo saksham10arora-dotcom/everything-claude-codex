@@ -105,9 +105,10 @@ def sessions(me):
 
 
 def _pipe_name(endpoint):
+    """The name of a pipe on this computer, or None. Claude Code's is \\\\.\\pipe\\LOCAL\\cc-msg-..., so LOCAL\\ may be in front."""
     prefix = "\\\\.\\pipe\\"
     name = endpoint[len(prefix):]
-    if endpoint.lower().startswith(prefix) and re.fullmatch(r"[\w.{} -]{1,245}", name):
+    if endpoint.lower().startswith(prefix) and re.fullmatch(r"(?:LOCAL\\)?[\w.{} -]{1,239}", name, re.I):
         return name
     return None
 
@@ -202,7 +203,8 @@ def wake_body(agent, msgs):
              "are waiting for your reply:"]
     for m in msgs:
         lines.append(f"#{m['id']} (thread {m['thread']}): {_plain(m['body'][:600])}")
-    prefix = "& " if sys.platform == "win32" else ""
+    # On Windows, Codex runs commands in PowerShell, which needs "&" before a quoted path. Claude Code uses Git Bash.
+    prefix = "& " if agent == "codex" and sys.platform == "win32" else ""
     lines.append(f'Answer on the same thread: {prefix}"{sys.executable}" "{script}" send --from {agent} --to {other} '
                  f'--thread {msgs[0]["thread"]} "your answer"')
     lines.append("Add --no-reply unless you really need an answer back, so the two of you don't keep "

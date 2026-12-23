@@ -191,8 +191,9 @@ cd ~/ecx && ./install.sh
 
 **可以使用的功能：** 记忆与会话 hooks、完成通知、agent-sync 与状态栏、skills、doctor 和卸载。当 Windows 拒绝创建符号链接时，skills 会以目录联接（junction）方式链接，因此无需开发者模式或管理员权限。
 
+运行 `python agent-sync/sync.py watchdog on` 会创建一个当前用户登录时启动的 Windows 计划任务。用 `status` 查看状态，用 `off` 移除。
+
 **已知限制**
-- watchdog 支持 macOS（launchd）和 Linux（systemd 用户服务），暂不支持 Windows。
 - Cline 桥接需要 POSIX shell，因此在 Windows 上会拒绝 `--with-cline`。
 - 手机同步（`--with-phone`）使用 `rsync` 将会话摘要和 Claude 的记忆复制到 vault 仓库，而 Git for Windows 不包含 `rsync`。没有它时笔记仍会同步，但这两个目录不会。
 - 在 Windows 上，Codex 暂时还无法启动 agent-sync 和 doctor 的 hook（[#181](https://github.com/saksham10arora-dotcom/ecx/issues/181)）。在 Claude Code 中两者均可正常工作。
