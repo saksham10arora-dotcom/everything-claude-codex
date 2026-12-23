@@ -17,7 +17,8 @@ POWERSHELL = os.path.join(SYSTEM32, "WindowsPowerShell", "v1.0", "powershell.exe
 @unittest.skipUnless(os.name == "nt", "PowerShell hooks are Windows only")
 class CodexHooks(unittest.TestCase):
     def setUp(self):
-        self.home = os.path.join(tempfile.mkdtemp(), "a home")   # a space, like many Windows user folders
+        # a space, like many Windows user folders; realpath because the installer writes C:\Users\RUNNER~1 out in full
+        self.home = os.path.join(os.path.realpath(tempfile.mkdtemp()), "a home")
         self.project = os.path.join(self.home, "project")
         os.makedirs(self.project)
         self.env = {**sync_env(self.home), "ECX_CLAUDE_BIN": ""}
