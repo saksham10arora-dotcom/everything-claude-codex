@@ -380,14 +380,23 @@ def _targets(agent, wake, now):
     return live[:MAX_TARGETS]
 
 
+def _on_path(name):
+    """shutil.which without the current folder, where Windows looks first: a codex.exe there could be anyone's."""
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        path = os.path.join(folder.strip('"'), name)
+        if os.path.isabs(path) and os.path.isfile(path):
+            return path
+    return None
+
+
 def _codex_bin():
     import shutil
     if sys.platform == "win32":
         # Never pass an agent's message through cmd.exe via an npm .cmd shim.
-        native = shutil.which("codex.exe")
+        native = _on_path("codex.exe")
         if native:
             return native
-        shim, node = shutil.which("codex.cmd"), shutil.which("node.exe")
+        shim, node = _on_path("codex.cmd"), _on_path("node.exe")
         if shim and node:
             entry = os.path.join(os.path.dirname(shim), "node_modules", "@openai", "codex", "bin", "codex.js")
             if os.path.isfile(entry):
