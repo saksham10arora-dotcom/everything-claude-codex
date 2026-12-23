@@ -43,14 +43,16 @@ def up(host, port):
 
 def load():
     try:
-        return json.load(open(STATE))
+        with open(STATE) as f:
+            return json.load(f)
     except Exception:
         return {}
 
 
 def save(state):
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
-    json.dump(state, open(STATE, "w"))
+    with open(STATE, "w") as f:
+        json.dump(state, f)
 
 
 def deny(reason):
