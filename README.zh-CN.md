@@ -196,7 +196,6 @@ cd ~/ecx && ./install.sh
 **已知限制**
 - Cline 桥接需要 POSIX shell，因此在 Windows 上会拒绝 `--with-cline`。
 - 手机同步（`--with-phone`）使用 `rsync` 将会话摘要和 Claude 的记忆复制到 vault 仓库，而 Git for Windows 不包含 `rsync`。没有它时笔记仍会同步，但这两个目录不会。
-- 在 Windows 上，Codex 暂时还无法启动 agent-sync 和 doctor 的 hook（[#181](https://github.com/saksham10arora-dotcom/ecx/issues/181)）。在 Claude Code 中两者均可正常工作。
 - Hooks 每次调用都会启动 Git Bash 和 Python，在 Windows 上大约需要 0.25 秒。
 
 在 Windows 上遇到其他问题？[提交 Issue](https://github.com/saksham10arora-dotcom/ecx/issues/new/choose)。

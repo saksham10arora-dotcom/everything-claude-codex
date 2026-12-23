@@ -223,6 +223,20 @@ def ps_quote(value):
     return '"' + value.replace(chr(96), chr(96)*2).replace('$', chr(96)+'$').replace('"', chr(96)+'"') + '"'
 
 
+def git_bash():
+    """Git Bash's full path on Windows, for hooks that Codex starts from PowerShell. Git for Windows only puts
+    its cmd folder on PATH, so "bash" is not found there, or is WSL's."""
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        folder = folder.strip('"')
+        if os.path.isabs(folder) and os.path.isfile(os.path.join(folder, "git.exe")):
+            for _ in range(2):   # git.exe is in Git\\cmd, Git\\bin or Git\\mingw64\\bin
+                folder = os.path.dirname(folder)
+                bash = os.path.join(folder, "bin", "bash.exe")
+                if os.path.isfile(bash):
+                    return bash
+    return "bash"
+
+
 def command_line(*args):
     """A command line for tools that may run it without a shell: POSIX quoting, or the
     Windows rules on Windows (single quotes are not quotes there)."""
@@ -777,7 +791,7 @@ def main():
         n += add_hooks(c, "SessionStart", f"{E} {py} {quote(ECX + '/scripts/doctor.py')} --vault {quote(vault)} --hook", "startup", 15)
         if a.with_phone:
             sync_script = quote(ECX + "/phone-vault/sync.sh")
-            phone_cmd = (f"{E} & bash {sync_script}" if os.name == "nt"
+            phone_cmd = (f"{E} & {quote(git_bash())} {sync_script}" if os.name == "nt"
                          else f"({E} nohup bash {sync_script} >/dev/null 2>&1 &)")
             n += add_hooks(c, "Stop", phone_cmd, None, 60 if os.name == "nt" else 5)
         save_json(cpath, c)
