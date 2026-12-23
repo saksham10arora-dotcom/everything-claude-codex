@@ -49,7 +49,7 @@ class EcxCli(unittest.TestCase):
     def test_duo_points_to_the_desktop_app(self):
         r = run("duo", "goal")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("desktop app", r.stderr)
+        self.assertIn("desktop app: https://github.com/saksham10arora-dotcom/ecx-releases", r.stderr)
 
     def test_unknown_command_names_it(self):
         r = run("bogus")

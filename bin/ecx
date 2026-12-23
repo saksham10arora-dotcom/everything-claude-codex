@@ -23,7 +23,7 @@ usage() { sed -n '2,10p' "$ECX/bin/ecx" | sed 's/^# \{0,1\}//'; }
 
 case "${1:-}" in
   duo)
-    echo "ecx duo moved to the ECX desktop app (coming soon). See the README." >&2
+    echo "ecx duo moved to the ECX desktop app: https://github.com/saksham10arora-dotcom/ecx-releases/releases/latest" >&2
     exit 1
     ;;
   trust)
