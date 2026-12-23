@@ -635,7 +635,10 @@ $ErrorActionPreference = 'Stop'
 $name = $env:ECX_TASK
 $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 """ + {
+        # A running job keeps its old code, and Task Scheduler won't start a second one: stop it and wait until it has.
         "on": """
+Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+for ($i = 0; $i -lt 50 -and (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue).State -eq 'Running'; $i++) { Start-Sleep -Milliseconds 100 }
 $a = New-ScheduledTaskAction -Execute $env:ECX_INTERPRETER -Argument ('-B "' + $env:ECX_SCRIPT + '" run --scheduled')
 $t = New-ScheduledTaskTrigger -AtLogOn -User $user
 $p = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
@@ -710,7 +713,10 @@ def service_on(dry_run=False):
             print(p["unit"])
             return 0
         try:
-            r = subprocess.run(["systemctl", "--user", "enable", "--now", "ecx-wake"], capture_output=True, text=True)
+            for action in ("enable", "restart"):   # restart also starts it; "enable --now" leaves a running one on its old code
+                r = subprocess.run(["systemctl", "--user", action, "ecx-wake"], capture_output=True, text=True)
+                if r.returncode:
+                    break
         except OSError as e:      # no systemd: the unit is written, but nothing can start it
             r = subprocess.CompletedProcess([], 127, "", f"systemctl not found ({e}); see docs/linux-wsl.md for cron")
         if r.returncode:

@@ -56,6 +56,7 @@ class Service(WakeCase):
             self.assertTrue(self.wake.is_running())
             args = run.call_args_list[0].args
             self.assertIn("Interactive -RunLevel Limited", args[0])
+            self.assertLess(args[0].index("Stop-ScheduledTask"), args[0].index("Register-ScheduledTask"))
             self.assertNotIn(self.state, args[0])
             self.assertTrue(args[1]["ECX_SCRIPT"].endswith("wake.py"))
             self.assertIn("Start-ScheduledTask", run.call_args_list[1].args[0])
@@ -99,6 +100,32 @@ class Service(WakeCase):
             code, out = self.quiet(self.wake.service_on)
         self.assertEqual(code, 1)
         self.assertIn("systemctl not found", out)
+
+    def test_on_restarts_a_running_systemd_service(self):
+        # "enable --now" does nothing for a service that already runs, so it would keep the code from before an update
+        for failing, code, want in ((None, 0, ["enable", "restart"]), ("enable", 1, ["enable"]), ("restart", 1, ["enable", "restart"])):
+            calls = []
+
+            def run(cmd, **kwargs):
+                calls.append(cmd[2])
+                return mock.Mock(returncode=int(cmd[2] == failing), stderr="no")
+            with mock.patch.object(self.wake.sys, "platform", "linux"), mock.patch.object(self.wake.subprocess, "run", run):
+                self.assertEqual(self.quiet(self.wake.service_on)[0], code)
+            self.assertEqual(calls, want)
+
+    @unittest.skipUnless(os.name == "nt", "Task Scheduler is Windows only")
+    def test_stopping_a_task_that_does_not_exist_is_no_error(self):
+        command = None
+
+        def keep(text, *args, **kwargs):
+            nonlocal command
+            command = command or text
+            return mock.Mock(returncode=0)
+        with mock.patch.object(self.wake.sync, "windows_command", keep):
+            self.quiet(self.wake.service_on)
+        before_register = command[:command.index("$a = New-ScheduledTaskAction")]
+        r = self.wake.sync.windows_command(before_register + "'reached'", {"ECX_TASK": "ECX-wake-test-no-such-task"}, timeout=60)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, b"reached"), r.stderr)
 
     def test_run_survives_tick_error(self):
         calls = []
