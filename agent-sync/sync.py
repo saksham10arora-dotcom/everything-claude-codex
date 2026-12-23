@@ -547,12 +547,18 @@ def install(project):
                 continue
         groups = cfg.setdefault("hooks", {}).setdefault("UserPromptSubmit", [])
         marker = f"inject --me {me}"
-        if any(marker in h.get("command", "") and "sync.py" in h.get("command", "")
+        plain = f'"{sys.executable}" "{script}" {marker}'
+        # On Windows, Codex runs hooks in PowerShell, where a quoted path is only text without "&" in front.
+        command = "& " + plain if me == "codex" and sys.platform == "win32" else plain
+        old = [h for g in groups for h in g.get("hooks", []) if h.get("command") == plain != command]
+        for h in old:
+            h["command"] = command
+        if not old and any(marker in h.get("command", "") and "sync.py" in h.get("command", "")
                for g in groups for h in g.get("hooks", [])):
             print(f"=  {rel}: already installed")
             continue
-        groups.append({"hooks": [{"type": "command", "timeout": 5,
-                                  "command": f'"{sys.executable}" "{script}" inject --me {me}'}]})
+        if not old:
+            groups.append({"hooks": [{"type": "command", "timeout": 5, "command": command}]})
         os.makedirs(os.path.dirname(path), exist_ok=True)
         backed_up = os.path.exists(path)
         if backed_up:
@@ -561,7 +567,7 @@ def install(project):
         with open(path, "w", encoding="utf-8") as f:
             json.dump(cfg, f, indent=2)
             f.write("\n")
-        print(f"+  {rel}: hook added" + (f" (old file saved as {rel}.bak)" if backed_up else ""))
+        print(f"+  {rel}: hook {'updated' if old else 'added'}" + (f" (old file saved as {rel}.bak)" if backed_up else ""))
     print("\nLast step: Codex runs new hooks only after you trust them.\n"
           "   cd into this folder, run `codex`, type /hooks, press t.")
 
