@@ -1,5 +1,7 @@
 """The ten skills ship inside the ECX plugin: Claude Code loads them as /ecx:<name> (no clash with its own
 /ship), Codex gets them as folder links. Runs in a temp HOME with a fake claude command."""
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -41,6 +43,21 @@ class Layout(unittest.TestCase):
             with open(os.path.join(home, ".claude", "settings.json"), "w") as f:
                 json.dump({"enabledPlugins": on}, f)
             self.assertEqual(ecx_plugin.enabled(home), want, on)
+
+    def test_uninstall_leaves_no_empty_plugin_keys_in_settings_you_already_had(self):
+        # `claude plugin uninstall` empties these two keys but keeps them
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import uninstall
+        emptied = {"enabledPlugins": {}, "extraKnownMarketplaces": {}}
+        for before in ({"theme": "dark"}, {"theme": "dark", "enabledPlugins": {}}):
+            path = os.path.join(tempfile.mkdtemp(), "settings.json")
+            for name, cfg in ((path + ".ecx-bak", before), (path, {**before, **emptied, "ecx": 1})):
+                with open(name, "w", encoding="utf-8") as f:
+                    json.dump(cfg, f)
+            with contextlib.redirect_stdout(io.StringIO()):
+                uninstall.clean_file(path, lambda cfg: [f"ecx {cfg.pop('ecx')}"])
+            with open(path, encoding="utf-8") as f:
+                self.assertEqual(json.load(f), before)
 
 
 @SKIP_WINDOWS

@@ -228,12 +228,12 @@ def clean_file(path, strip=strip_claude):
     if not isinstance(cfg, dict):
         return
     what = ", ".join(strip(cfg))
-    if what:
-        restore_empty(cfg, path)
-    if created:   # claude leaves these behind, emptied, after the ECX plugin is removed
+    if what or created:   # claude leaves these behind, emptied, after the ECX plugin is removed
         for key in ("enabledPlugins", "extraKnownMarketplaces"):
             if cfg.get(key) == {}:
                 del cfg[key]
+    if what:
+        restore_empty(cfg, path)   # also puts those two back if you had them, empty, before
     if created and not cfg:
         if DRY:
             say("-", f"would remove {short(path)} (ECX created it and nothing else is in it)")
