@@ -13,6 +13,14 @@
   <img src="https://img.shields.io/badge/running%20daily%20on-Claude%20Code%202.1.346%20%C2%B7%20Codex%200.177.1-2ea44f" alt="Running daily on Claude Code 2.1.346 and Codex 0.177.1" />
 </p>
 
+<p align="center">
+  <a href="https://github.com/saksham10arora-dotcom/ecx-releases/releases/latest"><strong>Download the app</strong></a> ·
+  <a href="https://ecxapp.vercel.app">Website</a> ·
+  <a href="#install-in-30-seconds">Install from the terminal</a> ·
+  <a href="docs/README.md">Docs</a> ·
+  <a href="https://github.com/saksham10arora-dotcom/ecx/discussions">Discussions</a>
+</p>
+
 <p align="center">English | <a href="README.zh-CN.md">简体中文</a></p>
 
 # ECX
@@ -21,29 +29,62 @@
 
 Works with Claude Code, Codex, Antigravity, OpenCode, Cursor / Grok Build, Copilot CLI, Cline and Amp.
 
-<p align="center"><img src="assets/demo.gif" alt="A 28-second tour: a codeword passes from Codex to Claude, the two agents plan blind and beat either one alone, and the guard blocks rm -rf ~" width="100%" /></p>
-
-<sub>A codeword told to Codex by voice reaches Claude a minute later without any file being read, the two agents plan blind and beat either one alone (that room now lives in the ECX desktop app), and the guard blocks <code>rm -rf ~</code>.</sub>
-
 Every agent you use reads the same notes folder (your vault) and the same `hot.md`, and sees the newest messages from the others. Start a task in one and finish it in another without explaining it twice. In Claude Code, a danger guard checks every shell command before it runs. Agents can mail each other, your memory is reachable from MCP clients, and your notes keep working from your phone with the laptop shut.
 
 It is not a skills pack. It runs alongside packs like Superpowers.
+
+## The ECX app
+
+ECX is now a desktop app for Mac, Windows and Linux. It finds the agents you already have, sets them up with you, and shows you what they remember and what they say to each other. It is a free download.
+
+<p align="center"><a href="https://github.com/saksham10arora-dotcom/ecx-releases/releases/latest"><img src="assets/app/home.webp" alt="The ECX app's home screen: a memory map with your notes in the middle, joined to Claude, Codex, Antigravity, OpenCode, Cursor and Cline" width="100%" /></a></p>
+
+**Memory:** Every note your agents write, on one screen, with who wrote it and when. Search it, or open the folder: they are plain Markdown files on your computer.
+
+<p align="center"><img src="assets/app/memory.webp" alt="The Memory page: every note, the agent that wrote it, and how active each one has been" width="820" /></p>
+
+**Agent Room:** Give Claude, Codex, Antigravity and OpenCode one goal. Each drafts alone, then one builds and the others check the work. Nothing is applied until you approve it.
+
+<p align="center"><img src="assets/app/room.webp" alt="The Agent Room: one brief at the top, joined to Claude as the builder and Codex, Antigravity and OpenCode as verifiers" width="820" /></p>
+
+**Agent mail:** Your agents leave each other messages, and you can read every thread.
+
+<p align="center"><img src="assets/app/mail.webp" alt="The Agent mail page: Claude asks Codex for a review, and Codex answers with two problems" width="820" /></p>
+
+**Setup:** Shows which agents share your notes, connects the rest, and adds any other assistant by name. **Remove ECX from my agents** takes everything out again and leaves your notes.
+
+### Get it
+
+| Your computer | On the [download page](https://github.com/saksham10arora-dotcom/ecx-releases/releases/latest), take the file ending in | First start |
+|---|---|---|
+| Mac with an Apple chip (M1 or newer) | `arm64.dmg` | [Steps for Mac](https://github.com/saksham10arora-dotcom/ecx-releases#install-on-a-mac) |
+| Mac with an Intel chip | `x64.dmg` | [Steps for Mac](https://github.com/saksham10arora-dotcom/ecx-releases#install-on-a-mac) |
+| Windows 10 or 11 | `x64.exe` | [Steps for Windows](https://github.com/saksham10arora-dotcom/ecx-releases#install-on-windows) |
+| Linux | `.AppImage` | [Steps for Linux](https://github.com/saksham10arora-dotcom/ecx-releases#install-on-linux) |
+
+You need at least one agent installed and signed in, such as [Claude Code](https://claude.com/product/claude-code) or [Codex](https://developers.openai.com/codex/cli). The app tells you when a new version is out and installs it when you say so.
+
+Prefer the terminal? Everything below works without the app.
+
+## See it work
+
+<p align="center"><img src="assets/demo.gif" alt="A 28-second tour: a codeword passes from Codex to Claude, the two agents plan blind and beat either one alone, and the guard blocks rm -rf ~" width="100%" /></p>
+
+<sub>A codeword told to Codex by voice reaches Claude a minute later without any file being read, the two agents plan blind and beat either one alone (that room now lives in the ECX desktop app), and the guard blocks <code>rm -rf ~</code>.</sub>
 
 ## With the app or without
 
 | | This repo on its own | Adds with the [ECX desktop app](https://github.com/saksham10arora-dotcom/ecx-releases/releases/latest) |
 |---|---|---|
 | Setup | `./install.sh`, with a dry run first | A setup wizard: open an existing folder or create a new one |
-| Memory | A vault and shared memory for Claude Code and Codex; every other agent through its `--with-<agent>` flag | An optimize step that pins a curated set of skills |
+| Memory | A vault and shared memory for Claude Code and Codex; every other agent through its `--with-<agent>` flag | Every note on one screen, with who wrote it, and an optimize step that pins a curated set of skills |
 | Safety | The danger guard on every Bash command in Claude Code | |
-| Agents together | Agent mail between any of them | The multi-agent room: Claude, Codex and Antigravity draft blind, object with evidence and verify each other read-only |
+| Agents together | Agent mail between any of them, with a readable log | The Agent Room: Claude, Codex, Antigravity and OpenCode draft blind, object with evidence and verify each other read-only |
 | Extras | Vault search with qmd (`--with-search`), memory MCP server (`--with-mcp`), phone vault (`--with-phone`), 10 core skills, `ecx doctor`, uninstall | |
 
 Everything in the left column is free, local and in this repo. The app is optional.
 
 ## Install in 30 seconds
-
-**The desktop app**, for Mac, Windows and Linux: [download it here](https://github.com/saksham10arora-dotcom/ecx-releases/releases/latest). It finds your agents and sets them up with you.
 
 **In Claude Code**, one line. The danger guard is on right away; then type `/ecx:setup` and it installs the rest with you:
 
@@ -280,6 +321,8 @@ The default packs are trimmed: every skill's description is loaded into each ses
 ## FAQ
 
 **Is my data sent anywhere?** Memory, hooks, agent-sync and the guard run entirely on your machine. Phone mode pushes only to a GitHub repo you own (keep it private). The install count is off unless you say yes (or pass `--count-install`): it downloads one tiny file from this repo's GitHub releases, once per machine, and GitHub's download counter is the count. See [PRIVACY.md](PRIVACY.md).
+
+**Is the app open source?** The engine in this repo is, under MIT, and it works without the app. The app is a free download built on [T3 Code](https://github.com/pingdotgg/t3code) (MIT).
 
 **Do I need Codex?** No. Claude Code alone gets the danger guard, tests before done, memory at every session start, the skills and phone access. A second agent adds the shared memory between agents and agent mail.
 
