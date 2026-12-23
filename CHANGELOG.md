@@ -4,6 +4,9 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 
 ## Unreleased
 
+### Security
+- Windows: the watchdog starts Codex only from `PATH`. `watchdog check` run in a project folder could start a `codex.exe` from that folder [#241].
+
 ### Added
 - The watchdog notices when Claude or Codex is out of usage. It stops waking that agent, tells the other agent once by mail and pings you once, then tries again after 30 minutes [#220].
 

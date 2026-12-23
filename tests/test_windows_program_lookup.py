@@ -55,6 +55,25 @@ class ProgramsInTheProjectFolder(unittest.TestCase):
         r = run_in(self.project, "-c", "import subprocess; subprocess.run(['git', '--version'], check=True)")
         self.assertNotEqual(r.returncode, 0, "Windows ran the real git, so the tests below would prove nothing")
 
+    def test_watchdog_takes_codex_from_path_only(self):
+        wake = os.path.join(ROOT, "agent-sync", "wake.py")
+        code = textwrap.dedent(f"""
+            import importlib.util, os, sys
+            spec = importlib.util.spec_from_file_location("wake", {wake!r})
+            wake = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(wake)
+            for path in sys.argv[1:]:
+                os.environ["PATH"] = path
+                print(wake._codex_bin())
+        """)
+        entry = os.path.join("node_modules", "@openai", "codex", "bin")
+        os.makedirs(os.path.join(self.project, entry))
+        for name in ("codex.exe", "codex.cmd", "node.exe", os.path.join(entry, "codex.js")):
+            open(os.path.join(self.project, name), "w").close()
+        real = folder_with("codex.exe")
+        r = run_in(self.project, "-c", code, ".", real)
+        self.assertEqual(r.stdout.splitlines(), ["None", os.path.join(real, "codex.exe")], r.stderr[-2000:])
+
     def test_stop_hook_runs_the_real_git(self):
         r = run_in(self.project, "-c", textwrap.dedent(f"""
             import importlib.util
