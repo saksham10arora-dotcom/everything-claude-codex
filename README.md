@@ -31,7 +31,7 @@ It is not a skills pack. It runs alongside packs like Superpowers.
 
 ## With the app or without
 
-| | This repo on its own | Adds with the ECX desktop app (coming soon) |
+| | This repo on its own | Adds with the [ECX desktop app](https://github.com/saksham10arora-dotcom/ecx-releases/releases/latest) |
 |---|---|---|
 | Setup | `./install.sh`, with a dry run first | A setup wizard: open an existing folder or create a new one |
 | Memory | A vault and shared memory for Claude Code and Codex; every other agent through its `--with-<agent>` flag | An optimize step that pins a curated set of skills |
@@ -42,6 +42,8 @@ It is not a skills pack. It runs alongside packs like Superpowers.
 Everything in the left column is free, local and in this repo. The app is optional.
 
 ## Install in 30 seconds
+
+**The desktop app**, for Mac, Windows and Linux: [download it here](https://github.com/saksham10arora-dotcom/ecx-releases/releases/latest). It finds your agents and sets them up with you.
 
 **In Claude Code**, one line. The danger guard is on right away; then type `/ecx:setup` and it installs the rest with you:
 

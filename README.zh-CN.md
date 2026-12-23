@@ -31,7 +31,7 @@
 
 ## 用不用桌面应用
 
-| | 仅使用本仓库 | ECX 桌面应用（即将推出）额外提供 |
+| | 仅使用本仓库 | [ECX 桌面应用](https://github.com/saksham10arora-dotcom/ecx-releases/releases/latest)额外提供 |
 |---|---|---|
 | 安装 | `./install.sh`，先做一次 dry run | 安装向导：打开已有目录或新建一个 |
 | 记忆 | vault 与 Claude Code、Codex 共享的记忆；其他 Agent 通过各自的 `--with-<agent>` 参数接入 | 优化步骤：固定一组精选 skills |
@@ -42,6 +42,8 @@
 左列的全部功能都免费、在本地运行，并且都在本仓库中。桌面应用是可选的。
 
 ## 30 秒安装
+
+**桌面应用**，支持 Mac、Windows 和 Linux：[点此下载](https://github.com/saksham10arora-dotcom/ecx-releases/releases/latest)。它会找到你的 Agent，并和你一起完成设置。
 
 **在 Claude Code 中**，仅需一行。高危命令防护立即可用，随后输入 `/ecx:setup`，它会引导你完成其余部分的安装：
 

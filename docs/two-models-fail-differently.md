@@ -32,4 +32,4 @@ Six issues with one run each is a first signal, not proof.
 1. **Don't pick one agent per project.** Pick per task, and when a task is hard, use both.
 2. **Let the second agent review, not repeat.** A second run of the same model tends to make the same mistake; a model from another lab is more likely to see it. See [Cross-model review](cross-model-review.md) for prompts that work.
 3. **Hand off with context, not from zero.** With ECX installed, each agent already sees the other's newest messages, so "Codex, check what Claude just changed" works without pasting anything. See [Your first handoff](first-handoff.md).
-4. **For the hardest tasks, run them together.** Ask each for a plan blind, then have each critique the other's, as in [Cross-model review](cross-model-review.md). The room in the ECX desktop app (coming soon) will run this for you.
+4. **For the hardest tasks, run them together.** Ask each for a plan blind, then have each critique the other's, as in [Cross-model review](cross-model-review.md). The room in the [ECX desktop app](https://github.com/saksham10arora-dotcom/ecx-releases/releases/latest) runs this for you.
