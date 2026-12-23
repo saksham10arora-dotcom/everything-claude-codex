@@ -5,6 +5,7 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 ## Unreleased
 
 ### Security
+- macOS: the guard blocks `diskutil` commands that erase or repartition a disk (`eraseDisk`, `eraseVolume`, `partitionDisk`, `zeroDisk`, `secureErase`, `reformat`, `apfs deleteContainer`), and `dd` onto a raw `/dev/rdisk` device. They used to pass [#237].
 - Windows: the watchdog starts Codex only from `PATH`. `watchdog check` run in a project folder could start a `codex.exe` from that folder [#241].
 
 ### Added
