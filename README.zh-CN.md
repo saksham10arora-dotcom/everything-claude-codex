@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/hero.png" alt="ECX. One memory. Every AI." width="100%" />
+  <img src="assets/clips/hero.avif" alt="ECX：一份记忆，所有 AI 共用。Claude 把一张便签交给 ECX 电脑，其他每个 Agent 都收到一份。" width="100%" />
 </p>
 
 <p align="center">
@@ -68,9 +68,9 @@ ECX 现在有桌面应用了，支持 Mac、Windows 和 Linux。它会找到你�
 
 ## 演示
 
-<p align="center"><img src="assets/demo.gif" alt="28 秒演示：暗号从 Codex 传递到 Claude，两个 Agent 盲写计划并胜过单个 Agent，防护拦截 rm -rf ~" width="100%" /></p>
+<p align="center"><a href="https://ecxapp.vercel.app"><img src="assets/clips/story.avif" alt="你告诉 Claude：我们用 pnpm，不用 npm。再去问 Codex，它只能猜 npm。有了 ECX，它们共用一份记忆，告诉一个，全都知道。" width="100%" /></a></p>
 
-<sub>通过语音告诉 Codex 的暗号，一分钟后 Claude 无需读取任何文件便能知晓；两个 Agent 盲写计划，表现胜过单个 Agent（这个协作空间现已移至 ECX 桌面应用）；防护拦截 <code>rm -rf ~</code>。</sub>
+<sub>告诉一个 Agent，再去问另一个。21 秒看懂 ECX，完整影片在<a href="https://ecxapp.vercel.app">官网</a>。</sub>
 
 ## 用不用桌面应用
 
@@ -232,9 +232,13 @@ ecx/
 
 ### 2. agent-sync 与 agent mail
 
+<p align="center"><img src="assets/clips/mail.avif" alt="Claude 给 Codex 发邮件，Codex 被唤醒，读完后回信" width="100%" /></p>
+
 每条消息发出前，一个 hook 会把对方最新的对话内容交给 Claude Code 和 Codex，包括 Codex 的语音转写。完全本地运行，只有一个 Python 文件，仅依赖标准库。Agent 之间也可以直接互发邮件（`sync.py send`），你可以在 `agents/AGENT_CHAT.md` 中查看可读的记录。
 
 需要回复的消息会一直标记为待回复，直到对方在该线程中回复：`sync.py pending --me codex` 列出待回复的消息，待回复邮件会在每一轮中再次显示，直到被回复。`/ecx:watchdog`（或安装时加 `--with-wake`）会运行一个小型后台服务：邮件需要回复时，它把邮件送进对方已打开的会话（Claude Code 通过其内置收件箱，Codex 通过 `codex queue`），从而唤醒对方作答。它先等 30 秒，让一串邮件只唤醒一次；之后每次唤醒后分别再等 2、6、18 分钟提醒，最后一次提醒 18 分钟后仍无回复才通知你（共约 45 分钟）（系统通知，配置了机器人时还有 Telegram）。你在 2 分钟内输入过的会话不会被唤醒，一个线程在你不参与时最多唤醒 8 次，`--no-reply` 邮件从不唤醒任何人。
+
+<p align="center"><img src="assets/clips/new-ai.avif" alt="新来的 AI 一到就知道：我们这里用 pnpm" width="100%" /></p>
 
 **其他 Agent 都通过桥接接入**（`agent-sync/ecx_bridge.py`），桥接会把 Claude Code 和 Codex 的最新对话以及该 Agent 自己的邮件交给它：
 
@@ -251,18 +255,22 @@ Google 已于 2026 年 6 月 18 日停用 Gemini CLI，因此 ECX 不再桥接�
 
 ### 3. 高危命令防护与自检 hooks
 
+<p align="center"><img src="assets/clips/guard.avif" alt="一条会清空家目录的命令冲过来，撞上写着 NOPE 的墙，碎了一地。已拦截。" width="100%" /></p>
+
 - **高危命令防护：** 拦截 `rm -rf ~`、磁盘格式化和 fork 炸弹；在强推、`reset --hard`、`DROP TABLE`、丢弃未提交的改动以及云端或数据库清除操作之前先询问你。
 - **完成前测试：** 当 Claude Code 或 Codex 准备结束时，先运行你的测试。测试失败时，Agent 会带着失败输出被送回去继续修复。只有在有改动时才运行，能自动识别 npm、pytest、unittest、cargo、go 和 make 测试，重试 3 次后放弃。可以在每个仓库的 `.ecx/test-command` 中设置命令（或 `off`）。在你于该仓库运行一次 `ecx trust` 之前，它绝不会运行仓库的测试；命令变化时会再次询问。
 - **MCP 健康检查：** 当某个服务器的依赖已经宕机时拒绝调用它，并告诉你如何修复，而不是让它返回空结果。
 - **doctor：** 检查每个部件。用 `ecx doctor` 运行（脚本可用 `--json`）。它也会在每次 Claude Code 和 Codex 会话启动时运行：一切正常时保持安静，出现问题时给出简短警告和修复方法。
 
-<p align="center"><img src="assets/doctor.png" alt="ECX doctor 输出：所有检查均通过" width="70%" /></p>
+<p align="center"><img src="assets/doctor.webp" alt="ECX doctor 输出：16 项检查全部通过" width="100%" /></p>
 
 ### 4. 通过 MCP 访问记忆
 
 运行 `./install.sh --vault ~/vault --with-mcp` 并重启你的 MCP 客户端。安装程序会在 macOS 和 Windows 上把 `ecx-memory` 添加到 Cursor、Windsurf 和 Claude Desktop。已有的服务器条目会保留，配置文件会被备份。这个本地服务器可以读取 hot 和最近的笔记、搜索 Markdown、读取 Claude Code 和 Codex 的最近片段，并发送 agent mail。请只在你信任的客户端中启用它。对同一 vault 卸载时会移除这些条目。
 
 ### 5. 手机 vault：合上笔记本也能用
+
+<p align="center"><img src="assets/clips/phone.avif" alt="在手机上问：npm 还是 pnpm？答案是 pnpm，来自 Claude 保存的便签" width="100%" /></p>
 
 使用 `--with-phone` 后，每次回复后你的笔记和一份记忆副本都会同步到你的 GitHub 私有仓库。在手机上，Claude（Claude app）和 Codex（ChatGPT app）在云端操作这个仓库。说一句 “I met Adi, he's at X”：一条笔记会落入 `inbox/`，GitHub Action 会合并它，下次你打开笔记本时 Claude 会把它归档。
 
@@ -302,9 +310,7 @@ Claude app 会自动读取仓库的 CLAUDE.md，无需额外的一句话。Claud
 - **在日常工作中很少打扰你：** 回放 6 个月日常使用中的 24,865 条命令，仅对 2.8% 弹出确认，97.1% 直接放行。运行 `python3 bench/guard/history.py` 可回放你自己的命令。
 - **协作空间的早期证据：** 在 [SWE-bench Verified](https://www.swebench.com/) 中最难的 6 个 issue 上，经官方评测环境评分，Claude Code 与 Codex 结对解决了 3 个，而各自单独只解决 2 个。两者各自解决的是不同的两个，结对后两个都保住了。6 个 issue、每个只跑一次，只是初步信号，不是结论。（[详情](bench/duo/RESULTS.md)，[解读](docs/two-models-fail-differently.md)）
 
-| | Claude Code 单独 | Codex 单独 | 两者结对 |
-|---|---|---|---|
-| 解决的高难度 SWE-bench issue | 2/6 | 2/6 | **3/6** |
+<p align="center"><img src="assets/results.webp" alt="6 个高难度 SWE-bench Verified issue：Claude Code 单独解决 2 个，Codex 单独解决 2 个，两者结对解决 3 个。" width="100%" /></p>
 
 ## 指南
 

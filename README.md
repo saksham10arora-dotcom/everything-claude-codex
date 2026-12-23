@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/hero.png" alt="ECX. One memory. Every AI." width="100%" />
+  <img src="assets/clips/hero.avif" alt="ECX. One memory. Every AI. Claude hands a note to the ECX computer and every other agent gets a copy." width="100%" />
 </p>
 
 <p align="center">
@@ -68,9 +68,9 @@ Prefer the terminal? Everything below works without the app.
 
 ## See it work
 
-<p align="center"><img src="assets/demo.gif" alt="A 28-second tour: a codeword passes from Codex to Claude, the two agents plan blind and beat either one alone, and the guard blocks rm -rf ~" width="100%" /></p>
+<p align="center"><a href="https://ecxapp.vercel.app"><img src="assets/clips/story.avif" alt="You tell Claude: we use pnpm, not npm. Then you ask Codex, and it guesses npm. With ECX they share one memory, so you tell one and they all know." width="100%" /></a></p>
 
-<sub>A codeword told to Codex by voice reaches Claude a minute later without any file being read, the two agents plan blind and beat either one alone (that room now lives in the ECX desktop app), and the guard blocks <code>rm -rf ~</code>.</sub>
+<sub>Tell one agent something. Ask another. This is ECX in 21 seconds, and the full film is on <a href="https://ecxapp.vercel.app">the website</a>.</sub>
 
 ## With the app or without
 
@@ -234,9 +234,13 @@ ecx/
 
 ### 2. agent-sync and agent mail
 
+<p align="center"><img src="assets/clips/mail.avif" alt="Claude mails Codex, Codex wakes up, reads it and mails back" width="100%" /></p>
+
 Before every message, a hook hands Claude Code and Codex the newest lines of each other's chats, Codex voice transcripts included. Local, one Python file, standard library only. Agents can also mail each other directly (`sync.py send`), and you get a readable log in `agents/AGENT_CHAT.md`.
 
 A message that asks for a reply stays owed until the other agent answers on its thread: `sync.py pending --me codex` lists what is owed, and owed mail is shown again on every turn until it is answered. `/ecx:watchdog` (or `--with-wake` at install) runs a small background service that wakes the other agent when mail needs its reply: it delivers the mail into the open Claude Code session through its built-in inbox, and into Codex with `codex queue`. It waits 30 seconds so a burst of mail costs one wake, nudges again 2, 6 and 18 minutes after each wake, and pings you only if there is still no answer 18 minutes after the last one (about 45 minutes in all) (notification and, if you set up a bot, Telegram). It never wakes a chat you typed in during the last 2 minutes, stops a thread after 8 wakes without you, wakes one agent at most 10 times an hour, prefers the chat that started the thread, and never wakes anyone for `--no-reply` mail.
+
+<p align="center"><img src="assets/clips/new-ai.avif" alt="A new AI arrives and already knows: we use pnpm here" width="100%" /></p>
 
 **Every other agent joins through a bridge** (`agent-sync/ecx_bridge.py`), which hands it the newest Claude Code and Codex turns plus its own agent mail:
 
@@ -253,18 +257,22 @@ Google retired Gemini CLI on 18 June 2026, so ECX no longer bridges it; use `--w
 
 ### 3. The danger guard and the self-checking hooks
 
+<p align="center"><img src="assets/clips/guard.avif" alt="A command that would wipe the home folder flies at it, hits a wall that says NOPE and breaks into pieces. Blocked." width="100%" /></p>
+
 - **Danger guard:** blocks `rm -rf ~`, disk formats and fork bombs; asks before force pushes, `reset --hard`, `DROP TABLE`, discarding uncommitted work, and cloud or database wipes.
 - **Tests before done:** when Claude Code or Codex tries to finish, your tests run first. If they fail, the agent is sent back with the failing output. It runs only when something changed, finds npm, pytest, unittest, cargo, go and make tests on its own, and gives up after 3 tries. Set the command per repo in `.ecx/test-command` (or `off`). It never runs a repo's tests until you run `ecx trust` in that repo, and asks again if the command changes.
 - **MCP health:** refuses to call a server whose dependency is down, and tells you the fix, instead of letting it return empty answers.
 - **doctor:** checks every part. Run it with `ecx doctor` (`--json` for scripts). It also runs at the start of every Claude Code and Codex session: silent when everything is healthy, a short warning with the fix when not.
 
-<p align="center"><img src="assets/doctor.png" alt="ECX doctor output: every check passing" width="70%" /></p>
+<p align="center"><img src="assets/doctor.webp" alt="ECX doctor output: 16 of 16 checks passed" width="100%" /></p>
 
 ### 4. Memory over MCP
 
 Run `./install.sh --vault ~/vault --with-mcp` and restart your MCP client. The installer adds `ecx-memory` to Cursor, Windsurf and Claude Desktop on macOS and Windows. Existing server entries are kept and settings files are backed up. The local server reads hot and recent notes, searches Markdown, reads recent Claude Code and Codex excerpts, and sends agent mail. Enable it only in clients you trust with those files. Uninstalling for the same vault removes its entries.
 
 ### 5. Phone vault: laptop shut, still works
+
+<p align="center"><img src="assets/clips/phone.avif" alt="On a phone: npm or pnpm? The answer comes back: pnpm, from the note Claude saved" width="100%" /></p>
 
 With `--with-phone`, your notes and a copy of your memory sync to your private GitHub repo after every reply. On your phone, Claude (Claude app) and Codex (ChatGPT app) work on that repo in the cloud. Say "I met Adi, he's at X": one note lands in `inbox/`, a GitHub Action merges it, and Claude files it next time you open your laptop.
 
@@ -304,9 +312,7 @@ The default packs are trimmed: every skill's description is loaded into each ses
 - **It stays quiet on real work:** replayed over 24,865 commands from six months of daily use, it asked on 2.8% and let 97.1% run with no prompt. Run `python3 bench/guard/history.py` to replay your own.
 - **Early evidence for the room:** on 6 of the hardest [SWE-bench Verified](https://www.swebench.com/) issues, graded by the official harness, Claude Code and Codex working as a pair solved 3, against 2 for each alone. Each alone solved a different pair; together they kept both. Six issues with one run each is a first signal, not proof. ([details](bench/duo/RESULTS.md), [what it means](docs/two-models-fail-differently.md))
 
-| | Claude Code alone | Codex alone | Both, as a pair |
-|---|---|---|---|
-| Hard SWE-bench issues resolved | 2/6 | 2/6 | **3/6** |
+<p align="center"><img src="assets/results.webp" alt="Six hard SWE-bench Verified issues. Claude Code alone solved 2 of 6, Codex alone solved 2 of 6, both as a pair solved 3 of 6." width="100%" /></p>
 
 ## Guides
 
