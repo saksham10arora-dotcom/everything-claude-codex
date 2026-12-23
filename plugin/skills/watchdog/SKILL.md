@@ -14,21 +14,22 @@ It waits 30 seconds first, so a burst of mail costs one wake. With no answer it 
 
 ## Steps
 
-1. Find ECX: from the plugin in Claude Code, from the skill link the installer made in Codex:
+1. Run the skill's script with `python3` (`python` on Windows, where `python3` only opens the Microsoft Store). The line is the same in bash and PowerShell:
 
    ```bash
-   R="${CLAUDE_PLUGIN_ROOT}"   # Claude Code fills this in; in Codex it is empty
-   if [ -n "$R" ]; then ECX="$(cd "$R/.." && pwd)"; else ECX="$(cd "$(dirname "$(readlink ~/.agents/skills/watchdog)")/../.." && pwd)"; fi
+   python3 "${CLAUDE_SKILL_DIR}/watchdog.py" on
    ```
 
-2. Run the command for what follows `/watchdog` with `python3` (`python` on Windows, where `python3` only opens the Microsoft Store):
+   In Codex, or anywhere `${CLAUDE_SKILL_DIR}` was not filled in, the script is `"$HOME/.agents/skills/watchdog/watchdog.py"`.
 
-   | Typed | Run |
+2. The word at the end depends on what the user typed:
+
+   | Typed | Word |
    |---|---|
-   | `/watchdog` or `/watchdog on` | `python3 "$ECX/agent-sync/sync.py" watchdog on` |
-   | `/watchdog off` | `python3 "$ECX/agent-sync/sync.py" watchdog off` |
-   | `/watchdog status` | `python3 "$ECX/agent-sync/sync.py" watchdog status` |
-   | `/watchdog test` | `python3 "$ECX/agent-sync/sync.py" watchdog test` (sends one ping) |
+   | `/watchdog` or `/watchdog on` | `on` |
+   | `/watchdog off` | `off` |
+   | `/watchdog status` | `status` |
+   | `/watchdog test` | `test` (sends one ping) |
 
 3. Reply in one or two plain lines with what the command printed: on or off, and who owes a reply. Windows uses a Task Scheduler job for the signed-in user. Linux needs notify-send for desktop alerts.
 
