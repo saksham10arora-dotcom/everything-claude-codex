@@ -76,7 +76,7 @@ shellcheck hooks/*.sh phone-vault/*.sh statusline/statusline.sh install.sh bin/e
 
 ## After you open a PR
 
-A maintainer reviews it. A PR is merged once CI passes and a maintainer has approved it. If a review asks for changes, push them to the same branch; there's no need to open a new PR.
+A [maintainer](MAINTAINERS.md) reviews it. A PR is merged once CI passes and a maintainer has approved it. If a review asks for changes, push them to the same branch; there's no need to open a new PR.
 
 ## Add a skill
 
