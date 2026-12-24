@@ -336,7 +336,11 @@ Claude app 会自动读取仓库的 CLAUDE.md，无需额外的一句话。Claud
 
 由 [@nerfsaksham](https://x.com/nerfsaksham) 构建，并已每天使用 6 个月。
 
-维护者：Saksham Arora ([@saksham10arora-dotcom](https://github.com/saksham10arora-dotcom)), Akshat Bhaskar ([@aksbhaskar](https://github.com/aksbhaskar))
+- **macOS 与桌面应用：** Saksham Arora ([@saksham10arora-dotcom](https://github.com/saksham10arora-dotcom))
+- **Windows：** Akshat Bhaskar ([@aksbhaskar](https://github.com/aksbhaskar))
+- **Linux：** Satyansh Gaur ([@Satyanshgaur](https://github.com/Satyanshgaur))
+
+各维护者的分工与联系方式：[MAINTAINERS.md](MAINTAINERS.md)。
 
 ## 贡献指南
 

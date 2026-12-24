@@ -339,7 +339,11 @@ The default packs are trimmed: every skill's description is loaded into each ses
 
 Built and used every day for 6 months by [@nerfsaksham](https://x.com/nerfsaksham).
 
-Maintainers: Saksham Arora ([@saksham10arora-dotcom](https://github.com/saksham10arora-dotcom)), Akshat Bhaskar ([@aksbhaskar](https://github.com/aksbhaskar))
+- **macOS and the app:** Saksham Arora ([@saksham10arora-dotcom](https://github.com/saksham10arora-dotcom))
+- **Windows:** Akshat Bhaskar ([@aksbhaskar](https://github.com/aksbhaskar))
+- **Linux:** Satyansh Gaur ([@Satyanshgaur](https://github.com/Satyanshgaur))
+
+What each of them does, and how to reach them: [MAINTAINERS.md](MAINTAINERS.md).
 
 ## Contributing
 
