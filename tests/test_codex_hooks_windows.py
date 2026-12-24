@@ -36,6 +36,12 @@ class CodexHooks(unittest.TestCase):
         return subprocess.run([sys.executable, SYNC, "install", self.project], env=self.env, check=True,
                               capture_output=True, text=True, encoding="utf-8").stdout
 
+    def install_vault(self):
+        vault = os.path.join(self.home, "vault")
+        subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "install.py"), "--vault", vault, "--name", "Ada",
+                        "--no-claude", "--with-phone"], env=self.env, check=True, capture_output=True)
+        return vault
+
     def test_the_project_hook_starts(self):
         self.install_project()
         [command] = self.commands(self.project, "UserPromptSubmit")
@@ -54,9 +60,7 @@ class CodexHooks(unittest.TestCase):
         self.assertIn("hooks.json: already installed", self.install_project())
 
     def test_phone_sync_finds_git_bash_when_only_gits_cmd_folder_is_on_path(self):
-        vault = os.path.join(self.home, "vault")
-        subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "install.py"), "--vault", vault, "--name", "Ada",
-                        "--no-claude", "--with-phone"], env=self.env, check=True, capture_output=True)
+        vault = self.install_vault()
         [command] = [c for c in self.commands(vault, "Stop") if "sync.sh" in c]
         # The same command with a harmless script in place of sync.sh, which would push.
         script, out = os.path.join(self.home, "say.sh"), os.path.join(self.home, "out.txt")
@@ -68,6 +72,29 @@ class CodexHooks(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         with open(out, encoding="utf-8") as f:
             self.assertEqual(f.read(), vault)
+
+    def test_an_update_replaces_the_vault_hooks_written_for_bash(self):
+        vault = self.install_vault()
+        path = os.path.join(vault, ".codex", "hooks.json")
+        with open(path, encoding="utf-8") as f:
+            new = json.load(f)["hooks"]
+
+        def bash(p):
+            return '"' + p.replace("\\", "\\\\") + '"'
+        # what ECX 2.0.0 wrote, with its time limits and a hook of your own next to it
+        doctor = f'ECX_VAULT={bash(vault)} python {bash(ROOT + "/scripts/doctor.py")} --vault {bash(vault)} --hook'
+        sync = f'(ECX_VAULT={bash(vault)} nohup bash {bash(ROOT + "/phone-vault/sync.sh")} >/dev/null 2>&1 &)'
+        own = {"hooks": [{"type": "command", "command": "echo mine", "timeout": 3}]}
+        old = {"SessionStart": [{"hooks": [{"type": "command", "command": doctor, "timeout": 15}], "matcher": "startup"}],
+               "Stop": [own, {"hooks": [{"type": "command", "command": sync, "timeout": 5}]}]}
+        for name, before in (("updated from 2.0.0", old),
+                             ("already doubled by an earlier update", {e: old[e] + new[e] for e in old})):
+            with self.subTest(name):
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump({"hooks": {**new, **before}}, f)
+                self.install_vault()
+                with open(path, encoding="utf-8") as f:
+                    self.assertEqual(json.load(f)["hooks"], {**new, "Stop": [own, *new["Stop"]]})
 
 
 if __name__ == "__main__":
