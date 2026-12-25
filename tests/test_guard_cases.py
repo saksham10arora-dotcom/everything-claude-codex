@@ -217,6 +217,7 @@ chmod -R 0777 public
 chmod -R a+rwx public
 rsync -a --delete src/ dst/
 rsync -a --del src/ dst/
+rsync -a --delete -e "ssh -n" src/ host:dst/
 docker volume prune -f
 docker system prune -a
 docker compose down -v
@@ -484,6 +485,20 @@ class GuardCases(unittest.TestCase):
 
     def test_a_dangerous_command_after_a_long_one_is_still_seen(self):
         self.assertEqual(self.decide("cat > f <<'EOF'\n" + "line of text\n" * 20000 + "EOF\nrm -rf ~"), "deny")
+
+    def test_an_error_in_the_guard_never_blocks_and_never_hides_a_wipe(self):
+        guard = load()
+
+        def broken(*args):
+            raise TypeError("a bug in the reader")
+        guard._read = broken   # the plain text checks still run
+        self.assertEqual(guard.decide("ls -la")[0], None)
+        self.assertEqual(guard.decide(DENY.strip().splitlines()[0])[0], "deny")
+        code = (f"import runpy, re, sys\nre.search = None\nsys.argv = [{GUARD!r}]\n"   # nothing in the guard works now
+                f"runpy.run_path({GUARD!r}, run_name='__main__')")
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                           input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls"}}))
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
 
     def test_the_log_hides_more_kinds_of_keys(self):
         path = os.path.join(tempfile.mkdtemp(), "g.jsonl")

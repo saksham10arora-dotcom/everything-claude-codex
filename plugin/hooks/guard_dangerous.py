@@ -37,7 +37,7 @@ ASK = [
     (r"\brm[ \t]+(-[^\s;&|]+[ \t]+)*-[a-zA-Z]*f[a-zA-Z]*[ \t]+([^\s;&|]+[ \t]+)*['\"]?(~|\$\{?HOME\}?)/",
      "deletes files in your home folder"),
     (r"\b(rmdir|rd)\s+/s\b|\bRemove-Item\b[^;\n]*-Recurse\b", "deletes a folder and everything in it"),
-    (r"\brsync\b(?![^;&|\n]*\s(--dry-run|-[a-zA-Z]*n[a-zA-Z]*)\b)[^;&|\n]*\s--del(ete)?", "deletes files at the destination that are not in the source"),
+    (r"\brsync\b(?![^;&|\n'\"]*\s(--dry-run|-[a-zA-Z]*n[a-zA-Z]*)\b)[^;&|\n]*\s--del(ete)?", "deletes files at the destination that are not in the source"),
     (r"\bgit\s+stash\s+(drop|clear)\b", "deletes stashed work"),
     (r"\brmtree\(\s*(os\.path\.expanduser\(\s*)?['\"](/|~/?)['\"]|\brmtree\(\s*(pathlib\.)?Path\.home\(\)\s*\)",
      "deletes your whole disk or home folder"),
@@ -601,7 +601,7 @@ def decide(cmd, cwd=None, dirty=None):
         cmd, found = _read(cmd)
         checks = [_check(*f[:4]) for f in found]
         cmd = "\n".join([cmd] + [" ".join(words) for _, words, _, _, only_text in found if not only_text])
-    except (ValueError, IndexError, RecursionError):   # a quote left open, or nested too deep: check it as plain text
+    except Exception:   # a quote left open, nested too deep or a bug above: check it as plain text
         checks = []
     denied = [why for rx, why in BLOCK if re.search(rx, cmd, re.I)] + [c[1] for c in checks if c and c[0] == "deny"]
     if denied:
