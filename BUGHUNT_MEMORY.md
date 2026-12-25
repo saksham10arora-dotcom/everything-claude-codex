@@ -4,7 +4,7 @@ Branch `fix/launch-memory-guard-bughunt`, 25 to 26 Dec 2026. Nothing is pushed.
 
 Full suite at `4d5d5fc`: 590 tests run, 0 failed, 20 skipped (Python 3.13). `ruff check .` passes. The new test files for memory, agent-sync, guard and status line also passed on Python 3.9.6 while they were being written. `shellcheck` is not installed here, so the shell scripts were not linted.
 
-Every fixed bug had a test that failed first, except where the table says otherwise.
+Run against the old code, 36 of the 57 tests in the six test files fail, covering every row below except 2, which only shows once bug 1 is fixed (seen failing at that point), and the parts the table marks as not reproduced or not tested.
 
 ## Fixed, worst first
 
