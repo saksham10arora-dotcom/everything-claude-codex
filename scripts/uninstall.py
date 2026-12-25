@@ -84,8 +84,10 @@ SCRIPT_RX = re.compile(r"[\\/](" + "|".join(SCRIPT_DIRS) + r")[\\/]([^\\/\"' ]+)
 
 
 def is_ecx_command(command):
-    """True for a hook command that runs one of ECX's scripts, wherever ECX was installed from."""
-    return any(f"{m.group(1)}/{m.group(2)}" in SCRIPTS for m in SCRIPT_RX.finditer(command or ""))
+    """True for a hook command that runs one of ECX's scripts, wherever ECX was installed from. Your own
+    script with the same name in another folder is not one."""
+    return any(f"{m.group(1)}/{m.group(2)}" in SCRIPTS and ecx_legacy.in_ecx(command, m.start())
+               for m in SCRIPT_RX.finditer(command or ""))
 
 
 def is_phone_sync(command):
@@ -129,7 +131,7 @@ def strip_other(cfg):
     """Remove the status line and env values ECX added. Returns a list of what went."""
     gone = []
     line = cfg.get("statusLine")
-    if isinstance(line, dict) and "statusline/statusline.sh" in str(line.get("command", "")).replace("\\", "/"):
+    if isinstance(line, dict) and is_ecx_command(str(line.get("command") or "")):
         del cfg["statusLine"]
         gone.append("status line")
     env = cfg.get("env")

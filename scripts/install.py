@@ -184,7 +184,9 @@ def script_key(command):
     """What an ECX hook runs, without the Python or ECX path in front of it: a re-run after a
     Python upgrade, or with ECX in a new folder, then finds the hook it added before."""
     m = ECX_SCRIPT.search(command or "")
-    return (m.group(1), m.group(2), m.group(3).strip().rstrip(")").replace(" &", "").strip()) if m else None
+    if not m or not ecx_legacy.in_ecx(command, m.start()):   # your own script can have the same name
+        return None
+    return m.group(1), m.group(2), m.group(3).strip().rstrip(")").replace(" &", "").strip()
 
 
 def add_hooks(cfg, event, command, matcher=None, timeout=10):

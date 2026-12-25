@@ -13,7 +13,7 @@ import re
 import shlex
 import sys
 
-# A hook command that mentions any of these runs a script ECX no longer has.
+# A hook command that runs one of these from an ECX checkout runs a script ECX no longer has.
 RETIRED_HOOK_MARKERS = ("ai_tell_guard", "inbox_nudge.sh", "archive_now.sh", "auto_allow_reads.py",
                         "tracker_staleness", "ecx_search", "vault-search")
 
@@ -37,8 +37,30 @@ CRON_SCRIPTS = ("vault-search/ingest.py", "vault-search/lightrag_ingest.py",
                 "vault-search/multimodal_ingest.py", "jobs/tracker_staleness.py")
 
 
+def in_ecx(command, start):
+    """Whether the script path in a hook command is in an ECX checkout. start is where the slash before hooks/,
+    statusline/, ... is. Your own ~/.claude/hooks/notify_done.py has the name of an ECX script and is still yours.
+    ECX writes full paths, so a relative one or one with a variable is yours too. A checkout that was moved or
+    deleted can't be looked at: a path into a folder that is gone counts as ECX's."""
+    word, quote = "", ""
+    for escaped, c in re.findall(r'[\\`](["\\$`])|(.)', command[:start], re.S):   # the shell word the path is in
+        if escaped or (quote and c != quote):
+            word += escaped or c
+        elif quote or c in "\"'":
+            quote = "" if quote else c
+        else:
+            word = "" if c.isspace() else word + c
+    bare = re.sub(r"^~(?=[\\/]|$)", lambda m: os.path.expanduser("~"), (word.split() or [""])[-1])
+    roots = [r for r in (word, bare) if re.match(r"[\\/]|[A-Za-z]:[\\/]", r)]   # bare: bash -c 'python3 /x/hooks/...'
+    if any(os.path.isdir(r) for r in roots):
+        return any(os.path.isfile(os.path.join(r, "agent-sync", "sync.py")) for r in roots)
+    return bool(roots)
+
+
 def is_retired_command(command):
-    return isinstance(command, str) and any(m in command for m in RETIRED_HOOK_MARKERS)
+    return isinstance(command, str) and any(
+        in_ecx(command, m.start()) for m in re.finditer(r"[\\/](?:(?:hooks|scripts|jobs)[\\/][^\\/\"' ]+|vault-search[\\/])", command)
+        if any(marker in m.group() for marker in RETIRED_HOOK_MARKERS))
 
 
 def _drop(entries):
