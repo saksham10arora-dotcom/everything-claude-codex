@@ -86,8 +86,8 @@ SCRIPT_RX = re.compile(r"[\\/](" + "|".join(SCRIPT_DIRS) + r")[\\/]([^\\/\"' ]+)
 def is_ecx_command(command):
     """True for a hook command that runs one of ECX's scripts, wherever ECX was installed from. Your own
     script with the same name in another folder is not one."""
-    return any(f"{m.group(1)}/{m.group(2)}" in SCRIPTS and ecx_legacy.in_ecx(command, m.start())
-               for m in SCRIPT_RX.finditer(command or ""))
+    return isinstance(command, str) and any(f"{m.group(1)}/{m.group(2)}" in SCRIPTS and ecx_legacy.in_ecx(command, m.start())
+               for m in SCRIPT_RX.finditer(command))
 
 
 def is_phone_sync(command):
@@ -110,7 +110,8 @@ def strip_hooks(cfg, match=None):
         kept_groups = []
         before = removed
         for g in hooks[event]:
-            entries = g.get("hooks", []) if isinstance(g, dict) else []
+            entries = g.get("hooks") if isinstance(g, dict) else None
+            entries = entries if isinstance(entries, list) else []
             kept = [h for h in entries if not (isinstance(h, dict) and match(h.get("command")))]
             removed += len(entries) - len(kept)
             if kept:
@@ -208,7 +209,7 @@ def restore_empty(cfg, path):
     for key, value in before.items():
         if isinstance(value, dict) and key not in cfg and all(v in ({}, []) for v in value.values()):
             cfg[key] = value                       # also {} itself, or {"Stop": []}
-        elif value == [] and key not in cfg:
+        elif (value == [] or key == "version") and key not in cfg:   # version: strip_cursor drops Cursor's with the rest
             cfg[key] = value
         elif isinstance(value, dict) and isinstance(cfg.get(key), dict):
             for sub, inner in value.items():
@@ -248,6 +249,9 @@ def clean_file(path, strip=strip_claude):
         return
     if DRY:
         say("~", f"would take out of {short(path)}: {what}")
+        return
+    if not os.access(path, os.W_OK):
+        say("x", f"can't write to {short(path)}, left as is. Remove the ECX entries by hand: {what}")
         return
     with open(path, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)

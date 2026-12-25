@@ -142,16 +142,37 @@ def load_json(path):
         return json.load(f)
 
 
+def odd_shape(cfg):
+    """What in a settings file's hooks or env has a type ECX can't add to, or None."""
+    if not isinstance(cfg, dict):
+        return "it should be a JSON object: { ... }"
+    for key in ("hooks", "env", "ecx-session-start"):
+        if not isinstance(cfg.get(key, {}), dict):
+            return f'"{key}" should be an object: {{ ... }}'
+    for event, groups in {**cfg.get("hooks", {}), **cfg.get("ecx-session-start", {})}.items():
+        if not (isinstance(groups, list) and all(isinstance(g, dict) and isinstance(g.get("hooks", []), list) for g in groups)
+                and all(isinstance(h, dict) and isinstance(h.get("command", ""), str)
+                        for g in groups for h in [g] + g.get("hooks", []))):
+            return f'"{event}" should be a list of hooks: [ ... ]'
+    return None
+
+
 def check_json_files(paths):
-    """Stop before changing anything if a settings file ECX merges into isn't valid JSON."""
+    """Stop before changing anything if ECX can't merge into a settings file."""
     bad = []
     for path in paths:
         try:
-            load_json(path)
+            why = odd_shape(load_json(path))
         except ValueError as e:
-            bad.append(f"{path.replace(HOME, '~')} ({e})")
+            why = e
+        except OSError as e:
+            why = e.strerror
+        if not why and os.path.exists(path) and not os.access(path, os.W_OK):
+            why = "you can't write to it"
+        if why:
+            bad.append(f"{path.replace(HOME, '~')} ({why})")
     if bad:
-        print("\nECX didn't change anything: these settings files aren't valid JSON, so it can't merge into them safely:")
+        print("\nECX didn't change anything: these settings files aren't valid JSON it can safely add to:")
         for b in bad:
             print(f"  x {b}")
         print("Fix them (or move them aside), then run the installer again.\n")
@@ -674,7 +695,9 @@ def main():
         if "ecx-memory" in servers and not ecx_mcp.is_ours(servers["ecx-memory"], ECX, vault):
             ap.error(f"{path} already defines a different ecx-memory server")
         mcp_configs[path] = cfg
-    check_json_files([gpath, vpath, cpath, cgpath, cfgp])
+    apath = os.path.join(HOME, ".gemini", "config", "hooks.json")
+    upath = os.path.join(HOME, ".cursor", "hooks.json")
+    check_json_files([gpath, vpath, cpath, cgpath, cfgp] + [apath] * a.with_agy + [upath] * a.with_cursor)
 
     bridge_paths = ecx_bridges.paths(HOME)
     bridge_specs = ecx_bridges.specs(ECX, PY, vault)
@@ -829,7 +852,6 @@ def main():
         # reads the name and vault from ~/.agent-sync/config.json instead.
         bridge = command_line(PY, os.path.join(ECX, "agent-sync", "ecx_bridge.py"))
     if a.with_agy:
-        apath = os.path.join(HOME, ".gemini", "config", "hooks.json")
         ag = load_json(apath)
         block = ag.setdefault("ecx-session-start", {}).setdefault("SessionStart", [])
         block[:] = [x for x in block if "ecx_bridge.py" not in str(x.get("command", ""))]
@@ -837,7 +859,6 @@ def main():
         save_json(apath, ag)
         say("+", "Antigravity: session-start hook in ~/.gemini/config/hooks.json (mail name: agy)")
     if a.with_cursor:
-        upath = os.path.join(HOME, ".cursor", "hooks.json")
         cu = load_json(upath)
         cu.setdefault("version", 1)
         block = cu.setdefault("hooks", {}).setdefault("sessionStart", [])
