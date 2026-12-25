@@ -34,10 +34,18 @@ import signal
 import subprocess
 import sys
 
+def _number(name, default):
+    """A number from the environment; a typo there must not stop the hook."""
+    try:
+        return int(os.environ.get(name) or default)
+    except ValueError:
+        return default
+
+
 STATE = os.path.expanduser("~/.ecx/state/tests-before-done.json")
 TRUST = os.path.expanduser("~/.ecx/trusted.json")
-MAX_TRIES = int(os.environ.get("ECX_TEST_MAX_TRIES", "3"))
-TIMEOUT = int(os.environ.get("ECX_TEST_TIMEOUT", "300"))
+MAX_TRIES = _number("ECX_TEST_MAX_TRIES", 3)
+TIMEOUT = _number("ECX_TEST_TIMEOUT", 300)
 TAIL = 40                                      # lines of test output handed back to the agent
 PYTHON = "python" if os.name == "nt" else "python3"  # python3 is the Microsoft Store placeholder on Windows
 CACHE_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "node_modules",
@@ -68,12 +76,13 @@ def toplevel(cwd):
 def fingerprint(root):
     """Hash of what the agent could have changed. Returns (hash, anything_uncommitted)."""
     h = hashlib.sha256(git(root, "rev-parse", "HEAD") + git(root, "diff", "HEAD"))
-    untracked = git(root, "ls-files", "--others", "--exclude-standard").decode(errors="replace").splitlines()
+    # -z: without it git writes a non-English name as "\\340\\244...", which is no file, so edits to it went unseen
+    untracked = [os.fsdecode(p) for p in git(root, "ls-files", "-z", "--others", "--exclude-standard").split(b"\0") if p]
     untracked = [p for p in untracked if not CACHE_DIRS & set(p.split("/")[:-1])][:5000]
     for p in untracked:                        # name, size and mtime catch edits to new files
         try:
             st = os.stat(os.path.join(root, p))
-            h.update(f"{p}:{st.st_size}:{st.st_mtime_ns}\n".encode())
+            h.update(f"{p}:{st.st_size}:{st.st_mtime_ns}\n".encode("utf-8", "surrogateescape"))
         except OSError:
             pass
     dirty = bool(untracked) or bool(git(root, "status", "--porcelain", "--untracked-files=no").strip())

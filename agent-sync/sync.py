@@ -24,11 +24,19 @@ import sys
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
+def _number(name, default):
+    """A number from the environment; a typo there must not stop the hook."""
+    try:
+        return int(os.environ.get(name) or default)
+    except ValueError:
+        return default
+
+
 HOME = os.path.expanduser("~")
 STATE_DIR = os.environ.get("AGENT_SYNC_DIR") or os.path.join(HOME, ".agent-sync")
 MAIL = os.path.join(STATE_DIR, "mail.jsonl")         # append-only agent-to-agent messages
 CONFIG = os.path.join(STATE_DIR, "config.json")      # {"chat_md": "<markdown file the user reads>"}
-SEND_LIMIT_PER_HOUR = int(os.environ.get("AGENT_SYNC_SEND_LIMIT", "30"))  # per agent; stops endless ping-pong; 0 = no limit
+SEND_LIMIT_PER_HOUR = _number("AGENT_SYNC_SEND_LIMIT", 30)  # per agent; stops endless ping-pong; 0 = no limit
 AGENT_NAMES = {"claude": "Claude", "codex": "Codex"}
 USER_NAME = os.environ.get("AGENT_SYNC_USER", "the user")
 CLAUDE_GLOB = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(HOME, ".claude"), "projects/*/*.jsonl")
