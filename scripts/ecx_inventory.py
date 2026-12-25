@@ -1,9 +1,22 @@
 """Recognize local integrations without running, registering or adopting them."""
+import json
 import os
 import re
 import shlex
 import shutil
+import sys
 from pathlib import Path
+
+
+def last_install(home):
+    """The vault and name of the newest install (install.py keeps them in ~/.agent-sync/config.json)."""
+    try:
+        with open(os.path.join(home, ".agent-sync", "config.json"), encoding="utf-8") as f:
+            cfg = json.load(f)
+    except (OSError, ValueError):
+        cfg = None
+    cfg = cfg if isinstance(cfg, dict) else {}
+    return tuple(v if isinstance(v, str) else "" for v in (cfg.get("vault"), cfg.get("user")))
 
 
 def executable(command):
@@ -69,3 +82,7 @@ def existing_search(cfg):
         if path.is_absolute() and path.name == script and path.is_file():
             found.append(key)
     return found
+
+
+if __name__ == "__main__":   # install.sh: ecx_inventory.py vault|name, for the answers it offers on a re-run
+    print(last_install(os.path.expanduser("~"))[sys.argv[1] == "name"])

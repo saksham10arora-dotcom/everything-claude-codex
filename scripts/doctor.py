@@ -109,7 +109,8 @@ def main():
         if hasattr(stream, "reconfigure"):  # None under pythonw
             stream.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--vault", default=os.environ.get("ECX_VAULT", os.path.join(HOME, "vault")))
+    ap.add_argument("--vault", default=os.environ.get("ECX_VAULT") or ecx_inventory.last_install(HOME)[0]
+                    or os.path.join(HOME, "vault"), help="default: the vault you installed ECX for")
     ap.add_argument("--hook", action="store_true", help="SessionStart mode: silent when healthy, a short warning when not")
     ap.add_argument("--json", action="store_true", help="Emit a JSON summary to stdout instead of human-readable text")
     a = ap.parse_args()

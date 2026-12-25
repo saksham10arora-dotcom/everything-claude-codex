@@ -24,9 +24,10 @@ import sys
 import urllib.request
 
 if __package__:
-    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd
+    from . import ecx_advanced, ecx_inventory, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd
 else:
     import ecx_advanced
+    import ecx_inventory
     import ecx_legacy
     import ecx_mcp
     import ecx_packs
@@ -203,11 +204,12 @@ ECX_SCRIPT = re.compile(r"[\\/](hooks|scripts|agent-sync|memory|phone-vault|stat
 
 def script_key(command):
     """What an ECX hook runs, without the Python or ECX path in front of it: a re-run after a
-    Python upgrade, or with ECX in a new folder, then finds the hook it added before."""
+    Python upgrade, or with ECX or the vault in a new folder, then finds the hook it added before."""
     m = ECX_SCRIPT.search(command or "")
     if not m or not ecx_legacy.in_ecx(command, m.start()):   # your own script can have the same name
         return None
-    return m.group(1), m.group(2), m.group(3).strip().rstrip(")").replace(" &", "").strip()
+    rest = re.sub(r'--vault ("(\\.|`.|[^"\\`])*"|\S+)', "--vault", m.group(3))   # the vault may have moved
+    return m.group(1), m.group(2), rest.strip().rstrip(")").replace(" &", "").strip()
 
 
 def add_hooks(cfg, event, command, matcher=None, timeout=10):
@@ -629,8 +631,11 @@ def setup_advanced(vault, mcp_path, vpath, images, env_prefix):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--vault", default=os.path.join(HOME, "vault"))
-    ap.add_argument("--name", default=os.environ.get("USER", "me"))
+    last_vault, last_name = ecx_inventory.last_install(HOME)
+    ap.add_argument("--vault", default=last_vault or os.path.join(HOME, "vault"),
+                    help="your notes folder (default: the one from your last install, or ~/vault)")
+    ap.add_argument("--name", default=last_name or os.environ.get("USER", "me"),
+                    help="your first name (default: the one from your last install)")
     ap.add_argument("--with-mcp", action="store_true", help="register the local ecx-memory server for Claude Desktop, Cursor and Windsurf")
     ap.add_argument("--with-phone", action="store_true", help="sync the vault to its GitHub remote after every reply")
     ap.add_argument("--with-wake", action="store_true",
@@ -912,7 +917,8 @@ def main():
     # agent mail renders to a markdown file you can read
     mkdir(os.path.join(HOME, ".agent-sync"))
     cfg = load_json(cfgp)
-    cfg.setdefault("chat_md", os.path.join(vault, "agents", "AGENT_CHAT.md"))
+    if cfg.get("chat_md") in (None, os.path.join(last_vault, "agents", "AGENT_CHAT.md")):   # a path you chose stays
+        cfg["chat_md"] = os.path.join(vault, "agents", "AGENT_CHAT.md")
     cfg.update({"user": a.name, "vault": vault})        # read by agent-sync/ecx_bridge.py
     save_json(cfgp, cfg)
 
@@ -973,7 +979,7 @@ def main():
     else:
         start = f"Open your agent in {vault} and ask it to read AGENTS.md"
     print(f"\nDone. {start}\n"
-          f"Check everything any time: {PYTHON} {ECX}/scripts/doctor.py --vault {vault}\n")
+          f"Check everything any time: {command_line(PYTHON, ECX + '/scripts/doctor.py', '--vault', vault)}\n")
 
 
 if __name__ == "__main__":

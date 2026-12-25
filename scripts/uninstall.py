@@ -28,14 +28,16 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import stat
 import subprocess
 
 if __package__:
-    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd, install
+    from . import ecx_advanced, ecx_inventory, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd, install
 else:
     import ecx_advanced
+    import ecx_inventory
     import ecx_legacy
     import ecx_mcp
     import ecx_packs
@@ -126,6 +128,16 @@ def strip_hooks(cfg, match=None):
     if not hooks and emptied:                      # a "hooks": {} the user already had stays
         del cfg["hooks"]
     return removed
+
+
+def hook_commands(path):
+    """Every hook command in a settings file. Nothing when it can't be read."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            hooks = json.load(f)["hooks"]
+        return [h.get("command") for groups in hooks.values() for g in groups for h in g["hooks"]]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
 
 
 def strip_other(cfg):
@@ -584,7 +596,8 @@ def remove_part(part, vault):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--vault", default=os.path.join(HOME, "vault"))
+    last = ecx_inventory.last_install(HOME)[0]
+    ap.add_argument("--vault", default=last or os.path.join(HOME, "vault"), help="default: the vault you installed ECX for")
     ap.add_argument("--dry-run", action="store_true",
                     help="print every change it would make, and change nothing")
     a = ap.parse_args()
@@ -619,6 +632,9 @@ def main():
     print("Skills")
     remove_skill_links()
     ecx_packs.remove_all(HOME, DRY, say)
+    if last and os.path.realpath(last) != vault and any(
+            is_ecx_command(c) for p in settings_paths(last)[2:] for c in hook_commands(p)):
+        say("!", f"ECX is still set up in {short(last)}: run ./install.sh --uninstall --vault {shlex.quote(last)}")
 
     if DRY:
         print("\nDry run finished. Nothing was changed. Re-run without --dry-run to apply.\n")
