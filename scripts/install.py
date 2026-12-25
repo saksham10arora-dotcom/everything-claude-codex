@@ -920,6 +920,9 @@ def main():
     if cfg.get("chat_md") in (None, os.path.join(last_vault, "agents", "AGENT_CHAT.md")):   # a path you chose stays
         cfg["chat_md"] = os.path.join(vault, "agents", "AGENT_CHAT.md")
     cfg.update({"user": a.name, "vault": vault})        # read by agent-sync/ecx_bridge.py
+    # for doctor: what this install left out on purpose. --core takes nothing out, so after a full install it isn't one.
+    full = any(name in json.dumps(load_json(p)) for p, name in ((gpath, "mcp_health.py"), (cgpath, "tests_before_done.py")))
+    cfg.update({"core": a.core and not full, "without": ["claude"] * a.no_claude + ["codex"] * a.no_codex})
     save_json(cfgp, cfg)
 
     if not a.with_wake:
@@ -979,7 +982,7 @@ def main():
     else:
         start = f"Open your agent in {vault} and ask it to read AGENTS.md"
     print(f"\nDone. {start}\n"
-          f"Check everything any time: {command_line(PYTHON, ECX + '/scripts/doctor.py', '--vault', vault)}\n")
+          f"Check everything any time: {ecx_inventory.pasteable(PYTHON, ECX + '/scripts/doctor.py', '--vault', vault)}\n")
 
 
 if __name__ == "__main__":

@@ -19,6 +19,13 @@ def last_install(home):
     return tuple(v if isinstance(v, str) else "" for v in (cfg.get("vault"), cfg.get("user")))
 
 
+def pasteable(*args):
+    """A command line to paste into a terminal. On Windows it works in Git Bash, PowerShell and cmd."""
+    if os.name == "nt":
+        return " ".join(a if re.fullmatch(r"[\w./:=-]+", a) else f'"{a}"' for a in args)
+    return " ".join(shlex.quote(a) for a in args)
+
+
 def executable(command):
     return isinstance(command, str) and bool(shutil.which(command))
 

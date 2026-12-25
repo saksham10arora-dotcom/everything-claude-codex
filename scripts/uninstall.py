@@ -28,7 +28,6 @@ import argparse
 import json
 import os
 import re
-import shlex
 import shutil
 import stat
 import subprocess
@@ -634,7 +633,8 @@ def main():
     ecx_packs.remove_all(HOME, DRY, say)
     if last and os.path.realpath(last) != vault and any(
             is_ecx_command(c) for p in settings_paths(last)[2:] for c in hook_commands(p)):
-        say("!", f"ECX is still set up in {short(last)}: run ./install.sh --uninstall --vault {shlex.quote(last)}")
+        say("!", f"ECX is still set up in {short(last)}: run "
+                 + ecx_inventory.pasteable(os.path.join(ECX, "install.sh"), "--uninstall", "--vault", last))
 
     if DRY:
         print("\nDry run finished. Nothing was changed. Re-run without --dry-run to apply.\n")

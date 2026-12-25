@@ -51,7 +51,10 @@ class Remembered(unittest.TestCase):
     def test_uninstall_of_another_folder_says_where_ecx_still_is(self):
         self.script("install.py", "--vault", self.vault, "--name", "Ada")
         out = self.script("uninstall.py", "--vault", os.path.join(self.home, "typo"))
-        self.assertIn(f"--uninstall --vault {shlex.quote(self.vault)}", out)
+        line = next(x for x in out.splitlines() if "ECX is still set up in" in x)
+        words = shlex.split(line.split(": run ")[1], posix=os.name != "nt")
+        self.assertEqual([w.strip('"') for w in words][1:], ["--uninstall", "--vault", self.vault])
+        self.assertTrue(os.path.isfile(words[0].strip('"')))
         self.assertNotIn("ECX is still set up in", self.script("uninstall.py", "--vault", self.vault))
 
     def test_a_rerun_keeps_your_vault_and_name(self):
