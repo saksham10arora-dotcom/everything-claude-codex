@@ -94,6 +94,24 @@ class StatusLineColour(unittest.TestCase):
         )
         self.assertEqual(out, "ctx [████░░░░░░] 42%  ·  ✉ 1 from Codex")
 
+    def test_names_who_the_mail_is_from(self):
+        cursor, codex = {"id": 1, "to": "claude", "from": "cursor"}, {"id": 2, "to": "claude", "from": "codex"}
+        self.assertTrue(run(no_color="1", mail=[cursor]).endswith("✉ 1 from Cursor"))
+        self.assertTrue(run(no_color="1", mail=[cursor, codex]).endswith("✉ 2 from other agents"))
+
+    def test_odd_input_prints_nothing_or_zero_and_never_fails(self):
+        zero = "ctx [░░░░░░░░░░] 0%"
+        for data, want in (("", ""), ("not json", ""), ("[]", ""), ("null", ""), ("{}", zero),
+                           ('{"context_window": null}', zero), ('{"context_window": {"used_percentage": null}}', zero),
+                           ('{"context_window": {"used_percentage": NaN}}', ""), ('{"context_window": 5}', ""),
+                           ('{"context_window": {"used_percentage": 1e999}}', ""),
+                           ('{\n  "context_window": {\n    "used_percentage": "7.9"\n  }\n}\n', zero.replace("0%", "7%"))):
+            with tempfile.TemporaryDirectory() as home:
+                env = {k: v for k, v in os.environ.items() if k != "AGENT_SYNC_DIR"}
+                env.update(HOME=home, USERPROFILE=home, NO_COLOR="1", COLUMNS="3")
+                r = subprocess.run([BASH, SCRIPT], input=data, capture_output=True, text=True, encoding="utf-8", env=env)
+            self.assertEqual((r.returncode, r.stdout, r.stderr), (0, want, ""), data)
+
 
 if __name__ == "__main__":
     unittest.main()
