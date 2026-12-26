@@ -281,6 +281,33 @@ class TestsBeforeDone(unittest.TestCase):
         self.assertEqual(second, {})
         self.assertEqual(self.run_count(), 1)
 
+    def test_quoted_operator_in_discovery_pattern_is_literal(self):
+        self.write("tests/test_app.py", "raise AssertionError('unmatched pattern')\n")
+        self.write(".ecx/test-command",
+                   f'"{sys.executable}" -m unittest discover -s tests -p "test_a&&b*.py"\n')
+        self.trust()
+        out = self.stop(cmd=False)
+        if sys.version_info >= (3, 12):
+            self.assertIn("no tests were found", out["systemMessage"])
+        else:
+            self.assertEqual(out, {})
+
+    def test_exit_five_after_passing_tests_still_blocks(self):
+        self.write("tests/test_app.py", "import unittest\nclass T(unittest.TestCase):\n"
+                   "    def test_ok(self):\n"
+                   f"        with open(r'{self.runs}', 'a') as log: log.write('test ')\n")
+        self.write("report.py", f"with open(r'{self.runs}', 'a') as log: log.write('report ')\n"
+                   "print('report failed')\nraise SystemExit(5)\n")
+        self.write(".ecx/test-command",
+                   f'"{sys.executable}" -m unittest discover -s tests && "{sys.executable}" report.py\n')
+        self.trust()
+        for active in (False, True):
+            result = self.stop(cmd=False, active=active)
+            self.assertEqual(result.get("decision"), "block", result)
+            self.assertIn("report failed", result["reason"])
+        with open(self.runs) as log:
+            self.assertEqual(log.read(), "test report test report ")
+
     def test_unrelated_runner_exit_five_still_blocks(self):
         self.write("app.py", "x = 2\n")
         self.write(".ecx/test-command",
