@@ -3,12 +3,14 @@ and HOME is a temp folder, so nothing is installed, downloaded or written to the
 import asyncio
 import importlib.util
 import io
+import hashlib
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import textwrap
+import types
 import time
 import unittest
 from unittest import mock
@@ -166,6 +168,140 @@ class RouterServer(unittest.TestCase):
         self.assertEqual(router.classify("how does attention relate to memory"), "graph")
         self.assertEqual(router.classify("find the definition of entropy"), "vector")
         self.assertEqual(router.classify("transformers"), "hybrid")
+
+
+class GraphSync(unittest.TestCase):
+    def test_changed_deleted_and_unchanged_notes(self):
+        self.check_sync(legacy=False)
+
+    def test_legacy_timestamps_are_migrated_without_leaving_old_versions(self):
+        self.check_sync(legacy=True)
+
+    def check_sync(self, legacy):
+        with tempfile.TemporaryDirectory() as home:
+            vault = os.path.join(home, "vault")
+            os.makedirs(os.path.join(vault, "inside"))
+            os.makedirs(os.path.join(vault, "inside-other"))
+            state_file = os.path.join(home, "lightrag_sync_state.json")
+
+            def digest(doc, prefix="doc-"):
+                return prefix + hashlib.md5(doc.encode()).hexdigest()
+
+            def doc(rel, text):
+                return f"Source: {rel}\n\n{text.strip()}"
+
+            def write(rel, text):
+                full = os.path.join(vault, rel)
+                with open(full, "w", encoding="utf-8") as f:
+                    f.write(text)
+                return os.path.getmtime(full)
+
+            old = "old information " * 10
+            new = "new information " * 10
+            changed = os.path.join("inside", "changed.md")
+            deleted = os.path.join("inside", "deleted.md")
+            unchanged = os.path.join("inside", "unchanged.md")
+            outside = os.path.join("inside-other", "deleted.md")
+            short = os.path.join("inside", "short.md")
+            failed = os.path.join("inside", "failed.md")
+            retry = os.path.join("inside", "retry.md")
+            mtimes = {rel: write(rel, text) for rel, text in ((changed, new), (unchanged, old),
+                      (short, "tiny"), (failed, new), (retry, new))}
+            docs = {digest(doc(rel, old)): {"content": doc(rel, old)}
+                    for rel in (changed, deleted, unchanged, outside, short, failed, retry)}
+            ids = {rel: digest(doc(rel, old)) for rel in (changed, deleted, unchanged, outside, short, failed, retry)}
+            state = {rel: (mtimes[rel] if rel == unchanged else 0) for rel in ids}
+            if not legacy:
+                state = {rel: {"mtime": t, "doc_id": ids[rel]} for rel, t in state.items()}
+            with open(state_file, "w") as f:
+                json.dump(state, f)
+            statuses = dict.fromkeys(docs, "processed")
+            events = []
+            rag = mock.Mock()
+            rag.doc_status.get_status_counts = mock.AsyncMock(return_value={})
+            if legacy:  # LightRAG 1.4 still exposes the singular API.
+                del rag.doc_status.get_docs_by_statuses
+                rag.doc_status.get_docs_by_status = mock.AsyncMock(side_effect=lambda status: {
+                    k: {} for k, v in statuses.items() if v == status})
+            else:  # LightRAG 1.5 removed the singular API.
+                rag.doc_status.get_docs_by_statuses = mock.AsyncMock(side_effect=lambda selected: {
+                    k: {} for k, v in statuses.items() if v in selected})
+            rag.doc_status.get_by_id = mock.AsyncMock(side_effect=lambda doc_id: {"status": statuses[doc_id]}
+                                                     if doc_id in statuses else None)
+            rag.full_docs.get_by_id = mock.AsyncMock(side_effect=docs.get)
+            rag.finalize_storages = mock.AsyncMock()
+
+            async def insert(text):
+                doc_id = digest(text)
+                events.append(("insert", doc_id))
+                if text.startswith(f"Source: {failed}\n\n"):
+                    statuses[doc_id] = "failed"
+                else:
+                    statuses[doc_id] = "processed"
+                    docs[doc_id] = {"content": text}
+
+            fail_deletion = True
+
+            async def delete(doc_id):
+                events.append(("delete", doc_id))
+                if fail_deletion and doc_id == ids[retry]:
+                    return types.SimpleNamespace(status="fail", message="temporary error")
+                statuses.pop(doc_id, None)
+                docs.pop(doc_id, None)
+                return types.SimpleNamespace(status="success")
+
+            rag.ainsert = mock.AsyncMock(side_effect=insert)
+            rag.adelete_by_doc_id = mock.AsyncMock(side_effect=delete)
+            modules = {"lightrag.base": types.SimpleNamespace(DocStatus=("processed", "failed")),
+                       "lightrag.utils": types.SimpleNamespace(compute_mdhash_id=digest)}
+            # The script imports DocStatus.FAILED as well as iterating all statuses.
+            from enum import Enum
+            modules["lightrag.base"].DocStatus = Enum("DocStatus", {"PROCESSED": "processed", "FAILED": "failed"}, type=str)
+            with mock.patch.dict(sys.modules, modules):
+                sys.path.insert(0, ADV)
+                try:
+                    ingest = load("graph_sync_under_test", os.path.join(ADV, "lightrag_ingest.py"))
+                finally:
+                    sys.path.remove(ADV)
+                shared = ingest.shared
+                with mock.patch.object(shared, "vault", return_value=vault), \
+                     mock.patch.object(shared, "data_dir", return_value=home), \
+                     mock.patch.object(shared, "ollama_models", return_value=[shared.EMBED_MODEL]), \
+                     mock.patch.object(shared, "build_rag", new=mock.AsyncMock(return_value=rag)):
+                    self.assertEqual(asyncio.run(ingest.main(["--folder", "inside"])), 1)
+            with open(state_file) as f:
+                after = json.load(f)
+            self.assertEqual(after[changed], {"mtime": mtimes[changed], "doc_id": digest(doc(changed, new))})
+            self.assertEqual(after[unchanged], {"mtime": mtimes[unchanged], "doc_id": ids[unchanged]})
+            self.assertEqual(after[short], {"mtime": mtimes[short], "doc_id": None})
+            self.assertNotIn(deleted, after)
+            self.assertEqual(after[outside], state[outside])
+            # Both the old and newly attempted document IDs remain in the recovery journal.
+            for rel in (failed, retry):
+                self.assertEqual(set(after[rel]["pending_ids"]), {ids[rel], digest(doc(rel, new))})
+            self.assertEqual(set(x for t, x in events if t == "delete"),
+                             {ids[changed], ids[deleted], ids[short], ids[retry]})
+            self.assertLess(events.index(("insert", digest(doc(changed, new)))), events.index(("delete", ids[changed])))
+            self.assertNotIn(("insert", ids[unchanged]), events)
+            self.assertNotIn(("delete", ids[unchanged]), events)
+
+            # If a file disappears after a partial sync, delete both indexed versions.
+            fail_deletion = False
+            os.remove(os.path.join(vault, retry))
+            os.remove(os.path.join(vault, failed))
+            events.clear()
+            with mock.patch.dict(sys.modules, modules), \
+                 mock.patch.object(shared, "vault", return_value=vault), \
+                 mock.patch.object(shared, "data_dir", return_value=home), \
+                 mock.patch.object(shared, "ollama_models", return_value=[shared.EMBED_MODEL]), \
+                 mock.patch.object(shared, "build_rag", new=mock.AsyncMock(return_value=rag)):
+                self.assertEqual(asyncio.run(ingest.main(["--folder", "inside"])), 0)
+            with open(state_file) as f:
+                after = json.load(f)
+            self.assertNotIn(failed, after)
+            self.assertNotIn(retry, after)
+            self.assertEqual(set(x for t, x in events if t == "delete"),
+                             {ids[retry], digest(doc(retry, new)), ids[failed], digest(doc(failed, new))})
 
 
 class Modules(unittest.TestCase):
