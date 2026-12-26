@@ -147,6 +147,27 @@ class OwedMailTest(unittest.TestCase):
         msg = {"id": 1, "ts": ts(2), "from": "codex", "thread": "plan", "reply_wanted": True, "body": "hi"}
         self.assertIn(f'"{sys.executable}"', mod.fmt_mail("claude", [msg]))
 
+    def test_reply_hint_uses_the_sender_for_codex_to_claude(self):
+        self.sync("send", "--from", "codex", "--to", "claude", "--thread", "plan", "hello")
+        self.sync("send", "--from", "codex", "--to", "claude", "--thread", "plan", "again")
+        self.assertIn("--from claude --to codex --thread <thread>", self.sync("inbox", "--me", "claude"))
+
+    def test_reply_hint_uses_the_sender_for_cursor_to_claude(self):
+        self.sync("send", "--from", "cursor", "--to", "claude", "--thread", "plan", "hello")
+        self.assertIn("--from claude --to cursor --thread <thread>", self.sync("inbox", "--me", "claude"))
+
+    def test_reply_hint_uses_the_sender_for_codex_to_opencode(self):
+        self.sync("send", "--from", "codex", "--to", "opencode", "--thread", "plan", "hello")
+        self.assertIn("--from opencode --to codex --thread <thread>", self.sync("inbox", "--me", "opencode"))
+
+    def test_reply_hint_uses_placeholder_for_multiple_senders(self):
+        self.sync("send", "--from", "codex", "--to", "claude", "--thread", "one", "hello")
+        self.sync("send", "--from", "cursor", "--to", "claude", "--thread", "two", "hello")
+        self.assertIn("--from claude --to <sender> --thread <thread>", self.sync("inbox", "--me", "claude"))
+
+    def test_empty_inbox_keeps_existing_output(self):
+        self.assertEqual(self.sync("inbox", "--me", "claude"), "no new mail\n")
+
     def test_inbox_prints_utf8_when_the_pipe_defaults_to_cp1252(self):
         # Windows gives a pipe the cp1252 encoding, which has no "→".
         self.sync("send", "--from", "claude", "--to", "codex", "--thread", "plan", "please review")
