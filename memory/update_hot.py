@@ -23,7 +23,7 @@ try:
 except Exception:
     d = {}
 
-summary = d.get("summary", "").strip()
+summary = d.get("compact_summary", "").strip()
 ts = datetime.now().strftime("%Y-%m-%d %H:%M")
 
 # Always save to last-compaction.md

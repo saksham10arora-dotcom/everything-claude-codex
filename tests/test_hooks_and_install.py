@@ -829,7 +829,7 @@ class UpdateHot(unittest.TestCase):
 
     def run_hook(self, vault, summary):
         return subprocess.run([sys.executable, os.path.join(ROOT, "memory", "update_hot.py")],
-                              input=json.dumps({"summary": summary}), capture_output=True, text=True,
+                              input=json.dumps({"compact_summary": summary}), capture_output=True, text=True,
                               env={**os.environ, "ECX_VAULT": vault})
 
     def hot(self, text):
