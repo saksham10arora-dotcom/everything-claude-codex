@@ -167,8 +167,16 @@ def digest(cmd):
 
 
 def is_python_test_runner(cmd):
-    """Whether the command invokes pytest or unittest as its test runner."""
+    """Whether a standalone pytest or unittest command owns the exit status."""
     import shlex
+
+    # In a compound command, the shell's status can come from a later program.
+    if os.name == "nt":
+        outside = re.sub(r'\^.|"[^"]*"', "x", cmd)
+    else:
+        outside = re.sub(r'''\\.|'[^']*'|"(?:\\.|[^"\\])*"''', "x", cmd)
+    if re.search(r"(?<![<>])&|[|\r\n]", outside) or (os.name != "nt" and ";" in outside):
+        return False
 
     try:
         parts = shlex.split(cmd)
