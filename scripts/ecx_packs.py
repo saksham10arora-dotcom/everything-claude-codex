@@ -274,6 +274,10 @@ def file_hash(path):
         return hashlib.sha256(f.read()).hexdigest()
 
 
+def is_unchanged_copy(path, digest):
+    return os.path.isfile(path) and not os.path.islink(path) and file_hash(path) == digest
+
+
 def unlink(path):
     if os.name == "nt" and os.path.isdir(path):
         os.rmdir(path)   # directory symlinks and junctions on Windows go with rmdir
@@ -439,7 +443,8 @@ def _skills(n):
 
 
 def link_pack(pack, checkout, home, state, say):
-    """Link the pack's skills and subagents. Records them in state[id]. Returns (skills, agents) linked."""
+    """Link the pack's skills and subagents, and take out what an earlier run linked and this one doesn't.
+    Records them in state[id]. Returns (skills, agents, new, removed) counts."""
     pid = pack["id"]
     entry = {"repo": pack["repo"], "commit": head_of(checkout), "links": [], "copies": {}}
     old = state.get(pid) or {}
@@ -496,12 +501,21 @@ def link_pack(pack, checkout, home, state, say):
             agents += 1
     for note in skipped:
         say("i", f"{pid}: skipped {note}")
-    # links an earlier run made that this checkout no longer has
+    # links and Windows copies an earlier run made that this one doesn't; a copy you changed is yours
+    gone = set()
     for path in old.get("links", []):
         if path not in entry["links"] and pack_of(path, home) == pid:
             unlink(path)
+            gone.add(path)
+    for path, digest in (old.get("copies") or {}).items():
+        if path not in entry["copies"] and is_unchanged_copy(path, digest):
+            os.remove(path)
+            gone.add(path)
+    if gone:
+        old_names = sorted({os.path.basename(p)[:-3] if p.endswith(".md") else os.path.basename(p) for p in gone})
+        say("-", f"{pid}: removed old links: {', '.join(old_names)}")
     state[pid] = entry
-    return len(names), agents, len(fresh)
+    return len(names), agents, len(fresh), len(gone)
 
 
 def install(ids, home, dry, say):
@@ -552,14 +566,14 @@ def install(ids, home, dry, say):
         if not checkout:
             continue
         try:
-            skills, agents, fresh = link_pack(pack, checkout, home, state, say)
+            skills, agents, fresh, gone = link_pack(pack, checkout, home, state, say)
         except OSError as e:
             say("!", f"{pid}: linking stopped ({e}). Re-run to finish.")
             continue
         finally:
             save_state(home, state)
         if not fresh:
-            say("=", f"{pid}: {_skills(skills)} already linked, nothing changed")
+            say("=", f"{pid}: {_skills(skills)} already linked" + ("" if gone else ", nothing changed"))
             continue
         say("+", f"{pid}: {_skills(skills)} linked into {where}"
                  + (f", {agents} subagents into {short(agent_target(home), home)}" if agents else ""))
@@ -622,7 +636,7 @@ def remove(pid, home, dry, say):
             unlink(path)
         gone += 1
     for path, digest in sorted((entry.get("copies") or {}).items()):
-        if os.path.isfile(path) and not os.path.islink(path) and file_hash(path) == digest:
+        if is_unchanged_copy(path, digest):
             if not dry:
                 os.remove(path)
             gone += 1
