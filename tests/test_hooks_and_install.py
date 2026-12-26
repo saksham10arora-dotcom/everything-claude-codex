@@ -66,6 +66,15 @@ class Guard(unittest.TestCase):
                   "find / -delete", "find ~ -delete", "sudo find / -delete"):
             self.assertEqual(decision(c), "deny", c)
 
+    def test_blocks_macos_disk_erase(self):
+        for c in ("diskutil eraseDisk APFS Untitled disk2", "diskutil eraseVolume APFS Untitled disk2s1",
+                  "diskutil partitionDisk disk2 1 GPT APFS Untitled 100%", "diskutil zeroDisk disk2",
+                  "diskutil secureErase 0 disk2", "diskutil reformat disk2s1", "diskutil apfs deleteContainer disk2",
+                  "dd if=x.img of=/dev/rdisk2", "dd if=x.img of=/dev/disk2"):
+            self.assertEqual(decision(c), "deny", c)
+        for c in ("diskutil list", "diskutil info disk2"):
+            self.assertEqual(decision(c), "allow", c)
+
     def test_asks_before_risky(self):
         for c in ("rm -rf build", "git push --force origin main", "git reset --hard HEAD~3", "DROP TABLE users;"):
             self.assertEqual(decision(c), "ask", c)
