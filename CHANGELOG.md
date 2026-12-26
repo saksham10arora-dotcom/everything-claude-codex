@@ -36,6 +36,7 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 - Image search is much faster when many notes use the same picture [#267].
 - Agent mail suggests a reply to the agent that wrote, not always Codex [#268] (@Devesh-Yadav10).
 - Install and uninstall keep your own hooks and status line when they share a file name with an ECX script. Doctor and uninstall use the vault you installed with, doctor stops reporting failures on small installs, and every settings file is checked before the first change [#276].
+- API keys, tokens and passwords in a `/compact` summary are hidden before it is saved to `hot.md`, which phone sync pushes to your private repo [#275].
 - Phone sync pushes only notes, never other files you staged yourself, and no longer calls being offline a conflict [#275].
 - Agent mail is not lost after a crash or marked read before it was shown, and a full disk can't empty `hot.md` [#275].
 - The danger guard reads a command the way a shell does: it catches more hidden wipes and no longer asks about text in a commit message [#275].

@@ -25,6 +25,35 @@ except Exception:
 if not summary or not Path(ECX_VAULT).is_dir():   # a renamed vault: don't start an empty one at the old path
     sys.exit(0)
 
+# A key pasted in the chat can be repeated in the summary, and phone sync pushes these notes. The guard's list is for
+# commands and too eager for text ("token usage" would lose a word), so this one asks for the shape of a real key.
+VALUE = r"(?!\$|<|\?|\*\*\*|process\.|os\.|env\.|getenv)"   # a variable or a placeholder is not the key itself
+MIXED = r"(?=[^\s'\"`]*\d)(?=[^\s'\"`]*[A-Za-z])[^\s'\"`,;]{8,}"   # letters and digits, at least 8
+KEYS = [(re.compile(p), r) for p, r in (
+    (r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*-----|\Z)", "***"),
+    (r"\b(?:gh[opusr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|glpat-[\w-]{16,}|(?:AKIA|ASIA)[A-Z0-9]{16}"
+     r"|AIza[\w-]{30,}|ya29\.[\w-]{20,}|GOCSPX-[\w-]{20,}|xox[abeprs]-[\w-]{10,}|hf_[A-Za-z0-9]{20,}"
+     r"|npm_[A-Za-z0-9]{30,}|gsk_[A-Za-z0-9]{20,}|[sr]k_(?:live|test)_\w{10,}|whsec_\w{16,}"
+     r"|sk-(?=[\w-]{0,200}\d)[\w-]{16,}|SG\.[\w-]{16,}\.[\w-]{16,}|\d{8,10}:[\w-]{35}"
+     r"|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*)", "***"),
+    (r"(hooks\.slack\.com/services/|discord(?:app)?\.com/api/webhooks/)[\w/-]+", r"\1***"),
+    (r"(://[^/\s:@'\"`]*:)[^/\s@'\"`]+@", r"\1***@"),                      # a password in an address
+    (r"(://)[^/\s:@'\"`]{16,}@", r"\1***@"),                                # a token in an address
+    (r"(?i)\b(bearer\s+)" + MIXED, r"\1***"),
+    (r"(?i)\b(authorization['\"]?\s*:\s*['\"]?(?:basic|token)\s+)[^\s'\"`]+", r"\1***"),
+    (r"(\bcurl\b[^\n]{0,300}?\s(?:-u|--user)[ =]?['\"]?[^\s:'\"]+:)[^\s'\"`]+", r"\1***"),
+    (r"(\b(?:mysql|mysqldump|mysqladmin|mariadb)\b[^|;&\n]{0,300}?\s-p)[^\s'\"`]+", r"\1***"),
+    # DB_PASSWORD=x, password: x
+    (r"(?i)((?:password|passwd|passphrase)[*_`'\"]*\s*[=:][*\s]*)(?:\"[^\"\n]+\"|'[^'\n]+'|`[^`\s]+`|"
+     + VALUE + r"[^\s'\"`,;]+)", r"\1***"),
+    (r"(?i)(\bpassword\s+(?:is|was|to)\s+[`'\"]?)" + MIXED.replace("8,", "4,"), r"\1***"),
+    # API_KEY=x, "secret": "x", token: x
+    (r"(?i)((?:token|secret|(?:api|access|private|secret|auth)[ _-]?key)[*_`'\"]*\s*(?:=>?|:|\bis\b)[*\s]*[`'\"]?)"
+     + VALUE + MIXED, r"\1***"),
+)]
+for pattern, replacement in KEYS:   # before anything is cut to size, so no half key is left
+    summary = pattern.sub(replacement, summary)
+
 
 def replace_file(path, text, errors="strict"):
     """Write a copy next to the file, then swap it in: a full disk or a crash half way leaves the old file whole."""

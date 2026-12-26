@@ -45,6 +45,54 @@ class UpdateHotSafety(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn(b"Fixed the login page", self.read())
 
+    def last_compaction(self):
+        with open(os.path.join(self.vault, ".remember", "tmp", "last-compaction.md"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_keys_in_a_summary_are_never_saved(self):
+        # Made-up keys, put together here so that no scanner takes this file for a leak.
+        x = "hunter2" + "A1b2C3d4" * 5
+        lines = ["sk-" + "ant-api03-" + x, "sk-" + "proj-" + x, "gh" + "p_" + x, "github" + "_pat_" + x, "gl" + "pat-" + x,
+                 "AI" + "za" + x, "hf" + "_" + x, "npm" + "_" + x, "gs" + "k_" + x, "sk" + "_live_" + x, "xox" + "b-" + x,
+                 "eyJ" + "hunter2abc.hunter2def.hunter2ghi", "AK" + "IA" + "HUNTER2ABCDEFGHI",
+                 "https://hooks.slack.com/services/T0/B0/" + x, "postgres://admin:hunter2@db.example.com/app",
+                 "https://" + x + "@github.com/a/b.git", "Authorization: Bearer " + x, "Authorization: Basic hunter2==",
+                 "`curl -u me:hunter2 https://x.y`", "mysql -u root -phunter2 app", "DB_PASSWORD=hunter2",
+                 'password: "hunter2 with spaces"', "- **Password:** hunter2", "password: `hunter2`", "the password is hunter2",
+                 'api_key = "hunter2abc"', '"client_secret": "hunter2abc"', "ACCESS_TOKEN=hunter2abc",
+                 "**API key**: `hunter2abc`", "the token is hunter2abc",
+                 "-----BEGIN " + "RSA PRIVATE KEY-----\nhunter2\nhunter2\n-----END RSA PRIVATE KEY-----"]
+        for line in lines:
+            with self.subTest(line=line):
+                self.run_hook({"compact_summary": f"before\n{line}\nafter"})
+                for text in (self.read().decode("utf-8"), self.last_compaction()):
+                    self.assertNotIn("hunter2", text.lower())
+                    self.assertIn("***", text)
+                    self.assertIn("before\n", text)
+                    self.assertIn("\nafter", text)
+
+    def test_a_key_at_the_cut_is_not_left_in_half(self):
+        self.run_hook({"compact_summary": "x" * 2480 + " sk-" + "ant-" + "hunter2" * 8})
+        self.assertNotIn("hunter2", self.read().decode("utf-8"))
+
+    def test_odd_long_summaries_are_quick(self):
+        for part in ("sk-", "curl -x ", "mysql x ", "://a", "password ", "token: a", "eyJ", "-----BEGIN PRIVATE KEY"):
+            with self.subTest(part=part):   # run_hook gives up after 60 seconds
+                self.assertEqual(self.run_hook({"compact_summary": part * (100_000 // len(part))}).returncode, 0)
+
+    def test_ordinary_text_is_kept(self):
+        text = """Fixed the auth flow and the token refresh. Token usage: 45000 tokens, max_tokens=4096.
+Token: expired after an hour, so login failed. Basic authentication stays. Bearer token auth works.
+Read the key from `API_KEY=$OPENAI_API_KEY`, `apiKey: process.env.API_KEY` or api_key = os.environ["KEY"].
+Password reset page done, the password is required. Secret: none found.
+It was stuck at the `Password:` prompt, then `ssh` worked. WHERE name = ? AND password = ?
+Commit 20263eb5c0ffee00112233445566778899aabbcc, id 30b473f7-4b7f-486d-b218-4263a964db9f.
+from huggingface_hub import hf_hub_download, npm_config_registry, task-risk-assessment-2026-plan
+git@github.com:a/b.git, ssh://git@github.com/a/b.git, https://medium.com/@someone, http://localhost:4320/x
+docker run -u 1000:1000 app, key: value, primary key = user_id2, keyboard: qwerty12345"""
+        self.run_hook({"compact_summary": text})
+        self.assertIn(text, self.last_compaction())
+
     def test_a_full_disk_never_empties_hot_md(self):
         # Every write fails after the file was opened, as on a full disk.
         full = ("import io, pathlib\n"
