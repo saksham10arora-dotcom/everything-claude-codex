@@ -21,6 +21,7 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 - Codex on Windows: an update replaces the vault's old doctor and phone sync hooks. It added the new ones next to them, and the old ones kept failing [#252](https://github.com/saksham10arora-dotcom/ecx/pull/252).
 - Packs no longer link Superpowers into an agent that already has it as a plugin, so its skills don't show up twice. A re-run says when nothing changed, and a dry run counts the skills it would add, the ones already linked and the names it would skip [#222].
 - Codex on Windows: the hook that `sync.py install` adds to a project starts in PowerShell, and so does phone sync's. Run either one again to update an existing hook [#235].
+- Codex on Windows: `/watchdog` works in PowerShell. Its first step was a bash command [#247](https://github.com/saksham10arora-dotcom/ecx/pull/247).
 - On Windows without symlink rights, a pack re-run keeps its own subagent copies instead of deleting and copying them again each time [#223].
 - Uninstall no longer leaves empty `enabledPlugins` and `extraKnownMarketplaces` keys in a `settings.json` you already had [#236].
 
