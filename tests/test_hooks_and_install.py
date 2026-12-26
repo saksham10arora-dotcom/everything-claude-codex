@@ -250,6 +250,45 @@ class TestsBeforeDone(unittest.TestCase):
         self.assertIn("unittest", out["reason"])
         self.assertIn("test_login", out["reason"])
 
+    def test_no_tests_found_does_not_block_and_is_cached(self):
+        # unittest cannot discover pytest-style functions, although the file looks like a test.
+        self.write("tests/test_app.py", "def test_login():\n    assert True\n")
+        self.trust()
+        out = self.stop(cmd=False)
+        self.assertNotIn("decision", out)
+        # unittest before Python 3.12 returns 0 when no tests were run.
+        if sys.version_info >= (3, 12):
+            self.assertIn("no tests were found", out["systemMessage"])
+        self.assertEqual(self.stop(cmd=False), {})          # don't warn again for the same fingerprint
+        self.write("app.py", "x = 2\n")
+        out = self.stop(cmd=False)
+        self.assertNotIn("decision", out)
+        if sys.version_info >= (3, 12):
+            self.assertIn("no tests were found", out["systemMessage"])
+        self.write("tests/test_app.py", "import unittest\nclass T(unittest.TestCase):\n"
+                                        "    def test_login(self):\n        self.assertEqual(1, 2)\n")
+        self.assertEqual(self.stop(cmd=False)["decision"], "block")
+
+    def test_exit_five_from_other_commands_still_blocks(self):
+        self.write("app.py", "x = 2\n")
+        out = self.stop(code=5)
+        self.assertEqual(out["decision"], "block")
+        self.assertIn("exit 5", out["reason"])
+
+    def test_no_tests_collected_only_recognizes_python_runners(self):
+        from hooks.tests_before_done import no_tests_collected
+
+        for cmd in ("pytest -q", "python -m pytest -q", "python3 -m unittest discover -s tests",
+                    "python3.12 -m pytest", "uv run pytest -q", "poetry run pytest -q"):
+            with self.subTest(cmd=cmd):
+                self.assertTrue(no_tests_collected(subprocess.CompletedProcess(cmd, 5)))
+                self.assertFalse(no_tests_collected(subprocess.CompletedProcess(cmd, 1)))
+        for cmd in ("npm test", "cargo test", "python -c 'print(5)'", "echo pytest",
+                    "python -m something pytest", "pytest; exit 5", "pytest || exit 5",
+                    "uv run other-tool", "pytest && echo ok", ""):
+            with self.subTest(cmd=cmd):
+                self.assertFalse(no_tests_collected(subprocess.CompletedProcess(cmd, 5)))
+
     def test_missing_test_runner_does_not_block(self):
         self.write("app.py", "x = 2\n")
         env = {"HOME": self.home, "USERPROFILE": self.home, "ECX_TEST_CMD": "ecx-no-such-test-runner"}

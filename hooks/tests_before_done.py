@@ -22,6 +22,7 @@ the exact command, so a changed command must be trusted again. Until then the ho
 tells you once and does nothing, so a cloned repo can't run its own code through it.
 $ECX_TEST_CMD is yours, so it needs no trust.
 If the test runner itself is missing (exit 127) it tells you instead of blocking.
+If pytest or unittest collects no tests (exit 5), it reports that once until the project changes.
 After 3 failed tries in a row it lets the agent stop and tells you, instead of
 looping. Turn it off everywhere with ECX_TEST_ON_STOP=0.
 Never breaks a session: any error exits 0 silently.
@@ -226,6 +227,33 @@ def command_missing(p):
     return shutil.which(first) is None and f"'{first}'" in (p.stderr or "")
 
 
+def no_tests_collected(p):
+    """Exit 5 means no tests ran in pytest/unittest, not in arbitrary tools."""
+    if p.returncode != 5 or re.search(r"[;&|<>\r\n`()]", p.args):
+        return False                           # don't guess which command in a shell chain returned 5
+    import shlex
+    try:
+        words = shlex.split(p.args, posix=os.name != "nt")
+    except ValueError:
+        return False
+    if not words:
+        return False
+
+    def name(word):
+        exe = os.path.basename(word.strip('"'))
+        return exe.lower().removesuffix(".exe") if os.name == "nt" else exe
+
+    if name(words[0]) in ("uv", "poetry") and words[1:2] == ["run"]:
+        words = words[2:]
+    if not words:
+        return False
+    runner = name(words[0])
+    if runner in ("pytest", "unittest"):
+        return True
+    return (re.fullmatch(r"python(?:[0-9]+(?:\.[0-9]+)*)?", runner) is not None
+            and words[1:3] in (["-m", "pytest"], ["-m", "unittest"]))
+
+
 def main():
     if os.environ.get("ECX_TEST_ON_STOP") == "0":
         return
@@ -272,10 +300,12 @@ def main():
                           "Install the project's dependencies to turn the check on.")
         return
 
-    if p.returncode == 0:
+    if p.returncode == 0 or no_tests_collected(p):
         state["repos"][root] = fingerprint(root)[0]   # after the run, so files the tests write don't count
         state["tries"].pop(session, None)
         save(state)
+        if p.returncode == 5:
+            say(systemMessage=f"ECX: no tests were found (`{cmd}`), so they didn't block the stop.")
         return
 
     tries = state["tries"].get(session, 0) + 1
