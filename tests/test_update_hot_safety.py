@@ -65,7 +65,8 @@ class UpdateHotSafety(unittest.TestCase):
         for line in lines:
             with self.subTest(line=line):
                 self.run_hook({"compact_summary": f"before\n{line}\nafter"})
-                for text in (self.read().decode("utf-8"), self.last_compaction()):
+                hot = self.read().decode("utf-8").replace("\r\n", "\n")   # Windows line endings
+                for text in (hot, self.last_compaction()):
                     self.assertNotIn("hunter2", text.lower())
                     self.assertIn("***", text)
                     self.assertIn("before\n", text)
