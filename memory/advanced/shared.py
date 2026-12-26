@@ -236,7 +236,9 @@ def notes_embedding(rel, vault_path):
                             found.append(os.path.relpath(fp, vault_path))
                 except OSError:
                     pass
-    return found[:3]
+                if len(found) == 3:
+                    return found
+    return found
 
 
 def search_images(query, n=5, vault_path=None):

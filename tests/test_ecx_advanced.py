@@ -2,6 +2,7 @@
 and HOME is a temp folder, so nothing is installed, downloaded or written to the real home."""
 import asyncio
 import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -39,6 +40,18 @@ USER_TOML = '# my codex settings\nmodel = "gpt-5"\n\n[mcp_servers.other]\ncomman
 
 
 class Helpers(unittest.TestCase):
+    def test_image_lookup_stops_after_three_matching_notes(self):
+        entries = ["empty.md", "a.md", "b.md", "c.md", "d.md"]
+
+        def note(path, **kwargs):
+            return io.StringIO("" if os.path.basename(path) == "empty.md" else "![[plot.png]]")
+
+        with mock.patch("os.listdir", return_value=entries) as listing, mock.patch("builtins.open", side_effect=note) as opened:
+            paths = ecx_advanced.shared.notes_embedding(os.path.join("images", "plot.png"), os.path.abspath("vault"))
+        self.assertEqual([os.path.basename(p) for p in paths], ["a.md", "b.md", "c.md"])
+        self.assertEqual(opened.call_count, 4)
+        listing.assert_called_once()
+
     def test_codex_block_is_valid_toml_and_comes_out_exactly(self):
         reg = ecx_advanced.registration("/home/ada", '/notes/my "vault"')
         added = ecx_advanced.codex_add(USER_TOML, reg)
