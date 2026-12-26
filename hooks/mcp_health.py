@@ -72,13 +72,15 @@ def main():
     now = time.time()
 
     if mode == "pre":
-        dep = DEPS.get(server)
-        if dep and not up(dep[0], dep[1]):
+        dep, rec = DEPS.get(server), state.get(server)
+        # vault-graph is ECX's own. Another server only shares the name (many "obsidian" servers need no app), so look
+        # for its app only after a call has just failed.
+        failed = bool(rec) and now - rec["last"] < WINDOW
+        if dep and (server == "vault-graph" or failed) and not up(dep[0], dep[1]):
             return deny(f"MCP server '{server}' needs {dep[2]} on port {dep[1]}, which is not running, "
                         f"so this call would fail or return empty results. Fix: {dep[3]}. "
                         f"Tell the user, and use another source meanwhile.")
-        rec = state.get(server)
-        if rec and now - rec["last"] < WINDOW and rec["count"] >= MAX_FAILS:
+        if failed and rec["count"] >= MAX_FAILS:
             return deny(f"MCP server '{server}' failed {rec['count']} times in the last "
                         f"{int((now - rec['first']) / 60) + 1} min (last error: {rec['error'][:200]}). "
                         f"Skipping it for now; ask the user to reconnect it via /mcp.")

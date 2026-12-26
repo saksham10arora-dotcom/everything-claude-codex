@@ -44,6 +44,16 @@ remote_allows_push() {
   [ "$visibility" = "private" ]
 }
 
+# rsync -a --delete for .md files, where rsync is missing (Git Bash on Windows, a small Linux install).
+copy_notes() {   # copy_notes FROM TO [find options]
+  local from="$1" to="$2" f; shift 2
+  mkdir -p "$to"
+  (cd "$from" && find . "$@" -type f -name '*.md') | while IFS= read -r f; do
+    cmp -s "$from/$f" "$to/$f" || { mkdir -p "$(dirname "$to/$f")" && cp -p "$from/$f" "$to/$f"; }
+  done
+  (cd "$to" && find . -type f -name '*.md') | while IFS= read -r f; do [ -e "$from/$f" ] || rm -f "$to/$f"; done
+}
+
 run_once() {
   if [ "$(git rev-parse --abbrev-ref HEAD 2>/dev/null)" != "master" ]; then log "skip: not on master"; return; fi
   if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ] || [ -f .git/MERGE_HEAD ]; then log "skip: git busy"; return; fi
@@ -62,18 +72,27 @@ run_once() {
   { [ -n "$t" ] && { printf '# Mac sessions, %s\n\n' "$(basename "$t" .md | sed 's/^today-//')"; cat "$t"; }
     [ -s .remember/now.md ] && cat .remember/now.md; } > context/today.md   # now.md = newest entries, not yet folded into today
   # daily session summaries since April + archive (summaries only, never raw chats)
-  rsync -a --delete --include='*.md' --exclude='*' .remember/ context/remember/
-  [ -d "$MEM" ] && rsync -a --delete --include='*/' --include='*.md' --exclude='*' "$MEM/" context/memory/
+  rsync -a --delete --include='*.md' --exclude='*' .remember/ context/remember/ 2>/dev/null \
+    || copy_notes .remember context/remember -maxdepth 1
+  if [ -d "$MEM" ]; then
+    rsync -a --delete --include='*/' --include='*.md' --exclude='*' "$MEM/" context/memory/ 2>/dev/null \
+      || copy_notes "$MEM" context/memory
+  fi
 
-  # 2. commit notes only: every new/changed/deleted .md, plus context/
-  git add -A -- context ':(glob)**/*.md' ':(exclude,glob)**/.margin-history/**' 2>>"$LOG"
-  if ! git diff --cached --quiet; then
-    n=$(git diff --cached --name-only | wc -l | tr -d ' ')
-    git commit -q -m "sync: $n note(s) $(date '+%F %H:%M')" >>"$LOG" 2>&1 || { log "commit failed"; return; }
+  # 2. commit notes only: every new/changed/deleted .md, plus context/. The paths are given to the commit too:
+  # anything else you have staged (code, a .env) is yours to commit and must not go out with the notes.
+  local notes=(context ':(glob)**/*.md' ':(exclude,glob)**/.margin-history/**')
+  git add -A -- "${notes[@]}" 2>>"$LOG"
+  if ! git diff --cached --quiet -- "${notes[@]}"; then
+    n=$(git diff --cached --name-only -- "${notes[@]}" | wc -l | tr -d ' ')
+    git commit -q -m "sync: $n note(s) $(date '+%F %H:%M')" -- "${notes[@]}" >>"$LOG" 2>&1 || { log "commit failed"; return; }
   fi
 
   # 3. take phone captures first, then push. Never force.
-  if ! git pull -q --rebase --autostash origin master >>"$LOG" 2>&1; then
+  # Being offline is not a conflict: no notification, the next reply tries again.
+  if ! git fetch -q origin master >>"$LOG" 2>&1; then log "pull failed (offline?), nothing pushed"; return; fi
+  # Nothing new from the phone (nearly always): leave the work tree and what you staged alone.
+  if ! git merge-base --is-ancestor FETCH_HEAD HEAD && ! git rebase -q --autostash FETCH_HEAD >>"$LOG" 2>&1; then
     git rebase --abort >/dev/null 2>&1
     log "CONFLICT: pull failed, nothing pushed"
     osascript -e 'display notification "Vault sync hit a conflict. Ask Claude to look." with title "vault-sync"' >/dev/null 2>&1
