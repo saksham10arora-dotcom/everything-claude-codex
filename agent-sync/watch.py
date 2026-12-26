@@ -20,28 +20,33 @@ def follow(path, poll=2.0):
     """Yield each complete new line appended to `path`, starting from its current end.
     Waits for the file if it doesn't exist yet (a fresh install has no mail), and starts
     over when the file is replaced or truncated."""
+    existed = os.path.exists(path)
     while not os.path.exists(path):
         time.sleep(poll)
     f = open(path, encoding="utf-8", errors="replace")
-    f.seek(0, os.SEEK_END)
+    if existed:
+        f.seek(0, os.SEEK_END)
     buffer = ""
-    while True:
-        chunk = f.readline()
-        if chunk:
-            buffer += chunk
-            if buffer.endswith("\n"):
-                line, buffer = buffer, ""
-                yield line
-            continue
-        time.sleep(poll)
-        try:
-            st = os.stat(path)
-        except FileNotFoundError:
-            continue
-        if st.st_ino != os.fstat(f.fileno()).st_ino or st.st_size < f.tell():
-            f.close()
-            f = open(path, encoding="utf-8", errors="replace")   # replaced or truncated: read it from the top
-            buffer = ""
+    try:
+        while True:
+            chunk = f.readline()
+            if chunk:
+                buffer += chunk
+                if buffer.endswith("\n"):
+                    line, buffer = buffer, ""
+                    yield line
+                continue
+            time.sleep(poll)
+            try:
+                st = os.stat(path)
+            except FileNotFoundError:
+                continue
+            if st.st_ino != os.fstat(f.fileno()).st_ino or st.st_size < f.tell():
+                f.close()
+                f = open(path, encoding="utf-8", errors="replace")   # replaced or truncated: read it from the top
+                buffer = ""
+    finally:
+        f.close()
 
 
 def main():
