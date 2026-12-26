@@ -400,6 +400,11 @@ Everyone whose code is in ECX:
 <a href="https://github.com/Divyanshgupta2580"><img src="https://avatars.githubusercontent.com/u/223312605?v=4&amp;s=80" width="40" height="40" alt="Divyanshgupta2580" title="Divyanshgupta2580" /></a>
 <a href="https://github.com/gardemia-desing"><img src="https://avatars.githubusercontent.com/u/73251899?v=4&amp;s=80" width="40" height="40" alt="gardemia-desing" title="gardemia-desing" /></a>
 <a href="https://github.com/ayushdwivedi-stack"><img src="https://avatars.githubusercontent.com/u/230009748?v=4&amp;s=80" width="40" height="40" alt="ayushdwivedi-stack" title="ayushdwivedi-stack" /></a>
+<a href="https://github.com/techkayacodes"><img src="https://avatars.githubusercontent.com/u/74741855?v=4&amp;s=80" width="40" height="40" alt="techkayacodes" title="techkayacodes" /></a>
+<a href="https://github.com/jodave911"><img src="https://avatars.githubusercontent.com/u/62954129?v=4&amp;s=80" width="40" height="40" alt="jodave911" title="jodave911" /></a>
+<a href="https://github.com/TuanChill"><img src="https://avatars.githubusercontent.com/u/93763718?v=4&amp;s=80" width="40" height="40" alt="TuanChill" title="TuanChill" /></a>
+<a href="https://github.com/Yuki638"><img src="https://avatars.githubusercontent.com/u/146157782?v=4&amp;s=80" width="40" height="40" alt="Yuki638" title="Yuki638" /></a>
+<a href="https://github.com/Devesh-Yadav10"><img src="https://avatars.githubusercontent.com/u/160987201?v=4&amp;s=80" width="40" height="40" alt="Devesh-Yadav10" title="Devesh-Yadav10" /></a>
 </p>
 <!-- wall:contributors:end -->
 

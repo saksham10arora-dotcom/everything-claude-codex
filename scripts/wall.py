@@ -18,7 +18,7 @@ READMES = [ROOT / "README.md", ROOT / "README.zh-CN.md"]
 def github_people(endpoint, query):
     out = subprocess.run(
         ["gh", "api", "--paginate", "-H", "Accept: application/vnd.github.star+json",
-         f"repos/{REPO}/{endpoint}?per_page=100", "--jq", query],
+         f"repos/{REPO}/{endpoint}{'&' if '?' in endpoint else '?'}per_page=100", "--jq", query],
         capture_output=True, text=True, check=True,
     ).stdout
     return [json.loads(line) for line in out.splitlines()]
@@ -50,6 +50,15 @@ def main():
     contributors = github_people(
         "contributors", f".[] | {human} | select(.login != \"claude\") | {user_fields}",
     )
+    # GitHub's contributor list can be hours behind, so add everyone with a merged pull request.
+    known = {person["login"] for person in contributors}
+    for person in github_people(
+        "pulls?state=closed&sort=created&direction=asc",
+        f".[] | select(.merged_at) | .user | {human} | select(.login != \"claude\") | {user_fields}",
+    ):
+        if person["login"] not in known:
+            known.add(person["login"])
+            contributors.append(person)
     stargazers = github_people(
         "stargazers", f".[] | .starred_at as $time | .user | {human} | {user_fields} + {{starred_at: $time}}",
     )
