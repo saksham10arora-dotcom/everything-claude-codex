@@ -69,11 +69,13 @@ class Guard(unittest.TestCase):
     def test_blocks_macos_disk_erase(self):
         for c in ("diskutil eraseDisk APFS Untitled disk2", "diskutil eraseVolume APFS Untitled disk2s1",
                   "diskutil partitionDisk disk2 1 GPT APFS Untitled 100%", "diskutil zeroDisk disk2",
-                  "diskutil randomDisk 1 disk2", "diskutil secureErase 0 disk2", "diskutil reformat disk2s1",
-                  "diskutil apfs deleteContainer disk2", "diskutil apfs deleteVolume disk2s1",
+                  "diskutil secureErase 0 disk2", "diskutil reformat disk2s1", "diskutil apfs deleteContainer disk2",
+                  "diskutil quiet eraseDisk APFS Untitled disk2", "diskutil quiet eraseVolume APFS Untitled disk2s1",
+                  "diskutil quiet partitionDisk disk2 1 GPT APFS Untitled 100%", "diskutil quiet zeroDisk disk2",
+                  "diskutil quiet secureErase 0 disk2", "diskutil quiet reformat disk2s1",
+                  "diskutil randomDisk 1 disk2", "diskutil apfs deleteVolume disk2s1",
                   "diskutil apfs eraseVolume disk2s1 -name Untitled",
-                  "diskutil apfs deleteVolumeGroup 12345678-1234-1234-1234-1234567890AB",
-                  "diskutil quiet eraseDisk APFS Untitled disk2",
+                  "diskutil apfs deleteVolumeGroup 12345678-1234-1234-1234-123456789ABC",
                   "diskutil quiet apfs deleteVolume disk2s1",
                   "dd if=x.img of=/dev/rdisk2", "dd if=x.img of=/dev/disk2"):
             self.assertEqual(decision(c), "deny", c)
