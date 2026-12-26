@@ -3,6 +3,5 @@ __pycache__/
 .DS_Store
 *.ecx-bak
 .venv/
-AGENTS.md
 .Codex/
 settings.local.json
