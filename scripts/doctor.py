@@ -55,27 +55,33 @@ def warn(name, note):
 def load(path):
     try:
         with open(path, encoding="utf-8") as f:   # settings files are UTF-8, whatever the system's default is
-            return json.load(f)
+            cfg = json.load(f)
     except Exception:
         return {}
+    return cfg if isinstance(cfg, dict) else {}
 
 
 def commands(cfg):
-    return [h.get("command", "") for groups in cfg.get("hooks", {}).values() for g in groups for h in g.get("hooks", [])]
+    hooks = cfg.get("hooks")
+    return [h["command"] for groups in (hooks.values() if isinstance(hooks, dict) else ()) if isinstance(groups, list)
+            for g in groups if isinstance(g, dict) and isinstance(g.get("hooks"), list)
+            for h in g["hooks"] if isinstance(h, dict) and isinstance(h.get("command"), str)]
 
 
 def hook_runs(cmds, script):
-    """Whether this script has a hook, and the Python in front of it can start. Bash reads the command, so a
-    Python path it would change (a space or backslashes without quotes) is as good as no hook."""
+    """Whether this script has a hook, the script is still there, and the Python in front of it can start. Bash reads
+    the command, so a Python path it would change (a space or backslashes without quotes) is as good as no hook."""
     for command in cmds:
         if script not in command:
             continue
-        if ".py" not in command:
-            return True
         try:
-            words = shlex.split(command)
+            words = [re.sub(r"\\([$`])", r"\1", w) for w in shlex.split(command)]
         except ValueError:   # a quote is never closed
             continue
+        if any(os.path.isabs(w) and w.endswith((".py", ".sh")) and not os.path.isfile(w) for w in words):
+            continue         # ECX was moved or deleted
+        if ".py" not in command:
+            return True
         if shutil.which(next((w for w in words if not re.match(r"\w+=", w)), "")):   # NAME=value comes first
             return True
     return False
@@ -109,7 +115,8 @@ def main():
         if hasattr(stream, "reconfigure"):  # None under pythonw
             stream.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--vault", default=os.environ.get("ECX_VAULT", os.path.join(HOME, "vault")))
+    ap.add_argument("--vault", default=os.environ.get("ECX_VAULT") or ecx_inventory.last_install(HOME)[0]
+                    or os.path.join(HOME, "vault"), help="default: the vault you installed ECX for")
     ap.add_argument("--hook", action="store_true", help="SessionStart mode: silent when healthy, a short warning when not")
     ap.add_argument("--json", action="store_true", help="Emit a JSON summary to stdout instead of human-readable text")
     a = ap.parse_args()
@@ -168,32 +175,36 @@ def run(vault, quick=False):
     git = ecx_packs.find_git() if sys.platform == "darwin" else which("git")
     check(git is not None, "git", "install Apple's command line developer tools (xcode-select --install) or git "
           "from Homebrew" if sys.platform == "darwin" else "install git")
-    check(os.path.isfile(os.path.join(vault, ".remember", "hot.md")), "hot.md (who you are, right now)", "run scripts/install.py")
+    sync = load(os.path.join(HOME, ".agent-sync", "config.json"))
+    installed = isinstance(sync.get("vault"), str) and os.path.realpath(sync["vault"]) == os.path.realpath(vault)
+    core = installed and sync.get("core") is True      # what install left out on purpose
+    without = sync["without"] if installed and isinstance(sync.get("without"), list) else []
+    rerun = "run " + ecx_inventory.pasteable(PYTHON, os.path.join(ECX, "scripts", "install.py"), "--vault", vault,
+                                             *["--core"] * core, *[f"--no-{agent}" for agent in without])
+    check(os.path.isfile(os.path.join(vault, ".remember", "hot.md")), "hot.md (who you are, right now)", rerun)
     # Check only the agents this vault is set up for (install --no-claude / --no-codex leaves one out).
     # A vault install never touched gets every check, so it is told to run install.
     claude_on = os.path.exists(os.path.join(vault, ".claude", "settings.json"))
     codex_on = os.path.exists(os.path.join(vault, ".codex", "hooks.json"))
-    sync = load(os.path.join(HOME, ".agent-sync", "config.json"))
-    installed = isinstance(sync, dict) and isinstance(sync.get("vault"), str) and \
-        os.path.realpath(sync["vault"]) == os.path.realpath(vault)
     if not (claude_on or codex_on or installed):
         claude_on = codex_on = True
+    claude_on, codex_on = claude_on and "claude" not in without, codex_on and "codex" not in without
     skills = ecx_plugin.skills()
     left_out = ()
+    if core or (claude_on and not ecx_plugin.enabled(HOME)
+                and ecx_inventory.skills_present(HOME, vault, skills) == {"boot"}):   # --core, before it was recorded
+        left_out = ("mcp_health.py", "usage_tracker.py", "notify_done.py", "tests_before_done.py")
+        warn("small install (--core), without the other skills and hooks", "optional: run ./install.sh to add them")
     if claude_on:
         if ecx_plugin.enabled(HOME):
             check(True, "skills: ECX plugin on in Claude Code (/ecx:boot, ...)", "")
         else:
             available = ecx_inventory.skills_present(HOME, vault, skills)
-            if available == {"boot"}:   # install.sh --core links only /boot, and leaves these hooks out
-                left_out = ("mcp_health.py", "usage_tracker.py", "notify_done.py", "tests_before_done.py")
-                warn("small install (--core), without the other skills and hooks", "optional: run scripts/install.py to add them")
-            else:
-                label = f"Claude skills available ({len(available)}/{len(skills)})"
-                if available and len(available) < len(skills):
-                    warn(label, "Optional skills missing: " + ", ".join(sorted(set(skills) - available)))
-                else:
-                    check(bool(available), label, fix="run scripts/install.py")
+            label = f"Claude skills available ({len(available)}/{len(skills)})"
+            if available and len(available) < len(skills) and not left_out:
+                warn(label, "Optional skills missing: " + ", ".join(sorted(set(skills) - available)))
+            elif not left_out or not available:
+                check(bool(available), label, fix=rerun)
 
     print("Hooks")
     v, c = [], ""   # the left-out agent's hooks read as empty (phone sync below looks at both)
@@ -202,24 +213,31 @@ def run(vault, quick=False):
     if claude_on:
         global_cfg = load(os.path.join(HOME, ".claude", "settings.json"))
         vault_cfg = load(os.path.join(vault, ".claude", "settings.json"))
+        if global_cfg.get("disableAllHooks") or vault_cfg.get("disableAllHooks"):
+            check(False, "Claude Code hooks are on (disableAllHooks)", "take disableAllHooks out of ~/.claude/settings.json "
+                  "and the vault's .claude/settings.json: with it, no hook runs, the danger guard included")
         g = commands(global_cfg)
         global_guard = hook_runs(g, "guard_dangerous.py") or ecx_inventory.guard(global_cfg)
         vault_guard = not global_guard and ecx_inventory.guard(vault_cfg)
         where = "vault" if vault_guard else "global"
-        check(global_guard or vault_guard, f"{where}: guard_dangerous.py", "run scripts/install.py")
+        check(global_guard or vault_guard, f"{where}: guard_dangerous.py", rerun)
         for script in ("mcp_health.py", "usage_tracker.py", "notify_done.py", "tests_before_done.py"):
             if script not in left_out:
-                check(hook_runs(g, script), f"global: {script}", "run scripts/install.py")
+                check(hook_runs(g, script), f"global: {script}", rerun)
         v = commands(vault_cfg)
         for script, label in (("session_context.sh", "session context"), ("inject --me claude", "agent-sync"),
                               ("update_hot.py", "hot.md refresh after /compact"), ("doctor.py", "session-start doctor")):
-            check(hook_runs(v, script), f"vault: {label}", "run scripts/install.py")
+            check(hook_runs(v, script), f"vault: {label}", rerun)
     if codex_on:
-        c = " ".join(commands(load(os.path.join(vault, ".codex", "hooks.json"))))
-        check("--me codex" in c, "Codex: agent-sync", "run scripts/install.py, then in Codex: /hooks, press t")
-        cg = " ".join(commands(load(os.path.join(HOME, ".codex", "hooks.json"))))
+        # Codex runs hooks in PowerShell on Windows, which hook_runs doesn't read
+        runs = hook_runs if os.name != "nt" else lambda cmds, script: script in " ".join(cmds)
+        codex = commands(load(os.path.join(vault, ".codex", "hooks.json")))
+        c = " ".join(codex)
+        found = runs(codex, "--me codex")
+        check(found, "Codex: agent-sync", rerun + ", then in Codex: /hooks, press t")
         if "tests_before_done.py" not in left_out:
-            check("tests_before_done.py" in cg, "Codex: tests before done", "run scripts/install.py, then in Codex: /hooks, press t")
+            found = runs(commands(load(os.path.join(HOME, ".codex", "hooks.json"))), "tests_before_done.py")
+            check(found, "Codex: tests before done", rerun + ", then in Codex: /hooks, press t")
 
     search = ecx_qmd.vault_state(HOME, vault)
     external = ecx_inventory.existing_search(load(os.path.join(vault, ".mcp.json")))

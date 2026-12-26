@@ -33,9 +33,10 @@ import stat
 import subprocess
 
 if __package__:
-    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd, install
+    from . import ecx_advanced, ecx_inventory, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd, install
 else:
     import ecx_advanced
+    import ecx_inventory
     import ecx_legacy
     import ecx_mcp
     import ecx_packs
@@ -84,8 +85,10 @@ SCRIPT_RX = re.compile(r"[\\/](" + "|".join(SCRIPT_DIRS) + r")[\\/]([^\\/\"' ]+)
 
 
 def is_ecx_command(command):
-    """True for a hook command that runs one of ECX's scripts, wherever ECX was installed from."""
-    return any(f"{m.group(1)}/{m.group(2)}" in SCRIPTS for m in SCRIPT_RX.finditer(command or ""))
+    """True for a hook command that runs one of ECX's scripts, wherever ECX was installed from. Your own
+    script with the same name in another folder is not one."""
+    return isinstance(command, str) and any(f"{m.group(1)}/{m.group(2)}" in SCRIPTS and ecx_legacy.in_ecx(command, m.start())
+               for m in SCRIPT_RX.finditer(command))
 
 
 def is_phone_sync(command):
@@ -108,7 +111,8 @@ def strip_hooks(cfg, match=None):
         kept_groups = []
         before = removed
         for g in hooks[event]:
-            entries = g.get("hooks", []) if isinstance(g, dict) else []
+            entries = g.get("hooks") if isinstance(g, dict) else None
+            entries = entries if isinstance(entries, list) else []
             kept = [h for h in entries if not (isinstance(h, dict) and match(h.get("command")))]
             removed += len(entries) - len(kept)
             if kept:
@@ -125,11 +129,21 @@ def strip_hooks(cfg, match=None):
     return removed
 
 
+def hook_commands(path):
+    """Every hook command in a settings file. Nothing when it can't be read."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            hooks = json.load(f)["hooks"]
+        return [h.get("command") for groups in hooks.values() for g in groups for h in g["hooks"]]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
 def strip_other(cfg):
     """Remove the status line and env values ECX added. Returns a list of what went."""
     gone = []
     line = cfg.get("statusLine")
-    if isinstance(line, dict) and "statusline/statusline.sh" in str(line.get("command", "")).replace("\\", "/"):
+    if isinstance(line, dict) and is_ecx_command(str(line.get("command") or "")):
         del cfg["statusLine"]
         gone.append("status line")
     env = cfg.get("env")
@@ -206,7 +220,7 @@ def restore_empty(cfg, path):
     for key, value in before.items():
         if isinstance(value, dict) and key not in cfg and all(v in ({}, []) for v in value.values()):
             cfg[key] = value                       # also {} itself, or {"Stop": []}
-        elif value == [] and key not in cfg:
+        elif (value == [] or key == "version") and key not in cfg:   # version: strip_cursor drops Cursor's with the rest
             cfg[key] = value
         elif isinstance(value, dict) and isinstance(cfg.get(key), dict):
             for sub, inner in value.items():
@@ -246,6 +260,9 @@ def clean_file(path, strip=strip_claude):
         return
     if DRY:
         say("~", f"would take out of {short(path)}: {what}")
+        return
+    if not os.access(path, os.W_OK):
+        say("x", f"can't write to {short(path)}, left as is. Remove the ECX entries by hand: {what}")
         return
     with open(path, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
@@ -578,7 +595,8 @@ def remove_part(part, vault):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--vault", default=os.path.join(HOME, "vault"))
+    last = ecx_inventory.last_install(HOME)[0]
+    ap.add_argument("--vault", default=last or os.path.join(HOME, "vault"), help="default: the vault you installed ECX for")
     ap.add_argument("--dry-run", action="store_true",
                     help="print every change it would make, and change nothing")
     a = ap.parse_args()
@@ -613,6 +631,10 @@ def main():
     print("Skills")
     remove_skill_links()
     ecx_packs.remove_all(HOME, DRY, say)
+    if last and os.path.realpath(last) != vault and any(
+            is_ecx_command(c) for p in settings_paths(last)[2:] for c in hook_commands(p)):
+        say("!", f"ECX is still set up in {short(last)}: run "
+                 + ecx_inventory.pasteable(os.path.join(ECX, "install.sh"), "--uninstall", "--vault", last))
 
     if DRY:
         print("\nDry run finished. Nothing was changed. Re-run without --dry-run to apply.\n")
