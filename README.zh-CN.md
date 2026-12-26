@@ -402,6 +402,9 @@ CI 会在 macOS 和 Linux（Python 3.9 与 3.12）以及 Windows（Python 3.12�
 <a href="https://github.com/Divyanshgupta2580"><img src="https://avatars.githubusercontent.com/u/223312605?v=4&amp;s=80" width="40" height="40" alt="Divyanshgupta2580" title="Divyanshgupta2580" /></a>
 <a href="https://github.com/gardemia-desing"><img src="https://avatars.githubusercontent.com/u/73251899?v=4&amp;s=80" width="40" height="40" alt="gardemia-desing" title="gardemia-desing" /></a>
 <a href="https://github.com/ayushdwivedi-stack"><img src="https://avatars.githubusercontent.com/u/230009748?v=4&amp;s=80" width="40" height="40" alt="ayushdwivedi-stack" title="ayushdwivedi-stack" /></a>
+<a href="https://github.com/5UM-4N"><img src="https://avatars.githubusercontent.com/u/296487808?v=4&amp;s=80" width="40" height="40" alt="5UM-4N" title="5UM-4N" /></a>
+<a href="https://github.com/ashwaniYadav1037"><img src="https://avatars.githubusercontent.com/u/144036363?v=4&amp;s=80" width="40" height="40" alt="ashwaniYadav1037" title="ashwaniYadav1037" /></a>
+<a href="https://github.com/Anshieee"><img src="https://avatars.githubusercontent.com/u/51117244?v=4&amp;s=80" width="40" height="40" alt="Anshieee" title="Anshieee" /></a>
 </p>
 <!-- wall:contributors:end -->
 
