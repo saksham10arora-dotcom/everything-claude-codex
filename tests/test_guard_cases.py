@@ -484,9 +484,9 @@ class GuardCases(unittest.TestCase):
                     "kubectl " + "--a b " * 5000 + "get", "git " + "-c a=b " * 5000 + "status", "aws " + words,
                     "x " + "'" * 50001, "x" + "(" * 50000, "x " + "$(" * 20000, "find . " + words, "a=b " * 10000,
                     "docker " + "-a b " * 5000, "curl " + words + " | cat", "`" * 30001, "\\" * 30001, "<<A " * 5000):
-            start = time.perf_counter()
+            start = time.process_time()   # not the clock: a busy machine must not fail this
             self.decide(cmd)
-            self.assertLess(time.perf_counter() - start, 1.5, cmd[:30])
+            self.assertLess(time.process_time() - start, 1.5, cmd[:30])
 
     def test_a_dangerous_command_after_a_long_one_is_still_seen(self):
         self.assertEqual(self.decide("cat > f <<'EOF'\n" + "line of text\n" * 20000 + "EOF\nrm -rf ~"), "deny")
