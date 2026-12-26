@@ -35,6 +35,10 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 - The notification when an agent is done counts messages with a picture, and skips the lines Claude Code writes when you interrupt it [#266] (@Devesh-Yadav10).
 - Image search is much faster when many notes use the same picture [#267].
 - Agent mail suggests a reply to the agent that wrote, not always Codex [#268] (@Devesh-Yadav10).
+- Install and uninstall keep your own hooks and status line when they share a file name with an ECX script. Doctor and uninstall use the vault you installed with, doctor stops reporting failures on small installs, and every settings file is checked before the first change [#276].
+- Phone sync pushes only notes, never other files you staged yourself, and no longer calls being offline a conflict [#275].
+- Agent mail is not lost after a crash or marked read before it was shown, and a full disk can't empty `hot.md` [#275].
+- The danger guard reads a command the way a shell does: it catches more hidden wipes and no longer asks about text in a commit message [#275].
 
 ### Changed
 - Claude Code and Codex are no longer required. `--no-claude` and `--no-codex` leave either one out, setup only sets up the agents you pick, and doctor checks only the agents the vault is set up for.
@@ -385,3 +389,5 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#266]: https://github.com/saksham10arora-dotcom/ecx/pull/266
 [#267]: https://github.com/saksham10arora-dotcom/ecx/pull/267
 [#268]: https://github.com/saksham10arora-dotcom/ecx/pull/268
+[#275]: https://github.com/saksham10arora-dotcom/ecx/pull/275
+[#276]: https://github.com/saksham10arora-dotcom/ecx/pull/276
