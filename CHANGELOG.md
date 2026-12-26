@@ -6,6 +6,7 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 
 ### Security
 - macOS: the guard blocks `diskutil` commands that erase or repartition a disk (`eraseDisk`, `eraseVolume`, `partitionDisk`, `zeroDisk`, `secureErase`, `reformat`, `apfs deleteContainer`), and `dd` onto a raw `/dev/rdisk` device. They used to pass [#250] (@jodave911).
+- macOS: the guard also blocks `diskutil randomDisk`, `apfs deleteVolume`, `apfs eraseVolume` and `apfs deleteVolumeGroup`, and any of these commands after `diskutil quiet` [#272] (@5UM-4N) [#277] (@Anshieee).
 - Windows: the watchdog starts Codex only from `PATH`. `watchdog check` run in a project folder could start a `codex.exe` from that folder [#241].
 
 ### Added
@@ -36,6 +37,9 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 - Image search is much faster when many notes use the same picture [#267].
 - Agent mail suggests a reply to the agent that wrote, not always Codex [#268] (@Devesh-Yadav10).
 - Install and uninstall keep your own hooks and status line when they share a file name with an ECX script. Doctor and uninstall use the vault you installed with, doctor stops reporting failures on small installs, and every settings file is checked before the first change [#276].
+- The optional knowledge graph drops old versions of changed notes and notes you deleted. They stayed searchable [#274] (@ashwaniYadav1037).
+- "Tests before done" no longer treats a failure after `&&` as "no tests found" [#273] (@aksbhaskar).
+- Windows: agent-sync tries again when another chat has its state file open, and leaves no temporary files behind [#275].
 - API keys, tokens and passwords in a `/compact` summary are hidden before it is saved to `hot.md`, which phone sync pushes to your private repo [#275].
 - Phone sync pushes only notes, never other files you staged yourself, and no longer calls being offline a conflict [#275].
 - Agent mail is not lost after a crash or marked read before it was shown, and a full disk can't empty `hot.md` [#275].
@@ -390,5 +394,9 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#266]: https://github.com/saksham10arora-dotcom/ecx/pull/266
 [#267]: https://github.com/saksham10arora-dotcom/ecx/pull/267
 [#268]: https://github.com/saksham10arora-dotcom/ecx/pull/268
+[#272]: https://github.com/saksham10arora-dotcom/ecx/pull/272
+[#273]: https://github.com/saksham10arora-dotcom/ecx/pull/273
+[#274]: https://github.com/saksham10arora-dotcom/ecx/pull/274
 [#275]: https://github.com/saksham10arora-dotcom/ecx/pull/275
 [#276]: https://github.com/saksham10arora-dotcom/ecx/pull/276
+[#277]: https://github.com/saksham10arora-dotcom/ecx/pull/277
