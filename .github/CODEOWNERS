@@ -1,6 +1,6 @@
-* @saksham10arora-dotcom
+* @saksham10arora-dotcom @aksbhaskar
 
-# The last matching line wins, so each line below names both maintainers.
+# The last matching line wins, so the lines below repeat the names from the first one.
 # CI, and the tests (including the Windows support tests from #69):
 /.github/workflows/ @saksham10arora-dotcom @aksbhaskar
 /tests/ @saksham10arora-dotcom @aksbhaskar
