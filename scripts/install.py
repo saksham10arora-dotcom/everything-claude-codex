@@ -846,8 +846,8 @@ def main():
     if a.with_opencode:
         opath = os.path.join(HOME, ".config", "opencode", "plugin", "ecx.js")
         with open(os.path.join(ECX, "agent-sync", "opencode", "ecx.js")) as f:
-            plugin = (f.read().replace('"__ECX_PYTHON__"', json.dumps(PY))
-                      .replace('"__ECX_BRIDGE__"', json.dumps(os.path.join(ECX, "agent-sync", "ecx_bridge.py"))))
+            opencode_plugin = (f.read().replace('"__ECX_PYTHON__"', json.dumps(PY))
+                               .replace('"__ECX_BRIDGE__"', json.dumps(os.path.join(ECX, "agent-sync", "ecx_bridge.py"))))
         mine = not os.path.exists(opath)
         if not mine:
             with open(opath, errors="replace") as f:
@@ -859,7 +859,7 @@ def main():
         else:
             mkdir(os.path.dirname(opath))
             with open(opath, "w") as f:
-                f.write(plugin)
+                f.write(opencode_plugin)
             say("+", "OpenCode: plugin in ~/.config/opencode/plugin/ecx.js (mail name: opencode)")
 
     for path, cfg in mcp_configs.items():

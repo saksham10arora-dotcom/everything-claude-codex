@@ -146,6 +146,11 @@ class BridgeInstall(unittest.TestCase):
         with open(p) as f:
             self.assertEqual(f.read(), "// my own plugin\n")
 
+    def test_with_opencode_keeps_plain_boot_command_without_claude_plugin(self):
+        out = self.run_script("install.py", "--name", "Ada", "--with-opencode")
+        self.assertIn("say: /boot", out)
+        self.assertNotIn("say: /ecx:boot", out)
+
 
 if __name__ == "__main__":
     unittest.main()
