@@ -209,6 +209,27 @@ class NoLoss(unittest.TestCase):
         leftovers = [n for n in os.listdir(self.state) if n.endswith(".tmp")]
         self.assertEqual(leftovers, [])
 
+    def test_a_state_file_in_use_is_tried_again(self):
+        # Windows refuses to replace a file that another chat has open.
+        with mock.patch.dict(os.environ, self.env):
+            spec = importlib.util.spec_from_file_location("sync_busy", SYNC)
+            sync = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(sync)
+        path, real, busy = os.path.join(sync.STATE_DIR, "codex-x.json"), os.replace, [3]
+
+        def replace(a, b):
+            if busy[0]:
+                busy[0] -= 1
+                raise PermissionError(13, "in use")
+            real(a, b)
+        with mock.patch.object(sync.os, "replace", replace), mock.patch.object(sync.time, "sleep"):
+            sync.save_state(path, {"offset": 1})
+            self.assertEqual(sync.load_state(path), {"offset": 1})
+            busy[0] = 99
+            self.assertRaises(PermissionError, sync.save_state, path, {"offset": 2})
+        self.assertEqual(sync.load_state(path), {"offset": 1})
+        self.assertEqual([n for n in os.listdir(sync.STATE_DIR) if n.endswith(".tmp")], [])
+
     def test_the_read_marker_never_moves_back(self):
         with mock.patch.dict(os.environ, self.env):
             spec = importlib.util.spec_from_file_location("sync_marker", SYNC)

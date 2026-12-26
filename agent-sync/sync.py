@@ -21,6 +21,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
@@ -162,7 +163,17 @@ def save_state(path, state):
     tmp = f"{path}.{os.getpid()}.tmp"   # one per process: two chats can save at the same moment
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(state, f)
-    os.replace(tmp, path)
+    try:
+        for wait in (0.01, 0.02, 0.05, 0.1, 0.2, 0.4, 0):
+            try:
+                return os.replace(tmp, path)
+            except PermissionError:   # Windows: another chat has the file open right now
+                if not wait:
+                    raise
+                time.sleep(wait)
+    except OSError:
+        os.unlink(tmp)
+        raise
 
 
 def fmt(turns, other, limit=TOTAL_CHARS):
