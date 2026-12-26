@@ -13,6 +13,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fake_tools import SKIP_WINDOWS, FakeTools  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+from scripts import ecx_setup  # noqa: E402
 SETUP = os.path.join(ROOT, "scripts", "ecx_setup.py")
 SKILLS = sorted(s for s in os.listdir(os.path.join(ROOT, "plugin", "skills")) if s != "setup")
 PACKS = ["pack:superpowers", "pack:mattpocock", "pack:anthropic", "pack:openai", "pack:wshobson", "pack:trailofbits"]
@@ -395,6 +398,31 @@ class SetupParts(unittest.TestCase):
             _r, events = self.remove(part)
             statuses.update(e["status"] for e in events)
         self.assertLessEqual(set(statuses), {"started", "progress", "warning", "done", "error"})
+
+
+class VaultSyncForwardSlashes(unittest.TestCase):
+    def test_recognizes_vault_sync_with_forward_slashes_and_ignores_other_sync(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            vault = os.path.join(tmp, "vault")
+            sync_path = os.path.join(vault, "scripts", "vault-sync", "sync.sh")
+            os.makedirs(os.path.dirname(sync_path))
+            with open(sync_path, "w", encoding="utf-8") as f:
+                f.write("#!/bin/sh\n")
+
+            other_sync = os.path.join(tmp, "other", "sync.sh")
+            os.makedirs(os.path.dirname(other_sync))
+            with open(other_sync, "w", encoding="utf-8") as f:
+                f.write("#!/bin/sh\n")
+
+            vault_fwd = vault.replace("\\", "/")
+            other_fwd = other_sync.replace("\\", "/")
+            vault_cmd = f"bash {vault_fwd}/scripts/vault-sync/sync.sh"
+            other_cmd = f"bash {other_fwd}"
+            own_cfg = {"hooks": {"Stop": [{"hooks": [{"command": vault_cmd}]}]}}
+            other_cfg = {"hooks": {"Stop": [{"hooks": [{"command": other_cmd}]}]}}
+
+            self.assertTrue(ecx_setup.vault_sync(own_cfg, vault))
+            self.assertFalse(ecx_setup.vault_sync(other_cfg, vault))
 
 
 if __name__ == "__main__":

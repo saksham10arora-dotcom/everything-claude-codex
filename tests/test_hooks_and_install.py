@@ -66,6 +66,15 @@ class Guard(unittest.TestCase):
                   "find / -delete", "find ~ -delete", "sudo find / -delete"):
             self.assertEqual(decision(c), "deny", c)
 
+    def test_blocks_macos_disk_erase(self):
+        for c in ("diskutil eraseDisk APFS Untitled disk2", "diskutil eraseVolume APFS Untitled disk2s1",
+                  "diskutil partitionDisk disk2 1 GPT APFS Untitled 100%", "diskutil zeroDisk disk2",
+                  "diskutil secureErase 0 disk2", "diskutil reformat disk2s1", "diskutil apfs deleteContainer disk2",
+                  "dd if=x.img of=/dev/rdisk2", "dd if=x.img of=/dev/disk2"):
+            self.assertEqual(decision(c), "deny", c)
+        for c in ("diskutil list", "diskutil info disk2"):
+            self.assertEqual(decision(c), "allow", c)
+
     def test_asks_before_risky(self):
         for c in ("rm -rf build", "git push --force origin main", "git reset --hard HEAD~3", "DROP TABLE users;"):
             self.assertEqual(decision(c), "ask", c)
@@ -249,6 +258,37 @@ class TestsBeforeDone(unittest.TestCase):
         self.assertEqual(out["decision"], "block")
         self.assertIn("unittest", out["reason"])
         self.assertIn("test_login", out["reason"])
+
+    def test_empty_python_discovery_does_not_block(self):
+        self.write("tests/test_empty.py", f"open(r'{self.runs}', 'a').write('x')\n")
+        self.trust()
+        out = self.stop(cmd=False)
+        self.assertNotIn("decision", out)
+        if sys.version_info >= (3, 12):
+            self.assertIn("no tests were found", out["systemMessage"])
+        else:
+            self.assertEqual(out, {})  # unittest discovery returned 0 before Python 3.12
+
+    def test_empty_discovery_fingerprint_suppresses_repeat(self):
+        self.write("tests/test_empty.py", f"open(r'{self.runs}', 'a').write('x')\n")
+        self.trust()
+        first = self.stop(cmd=False)
+        second = self.stop(cmd=False)
+        if sys.version_info >= (3, 12):
+            self.assertIn("no tests were found", first["systemMessage"])
+        else:
+            self.assertEqual(first, {})  # unittest discovery returned 0 before Python 3.12
+        self.assertEqual(second, {})
+        self.assertEqual(self.run_count(), 1)
+
+    def test_unrelated_runner_exit_five_still_blocks(self):
+        self.write("app.py", "x = 2\n")
+        self.write(".ecx/test-command",
+                   f'"{sys.executable}" -c "import sys; print(\'pytest\'); sys.exit(5)"\n')
+        self.trust()
+        out = self.stop(cmd=False)
+        self.assertEqual(out["decision"], "block")
+        self.assertIn("exit 5", out["reason"])
 
     def test_missing_test_runner_does_not_block(self):
         self.write("app.py", "x = 2\n")
@@ -789,7 +829,7 @@ class UpdateHot(unittest.TestCase):
 
     def run_hook(self, vault, summary):
         return subprocess.run([sys.executable, os.path.join(ROOT, "memory", "update_hot.py")],
-                              input=json.dumps({"summary": summary}), capture_output=True, text=True,
+                              input=json.dumps({"compact_summary": summary}), capture_output=True, text=True,
                               env={**os.environ, "ECX_VAULT": vault})
 
     def hot(self, text):

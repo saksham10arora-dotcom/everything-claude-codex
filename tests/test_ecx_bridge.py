@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -145,6 +146,14 @@ class BridgeInstall(unittest.TestCase):
         self.run_script("uninstall.py")
         with open(p) as f:
             self.assertEqual(f.read(), "// my own plugin\n")
+
+    def test_with_opencode_keeps_plain_boot_command_without_claude_plugin(self):
+        # a PATH without claude, or the real one registers the plugin here
+        self.env["PATH"] = os.pathsep.join(d for d in os.environ["PATH"].split(os.pathsep)
+                                           if not shutil.which("claude", path=d))
+        out = self.run_script("install.py", "--name", "Ada", "--with-opencode")
+        self.assertIn("say: /boot", out)
+        self.assertNotIn("say: /ecx:boot", out)
 
 
 if __name__ == "__main__":
