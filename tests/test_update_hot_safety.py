@@ -63,7 +63,7 @@ class UpdateHotSafety(unittest.TestCase):
     def test_bytes_that_are_not_utf8_are_kept(self):
         self.write(HOT.encode("utf-8") + b"caf\xe9 from an old editor\n")
         self.run_hook({"compact_summary": "a summary"})
-        self.assertIn(b"caf\xe9 from an old editor\n", self.read())
+        self.assertIn(b"caf\xe9 from an old editor", self.read())   # Windows ends the line with \r\n
         self.assertIn(b"a summary", self.read())
 
     @unittest.skipIf(os.name == "nt", "symlinks need extra rights on Windows")
