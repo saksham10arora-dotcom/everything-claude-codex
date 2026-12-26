@@ -97,7 +97,7 @@ def main():
                 for block in content
             )
             if (
-                text.strip() != "[Request interrupted by user]"
+                not text.lstrip().startswith("[Request interrupted by user")
                 and not text.lstrip().startswith("<")
                 and (text or has_image)
             ):

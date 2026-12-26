@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Refresh the README wall and optionally write the ECX site's wall.json.
+"""Refresh the wall in README.md and README.zh-CN.md, and optionally write the ECX site's wall.json.
 
 Run with an authenticated GitHub CLI:
     python3 scripts/wall.py [--snapshot /path/to/portfolio/public/ecx/wall.json]
@@ -11,7 +11,8 @@ from pathlib import Path
 import subprocess
 
 REPO = "saksham10arora-dotcom/ecx"
-README = Path(__file__).resolve().parents[1] / "README.md"
+ROOT = Path(__file__).resolve().parents[1]
+READMES = [ROOT / "README.md", ROOT / "README.zh-CN.md"]
 
 
 def github_people(endpoint, query):
@@ -28,7 +29,7 @@ def replace_wall(text, name, people):
     head, found_start, rest = text.partition(start)
     _, found_end, tail = rest.partition(end)
     if not found_start or not found_end:
-        raise SystemExit(f"README.md has no {name} wall markers")
+        raise SystemExit(f"a README has no {name} wall markers")
 
     faces = []
     for person in people:
@@ -53,10 +54,11 @@ def main():
         "stargazers", f".[] | .starred_at as $time | .user | {human} | {user_fields} + {{starred_at: $time}}",
     )
 
-    text = README.read_text(encoding="utf-8")
-    text = replace_wall(text, "contributors", contributors)
-    text = replace_wall(text, "stars", reversed(stargazers))
-    README.write_text(text, encoding="utf-8")
+    for readme in READMES:
+        text = readme.read_text(encoding="utf-8")
+        text = replace_wall(text, "contributors", contributors)
+        text = replace_wall(text, "stars", stargazers[::-1])
+        readme.write_text(text, encoding="utf-8")
 
     if args.snapshot:
         snapshot = {"updated": date.today().isoformat(), "contributors": contributors, "stargazers": stargazers}

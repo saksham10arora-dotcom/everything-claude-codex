@@ -167,6 +167,9 @@ class MainInputEncoding(unittest.TestCase):
             {"type": "user", "timestamp": recent, "message": {
                 "content": "[Request interrupted by user]",
             }},
+            {"type": "user", "timestamp": recent, "message": {
+                "content": [{"type": "text", "text": "[Request interrupted by user for tool use]"}],
+            }},
             {"type": "user", "timestamp": recent, "message": {"content": "<tool invocation>"}},
             {"type": "assistant", "message": {"content": "done"}},
         ])

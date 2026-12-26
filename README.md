@@ -68,9 +68,9 @@ Prefer the terminal? Everything below works without the app.
 
 ## See it work
 
-<p align="center"><a href="https://ecxapp.vercel.app"><img src="assets/clips/story.avif" alt="You tell Claude: we use pnpm, not npm. Then you ask Codex, and it guesses npm. With ECX they share one memory, so you tell one and they all know." width="100%" /></a></p>
+<p align="center"><a href="https://ecxapp.vercel.app"><img src="assets/clips/every-ai.avif" alt="Claude, Codex, Cursor, Antigravity, OpenCode, Grok, Muse, Duet, Dots, Pally and Instinct drop into their seats at one long table, next to the ECX computer" width="100%" /></a></p>
 
-<sub>Tell one agent something. Ask another. This is ECX in 21 seconds, and the full film is on <a href="https://ecxapp.vercel.app">the website</a>.</sub>
+<sub>Every agent you use gets a seat at the same memory. Tell one something, and the others know it too. Try it on <a href="https://ecxapp.vercel.app">the website</a>.</sub>
 
 ## With the app or without
 
@@ -233,13 +233,11 @@ ecx/
 
 ### 2. agent-sync and agent mail
 
-<p align="center"><img src="assets/clips/mail.avif" alt="Claude mails Codex, Codex wakes up, reads it and mails back" width="100%" /></p>
+<p align="center"><img src="assets/clips/wake.avif" alt="Codex is asleep. Claude sends a letter as a paper plane, it lands next to Codex, and Codex wakes up" width="100%" /></p>
 
 Before every message, a hook hands Claude Code and Codex the newest lines of each other's chats, Codex voice transcripts included. Local, one Python file, standard library only. Agents can also mail each other directly (`sync.py send`), and you get a readable log in `agents/AGENT_CHAT.md`.
 
 A message that asks for a reply stays owed until the other agent answers on its thread: `sync.py pending --me codex` lists what is owed, and owed mail is shown again on every turn until it is answered. `/ecx:watchdog` (or `--with-wake` at install) runs a small background service that wakes the other agent when mail needs its reply: it delivers the mail into the open Claude Code session through its built-in inbox, and into Codex with `codex queue`. It waits 30 seconds so a burst of mail costs one wake, nudges again 2, 6 and 18 minutes after each wake, and pings you only if there is still no answer 18 minutes after the last one (about 45 minutes in all) (notification and, if you set up a bot, Telegram). It never wakes a chat you typed in during the last 2 minutes, stops a thread after 8 wakes without you, wakes one agent at most 10 times an hour, prefers the chat that started the thread, and never wakes anyone for `--no-reply` mail.
-
-<p align="center"><img src="assets/clips/new-ai.avif" alt="A new AI arrives and already knows: we use pnpm here" width="100%" /></p>
 
 **Every other agent joins through a bridge** (`agent-sync/ecx_bridge.py`), which hands it the newest Claude Code and Codex turns plus its own agent mail:
 
@@ -271,7 +269,7 @@ Run `./install.sh --vault ~/vault --with-mcp` and restart your MCP client. The i
 
 ### 5. Phone vault: laptop shut, still works
 
-<p align="center"><img src="assets/clips/phone.avif" alt="On a phone: npm or pnpm? The answer comes back: pnpm, from the note Claude saved" width="100%" /></p>
+<p align="center"><img src="assets/clips/phones.avif" alt="Muse, Duet, Dots, Pally and Instinct step out of phones that light up one after another" width="100%" /></p>
 
 With `--with-phone`, your notes and a copy of your memory sync to your private GitHub repo after every reply. On your phone, Claude (Claude app) and Codex (ChatGPT app) work on that repo in the cloud. Say "I met Adi, he's at X": one note lands in `inbox/`, a GitHub Action merges it, and Claude files it next time you open your laptop.
 
@@ -384,13 +382,24 @@ Everyone whose code is in ECX:
 <a href="https://github.com/Suraj-codes1410"><img src="https://avatars.githubusercontent.com/u/196093439?v=4&amp;s=80" width="40" height="40" alt="Suraj-codes1410" title="Suraj-codes1410" /></a>
 <a href="https://github.com/harshi27-droid"><img src="https://avatars.githubusercontent.com/u/177484046?v=4&amp;s=80" width="40" height="40" alt="harshi27-droid" title="harshi27-droid" /></a>
 <a href="https://github.com/Furox-Art"><img src="https://avatars.githubusercontent.com/u/177975472?v=4&amp;s=80" width="40" height="40" alt="Furox-Art" title="Furox-Art" /></a>
-<a href="https://github.com/zza369111"><img src="https://avatars.githubusercontent.com/u/225616649?v=4&amp;s=80" width="40" height="40" alt="zza369111" title="zza369111" /></a>
-<a href="https://github.com/lb1192176991-lab"><img src="https://avatars.githubusercontent.com/u/244153020?v=4&amp;s=80" width="40" height="40" alt="lb1192176991-lab" title="lb1192176991-lab" /></a>
-<a href="https://github.com/AyhamJo7"><img src="https://avatars.githubusercontent.com/u/140757050?v=4&amp;s=80" width="40" height="40" alt="AyhamJo7" title="AyhamJo7" /></a>
-<a href="https://github.com/Vineetpandey0"><img src="https://avatars.githubusercontent.com/u/184404216?v=4&amp;s=80" width="40" height="40" alt="Vineetpandey0" title="Vineetpandey0" /></a>
+<a href="https://github.com/RealAkhlys"><img src="https://avatars.githubusercontent.com/u/129073050?v=4&amp;s=80" width="40" height="40" alt="RealAkhlys" title="RealAkhlys" /></a>
 <a href="https://github.com/Satyanshgaur"><img src="https://avatars.githubusercontent.com/u/166907211?v=4&amp;s=80" width="40" height="40" alt="Satyanshgaur" title="Satyanshgaur" /></a>
+<a href="https://github.com/ShashankS1011"><img src="https://avatars.githubusercontent.com/u/90891533?v=4&amp;s=80" width="40" height="40" alt="ShashankS1011" title="ShashankS1011" /></a>
+<a href="https://github.com/Vineetpandey0"><img src="https://avatars.githubusercontent.com/u/184404216?v=4&amp;s=80" width="40" height="40" alt="Vineetpandey0" title="Vineetpandey0" /></a>
+<a href="https://github.com/hunkyukang"><img src="https://avatars.githubusercontent.com/u/53483069?v=4&amp;s=80" width="40" height="40" alt="hunkyukang" title="hunkyukang" /></a>
+<a href="https://github.com/AyhamJo7"><img src="https://avatars.githubusercontent.com/u/140757050?v=4&amp;s=80" width="40" height="40" alt="AyhamJo7" title="AyhamJo7" /></a>
+<a href="https://github.com/lb1192176991-lab"><img src="https://avatars.githubusercontent.com/u/244153020?v=4&amp;s=80" width="40" height="40" alt="lb1192176991-lab" title="lb1192176991-lab" /></a>
+<a href="https://github.com/zza369111"><img src="https://avatars.githubusercontent.com/u/225616649?v=4&amp;s=80" width="40" height="40" alt="zza369111" title="zza369111" /></a>
+<a href="https://github.com/952800710"><img src="https://avatars.githubusercontent.com/u/48191989?v=4&amp;s=80" width="40" height="40" alt="952800710" title="952800710" /></a>
+<a href="https://github.com/Mugunth007"><img src="https://avatars.githubusercontent.com/u/81457130?v=4&amp;s=80" width="40" height="40" alt="Mugunth007" title="Mugunth007" /></a>
+<a href="https://github.com/mohamednabel91"><img src="https://avatars.githubusercontent.com/u/197044676?v=4&amp;s=80" width="40" height="40" alt="mohamednabel91" title="mohamednabel91" /></a>
+<a href="https://github.com/Moaz-Khur"><img src="https://avatars.githubusercontent.com/u/368934845?v=4&amp;s=80" width="40" height="40" alt="Moaz-Khur" title="Moaz-Khur" /></a>
 <a href="https://github.com/KiranSinha872"><img src="https://avatars.githubusercontent.com/u/231606215?v=4&amp;s=80" width="40" height="40" alt="KiranSinha872" title="KiranSinha872" /></a>
+<a href="https://github.com/hasitpbhatt"><img src="https://avatars.githubusercontent.com/u/778585?v=4&amp;s=80" width="40" height="40" alt="hasitpbhatt" title="hasitpbhatt" /></a>
+<a href="https://github.com/fazal-bhinder"><img src="https://avatars.githubusercontent.com/u/163873947?v=4&amp;s=80" width="40" height="40" alt="fazal-bhinder" title="fazal-bhinder" /></a>
 <a href="https://github.com/Divyanshgupta2580"><img src="https://avatars.githubusercontent.com/u/223312605?v=4&amp;s=80" width="40" height="40" alt="Divyanshgupta2580" title="Divyanshgupta2580" /></a>
+<a href="https://github.com/gardemia-desing"><img src="https://avatars.githubusercontent.com/u/73251899?v=4&amp;s=80" width="40" height="40" alt="gardemia-desing" title="gardemia-desing" /></a>
+<a href="https://github.com/ayushdwivedi-stack"><img src="https://avatars.githubusercontent.com/u/230009748?v=4&amp;s=80" width="40" height="40" alt="ayushdwivedi-stack" title="ayushdwivedi-stack" /></a>
 </p>
 <!-- wall:contributors:end -->
 
@@ -398,15 +407,61 @@ Everyone who starred it, thank you:
 
 <!-- wall:stars:start -->
 <p>
-<a href="https://github.com/vyasanbmathew2008"><img src="https://avatars.githubusercontent.com/u/285423314?v=4&amp;s=80" width="40" height="40" alt="vyasanbmathew2008" title="vyasanbmathew2008" /></a>
+<a href="https://github.com/kkamali04"><img src="https://avatars.githubusercontent.com/u/74396536?v=4&amp;s=80" width="40" height="40" alt="kkamali04" title="kkamali04" /></a>
+<a href="https://github.com/mntoyg"><img src="https://avatars.githubusercontent.com/u/158416969?v=4&amp;s=80" width="40" height="40" alt="mntoyg" title="mntoyg" /></a>
+<a href="https://github.com/gmereterivera-commits"><img src="https://avatars.githubusercontent.com/u/221104881?v=4&amp;s=80" width="40" height="40" alt="gmereterivera-commits" title="gmereterivera-commits" /></a>
+<a href="https://github.com/Lycidias93"><img src="https://avatars.githubusercontent.com/u/42116872?v=4&amp;s=80" width="40" height="40" alt="Lycidias93" title="Lycidias93" /></a>
+<a href="https://github.com/midlifemillenialmama-coder"><img src="https://avatars.githubusercontent.com/u/291348832?v=4&amp;s=80" width="40" height="40" alt="midlifemillenialmama-coder" title="midlifemillenialmama-coder" /></a>
+<a href="https://github.com/AyushHarinkhede"><img src="https://avatars.githubusercontent.com/u/186051420?v=4&amp;s=80" width="40" height="40" alt="AyushHarinkhede" title="AyushHarinkhede" /></a>
+<a href="https://github.com/nimah79"><img src="https://avatars.githubusercontent.com/u/20343056?v=4&amp;s=80" width="40" height="40" alt="nimah79" title="nimah79" /></a>
+<a href="https://github.com/parthsingla-sarvam"><img src="https://avatars.githubusercontent.com/u/366601301?v=4&amp;s=80" width="40" height="40" alt="parthsingla-sarvam" title="parthsingla-sarvam" /></a>
+<a href="https://github.com/mpdsports706"><img src="https://avatars.githubusercontent.com/u/62733421?v=4&amp;s=80" width="40" height="40" alt="mpdsports706" title="mpdsports706" /></a>
+<a href="https://github.com/The89thGuardian"><img src="https://avatars.githubusercontent.com/u/209399492?v=4&amp;s=80" width="40" height="40" alt="The89thGuardian" title="The89thGuardian" /></a>
+<a href="https://github.com/ComicIvans"><img src="https://avatars.githubusercontent.com/u/83135925?v=4&amp;s=80" width="40" height="40" alt="ComicIvans" title="ComicIvans" /></a>
+<a href="https://github.com/evgeniikim"><img src="https://avatars.githubusercontent.com/u/254703?v=4&amp;s=80" width="40" height="40" alt="evgeniikim" title="evgeniikim" /></a>
+<a href="https://github.com/maa101-hub"><img src="https://avatars.githubusercontent.com/u/146525990?v=4&amp;s=80" width="40" height="40" alt="maa101-hub" title="maa101-hub" /></a>
+<a href="https://github.com/AlmogAmiga"><img src="https://avatars.githubusercontent.com/u/48802241?v=4&amp;s=80" width="40" height="40" alt="AlmogAmiga" title="AlmogAmiga" /></a>
+<a href="https://github.com/leonardocker"><img src="https://avatars.githubusercontent.com/u/271618069?v=4&amp;s=80" width="40" height="40" alt="leonardocker" title="leonardocker" /></a>
+<a href="https://github.com/dhruvpanchal7"><img src="https://avatars.githubusercontent.com/u/53392153?v=4&amp;s=80" width="40" height="40" alt="dhruvpanchal7" title="dhruvpanchal7" /></a>
+<a href="https://github.com/Gatto-Gamer178"><img src="https://avatars.githubusercontent.com/u/222495688?v=4&amp;s=80" width="40" height="40" alt="Gatto-Gamer178" title="Gatto-Gamer178" /></a>
+<a href="https://github.com/Chiritsumo-Tsumugi"><img src="https://avatars.githubusercontent.com/u/129099303?v=4&amp;s=80" width="40" height="40" alt="Chiritsumo-Tsumugi" title="Chiritsumo-Tsumugi" /></a>
+<a href="https://github.com/askmetoo"><img src="https://avatars.githubusercontent.com/u/51628970?v=4&amp;s=80" width="40" height="40" alt="askmetoo" title="askmetoo" /></a>
+<a href="https://github.com/AbdullahFageeh"><img src="https://avatars.githubusercontent.com/u/201782838?v=4&amp;s=80" width="40" height="40" alt="AbdullahFageeh" title="AbdullahFageeh" /></a>
+<a href="https://github.com/Cmakii"><img src="https://avatars.githubusercontent.com/u/145870471?v=4&amp;s=80" width="40" height="40" alt="Cmakii" title="Cmakii" /></a>
+<a href="https://github.com/Cooliber"><img src="https://avatars.githubusercontent.com/u/210040735?v=4&amp;s=80" width="40" height="40" alt="Cooliber" title="Cooliber" /></a>
+<a href="https://github.com/shaikashfaaqhamja"><img src="https://avatars.githubusercontent.com/u/115101355?v=4&amp;s=80" width="40" height="40" alt="shaikashfaaqhamja" title="shaikashfaaqhamja" /></a>
+<a href="https://github.com/braces157"><img src="https://avatars.githubusercontent.com/u/202907774?v=4&amp;s=80" width="40" height="40" alt="braces157" title="braces157" /></a>
+<a href="https://github.com/Synalix"><img src="https://avatars.githubusercontent.com/u/95099886?v=4&amp;s=80" width="40" height="40" alt="Synalix" title="Synalix" /></a>
+<a href="https://github.com/mahmoodhassan10177"><img src="https://avatars.githubusercontent.com/u/309385995?v=4&amp;s=80" width="40" height="40" alt="mahmoodhassan10177" title="mahmoodhassan10177" /></a>
+<a href="https://github.com/EtrAZycho"><img src="https://avatars.githubusercontent.com/u/48143262?v=4&amp;s=80" width="40" height="40" alt="EtrAZycho" title="EtrAZycho" /></a>
 <a href="https://github.com/fraisasghar"><img src="https://avatars.githubusercontent.com/u/223228391?v=4&amp;s=80" width="40" height="40" alt="fraisasghar" title="fraisasghar" /></a>
+<a href="https://github.com/Ronit049"><img src="https://avatars.githubusercontent.com/u/184878603?v=4&amp;s=80" width="40" height="40" alt="Ronit049" title="Ronit049" /></a>
+<a href="https://github.com/bhabanisoren16-ship-it"><img src="https://avatars.githubusercontent.com/u/297664516?v=4&amp;s=80" width="40" height="40" alt="bhabanisoren16-ship-it" title="bhabanisoren16-ship-it" /></a>
+<a href="https://github.com/Maxugoski"><img src="https://avatars.githubusercontent.com/u/67680210?v=4&amp;s=80" width="40" height="40" alt="Maxugoski" title="Maxugoski" /></a>
+<a href="https://github.com/Malick-Tammal"><img src="https://avatars.githubusercontent.com/u/63257939?v=4&amp;s=80" width="40" height="40" alt="Malick-Tammal" title="Malick-Tammal" /></a>
+<a href="https://github.com/haykmv066-spec"><img src="https://avatars.githubusercontent.com/u/363890553?v=4&amp;s=80" width="40" height="40" alt="haykmv066-spec" title="haykmv066-spec" /></a>
+<a href="https://github.com/bwcummings1"><img src="https://avatars.githubusercontent.com/u/81990728?v=4&amp;s=80" width="40" height="40" alt="bwcummings1" title="bwcummings1" /></a>
+<a href="https://github.com/ZEROBRENE"><img src="https://avatars.githubusercontent.com/u/234146939?v=4&amp;s=80" width="40" height="40" alt="ZEROBRENE" title="ZEROBRENE" /></a>
+<a href="https://github.com/Narla7"><img src="https://avatars.githubusercontent.com/u/271024610?v=4&amp;s=80" width="40" height="40" alt="Narla7" title="Narla7" /></a>
+<a href="https://github.com/eng-08c89c267"><img src="https://avatars.githubusercontent.com/u/370500391?v=4&amp;s=80" width="40" height="40" alt="eng-08c89c267" title="eng-08c89c267" /></a>
+<a href="https://github.com/ausafulislam"><img src="https://avatars.githubusercontent.com/u/165744535?v=4&amp;s=80" width="40" height="40" alt="ausafulislam" title="ausafulislam" /></a>
+<a href="https://github.com/XODpedro"><img src="https://avatars.githubusercontent.com/u/79691349?v=4&amp;s=80" width="40" height="40" alt="XODpedro" title="XODpedro" /></a>
+<a href="https://github.com/ashanpicture-hue"><img src="https://avatars.githubusercontent.com/u/233733386?v=4&amp;s=80" width="40" height="40" alt="ashanpicture-hue" title="ashanpicture-hue" /></a>
+<a href="https://github.com/noyonahmedjoy"><img src="https://avatars.githubusercontent.com/u/335522809?v=4&amp;s=80" width="40" height="40" alt="noyonahmedjoy" title="noyonahmedjoy" /></a>
+<a href="https://github.com/Akakeshaa"><img src="https://avatars.githubusercontent.com/u/87091141?v=4&amp;s=80" width="40" height="40" alt="Akakeshaa" title="Akakeshaa" /></a>
+<a href="https://github.com/fiyinekisola"><img src="https://avatars.githubusercontent.com/u/248296443?v=4&amp;s=80" width="40" height="40" alt="fiyinekisola" title="fiyinekisola" /></a>
+<a href="https://github.com/Sanskar7964"><img src="https://avatars.githubusercontent.com/u/102857780?v=4&amp;s=80" width="40" height="40" alt="Sanskar7964" title="Sanskar7964" /></a>
+<a href="https://github.com/SOUL-2013"><img src="https://avatars.githubusercontent.com/u/343579176?v=4&amp;s=80" width="40" height="40" alt="SOUL-2013" title="SOUL-2013" /></a>
+<a href="https://github.com/saksham10arora-dotcom"><img src="https://avatars.githubusercontent.com/u/233152043?v=4&amp;s=80" width="40" height="40" alt="saksham10arora-dotcom" title="saksham10arora-dotcom" /></a>
+<a href="https://github.com/willowilly"><img src="https://avatars.githubusercontent.com/u/106379333?v=4&amp;s=80" width="40" height="40" alt="willowilly" title="willowilly" /></a>
+<a href="https://github.com/vyasanbmathew2008"><img src="https://avatars.githubusercontent.com/u/285423314?v=4&amp;s=80" width="40" height="40" alt="vyasanbmathew2008" title="vyasanbmathew2008" /></a>
 <a href="https://github.com/Adjureee"><img src="https://avatars.githubusercontent.com/u/167066974?v=4&amp;s=80" width="40" height="40" alt="Adjureee" title="Adjureee" /></a>
 <a href="https://github.com/d-kavinraja"><img src="https://avatars.githubusercontent.com/u/119875375?v=4&amp;s=80" width="40" height="40" alt="d-kavinraja" title="d-kavinraja" /></a>
 <a href="https://github.com/lifebeginner0-bot"><img src="https://avatars.githubusercontent.com/u/272412857?v=4&amp;s=80" width="40" height="40" alt="lifebeginner0-bot" title="lifebeginner0-bot" /></a>
 <a href="https://github.com/Zakii360"><img src="https://avatars.githubusercontent.com/u/269820836?v=4&amp;s=80" width="40" height="40" alt="Zakii360" title="Zakii360" /></a>
 <a href="https://github.com/NodeNexus"><img src="https://avatars.githubusercontent.com/u/175319203?v=4&amp;s=80" width="40" height="40" alt="NodeNexus" title="NodeNexus" /></a>
 <a href="https://github.com/mithunlingala30"><img src="https://avatars.githubusercontent.com/u/236995601?v=4&amp;s=80" width="40" height="40" alt="mithunlingala30" title="mithunlingala30" /></a>
-<a href="https://github.com/TarunMR007"><img src="https://avatars.githubusercontent.com/u/209085915?v=4&amp;s=80" width="40" height="40" alt="TarunMR007" title="TarunMR007" /></a>
+<a href="https://github.com/taru9-011"><img src="https://avatars.githubusercontent.com/u/209085915?v=4&amp;s=80" width="40" height="40" alt="taru9-011" title="taru9-011" /></a>
 <a href="https://github.com/brunnoceo"><img src="https://avatars.githubusercontent.com/u/362584142?v=4&amp;s=80" width="40" height="40" alt="brunnoceo" title="brunnoceo" /></a>
 <a href="https://github.com/sreenidhbonagiri"><img src="https://avatars.githubusercontent.com/u/67754320?v=4&amp;s=80" width="40" height="40" alt="sreenidhbonagiri" title="sreenidhbonagiri" /></a>
 <a href="https://github.com/thirteen88-GIT"><img src="https://avatars.githubusercontent.com/u/290708538?v=4&amp;s=80" width="40" height="40" alt="thirteen88-GIT" title="thirteen88-GIT" /></a>
@@ -533,7 +588,6 @@ Everyone who starred it, thank you:
 <a href="https://github.com/miyuki-05"><img src="https://avatars.githubusercontent.com/u/171423406?v=4&amp;s=80" width="40" height="40" alt="miyuki-05" title="miyuki-05" /></a>
 <a href="https://github.com/Vineetpandey0"><img src="https://avatars.githubusercontent.com/u/184404216?v=4&amp;s=80" width="40" height="40" alt="Vineetpandey0" title="Vineetpandey0" /></a>
 <a href="https://github.com/Satyanshgaur"><img src="https://avatars.githubusercontent.com/u/166907211?v=4&amp;s=80" width="40" height="40" alt="Satyanshgaur" title="Satyanshgaur" /></a>
-<a href="https://github.com/saksham10arora-dotcom"><img src="https://avatars.githubusercontent.com/u/233152043?v=4&amp;s=80" width="40" height="40" alt="saksham10arora-dotcom" title="saksham10arora-dotcom" /></a>
 </p>
 <!-- wall:stars:end -->
 

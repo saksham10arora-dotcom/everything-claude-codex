@@ -5,7 +5,7 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 ## Unreleased
 
 ### Security
-- macOS: the guard blocks `diskutil` commands that erase or repartition a disk (`eraseDisk`, `eraseVolume`, `partitionDisk`, `zeroDisk`, `secureErase`, `reformat`, `apfs deleteContainer`), and `dd` onto a raw `/dev/rdisk` device. They used to pass [#237].
+- macOS: the guard blocks `diskutil` commands that erase or repartition a disk (`eraseDisk`, `eraseVolume`, `partitionDisk`, `zeroDisk`, `secureErase`, `reformat`, `apfs deleteContainer`), and `dd` onto a raw `/dev/rdisk` device. They used to pass [#250] (@jodave911).
 - Windows: the watchdog starts Codex only from `PATH`. `watchdog check` run in a project folder could start a `codex.exe` from that folder [#241].
 
 ### Added
@@ -26,6 +26,15 @@ What changed in ECX, newest first. ECX ships from `main`; tagged releases are li
 - Uninstall no longer leaves empty `enabledPlugins` and `extraKnownMarketplaces` keys in a `settings.json` you already had [#236].
 - Windows: the notification when an agent is done shows a project folder's name correctly when it has accents or non-Latin letters [#240] (@RealAkhlys).
 - The MCP health hook closes the files it opens [#243] (@fazal-bhinder).
+- Windows: the installer recognizes the vault sync hook you already have when its path uses forward slashes [#249] (@techkayacodes).
+- When a skill pack gets smaller, a re-run says which skills it removed and also deletes the old subagent copies [#256] (@TuanChill).
+- `--with-opencode` no longer changes the last line of the installer: it says `/boot` when the Claude Code plugin isn't installed [#257] (@Yuki638).
+- The summary Claude Code writes on `/compact` now reaches `hot.md` [#263] (@Devesh-Yadav10).
+- Live agent mail shows the very first message, when the mail file did not exist yet [#264] (@Devesh-Yadav10).
+- "Tests before done" lets the agent finish when pytest or unittest finds no tests, and says so [#265] (@Devesh-Yadav10).
+- The notification when an agent is done counts messages with a picture, and skips the lines Claude Code writes when you interrupt it [#266] (@Devesh-Yadav10).
+- Image search is much faster when many notes use the same picture [#267].
+- Agent mail suggests a reply to the agent that wrote, not always Codex [#268] (@Devesh-Yadav10).
 
 ### Changed
 - Claude Code and Codex are no longer required. `--no-claude` and `--no-codex` leave either one out, setup only sets up the agents you pick, and doctor checks only the agents the vault is set up for.
@@ -366,3 +375,13 @@ The first tagged release. [Release notes](https://github.com/saksham10arora-dotc
 [#240]: https://github.com/saksham10arora-dotcom/ecx/pull/240
 [#241]: https://github.com/saksham10arora-dotcom/ecx/pull/241
 [#243]: https://github.com/saksham10arora-dotcom/ecx/pull/243
+[#249]: https://github.com/saksham10arora-dotcom/ecx/pull/249
+[#250]: https://github.com/saksham10arora-dotcom/ecx/pull/250
+[#256]: https://github.com/saksham10arora-dotcom/ecx/pull/256
+[#257]: https://github.com/saksham10arora-dotcom/ecx/pull/257
+[#263]: https://github.com/saksham10arora-dotcom/ecx/pull/263
+[#264]: https://github.com/saksham10arora-dotcom/ecx/pull/264
+[#265]: https://github.com/saksham10arora-dotcom/ecx/pull/265
+[#266]: https://github.com/saksham10arora-dotcom/ecx/pull/266
+[#267]: https://github.com/saksham10arora-dotcom/ecx/pull/267
+[#268]: https://github.com/saksham10arora-dotcom/ecx/pull/268
