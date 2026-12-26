@@ -3,7 +3,7 @@
 #                        ./install.sh --vault ~/notes --name Ada --with-phone --with-mcp
 #                        ./install.sh --uninstall --vault ~/notes   (takes out what ECX added, removes skill links)
 set -e
-cd "$(dirname "$0")"
+HERE=$(CDPATH='' cd "$(dirname "$0")" && pwd)   # no cd: a relative --vault is relative to where you are
 # On Windows (Git Bash) python3 is usually the Microsoft Store placeholder: it is on PATH,
 # so `command -v` passes, and it only opens the Store. Same pick as hooks/session_context.sh.
 WANT=python3
@@ -21,11 +21,11 @@ for cand in "$WANT" python3 python; do
   break
 done
 [[ $PY ]] || { echo "ECX needs $WANT (3.9+)"; exit 1; }
-if [[ "$1" == "--uninstall" ]]; then shift; exec "$PY" scripts/uninstall.py "$@"; fi
+if [[ "$1" == "--uninstall" ]]; then shift; exec "$PY" "$HERE/scripts/uninstall.py" "$@"; fi
 has_vault=false
 for arg in "$@"; do
   case "$arg" in
-    -h|--help) exec "$PY" scripts/install.py --help ;;
+    -h|--help) exec "$PY" "$HERE/scripts/install.py" --help ;;
     --vault|--vault=*) has_vault=true ;;
   esac
 done
@@ -34,10 +34,19 @@ if [[ "$has_vault" == false ]]; then
     echo 'Non-interactive install needs --vault PATH. Run ./install.sh --help for options.' >&2
     exit 2
   fi
-  read -r -p "Where should your vault (notes folder) live? [~/vault] " V; V=${V:-~/vault}
-  read -r -p "Your first name (agents use it): " N; N=${N:-me}
+  # A re-run offers what you chose last time, so Enter never starts a second vault.
+  LAST_V=$(PYTHONUTF8=1 "$PY" "$HERE/scripts/ecx_inventory.py" vault)
+  LAST_N=$(PYTHONUTF8=1 "$PY" "$HERE/scripts/ecx_inventory.py" name)
+  read -r -p "Where should your vault (notes folder) live? [${LAST_V:-~/vault}] " V; V=${V:-${LAST_V:-$HOME/vault}}
+  # A folder dragged into the terminal comes with quotes, or with \ before each space.
+  case $V in
+    \'*\'|\"*\") V=${V:1:${#V}-2} ;;
+    *\\*) [[ $WANT == python ]] || V=$(printf '%s' "$V" | sed 's/\\\(.\)/\1/g') ;;
+  esac
+  case $V in /*|\~*|[A-Za-z]:*) ;; *) V=$HOME/$V ;; esac
+  read -r -p "Your first name (agents use it)${LAST_N:+ [$LAST_N]}: " N; N=${N:-${LAST_N:-me}}
   read -r -p "Add this install to the public count? One request to GitHub, nothing about you is sent. [y/N] " C
   set -- --vault "${V/#\~/$HOME}" --name "$N" "$@"
   if [[ "$C" =~ ^[Yy] ]]; then set -- "$@" --count-install; fi
 fi
-exec "$PY" scripts/install.py "$@"
+exec "$PY" "$HERE/scripts/install.py" "$@"

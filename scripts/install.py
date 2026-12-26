@@ -24,9 +24,10 @@ import sys
 import urllib.request
 
 if __package__:
-    from . import ecx_advanced, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd
+    from . import ecx_advanced, ecx_inventory, ecx_legacy, ecx_mcp, ecx_packs, ecx_plugin, ecx_qmd
 else:
     import ecx_advanced
+    import ecx_inventory
     import ecx_legacy
     import ecx_mcp
     import ecx_packs
@@ -142,16 +143,37 @@ def load_json(path):
         return json.load(f)
 
 
+def odd_shape(cfg):
+    """What in a settings file's hooks or env has a type ECX can't add to, or None."""
+    if not isinstance(cfg, dict):
+        return "it should be a JSON object: { ... }"
+    for key in ("hooks", "env", "ecx-session-start"):
+        if not isinstance(cfg.get(key, {}), dict):
+            return f'"{key}" should be an object: {{ ... }}'
+    for event, groups in {**cfg.get("hooks", {}), **cfg.get("ecx-session-start", {})}.items():
+        if not (isinstance(groups, list) and all(isinstance(g, dict) and isinstance(g.get("hooks", []), list) for g in groups)
+                and all(isinstance(h, dict) and isinstance(h.get("command", ""), str)
+                        for g in groups for h in [g] + g.get("hooks", []))):
+            return f'"{event}" should be a list of hooks: [ ... ]'
+    return None
+
+
 def check_json_files(paths):
-    """Stop before changing anything if a settings file ECX merges into isn't valid JSON."""
+    """Stop before changing anything if ECX can't merge into a settings file."""
     bad = []
     for path in paths:
         try:
-            load_json(path)
+            why = odd_shape(load_json(path))
         except ValueError as e:
-            bad.append(f"{path.replace(HOME, '~')} ({e})")
+            why = e
+        except OSError as e:
+            why = e.strerror
+        if not why and os.path.exists(path) and not os.access(path, os.W_OK):
+            why = "you can't write to it"
+        if why:
+            bad.append(f"{path.replace(HOME, '~')} ({why})")
     if bad:
-        print("\nECX didn't change anything: these settings files aren't valid JSON, so it can't merge into them safely:")
+        print("\nECX didn't change anything: these settings files aren't valid JSON it can safely add to:")
         for b in bad:
             print(f"  x {b}")
         print("Fix them (or move them aside), then run the installer again.\n")
@@ -182,12 +204,14 @@ ECX_SCRIPT = re.compile(r"[\\/](hooks|scripts|agent-sync|memory|phone-vault|stat
 
 def script_key(command):
     """What an ECX hook runs, without the Python or ECX path in front of it: a re-run after a
-    Python upgrade, or with ECX in a new folder, then finds the hook it added before. The same goes
-    for a hook written for the other shell: Bash and PowerShell quote a path and hide output differently."""
+    Python upgrade, or with ECX or the vault in a new folder, then finds the hook it added before. The
+    same goes for a hook written for the other shell: Bash and PowerShell quote a path and hide output
+    differently."""
     m = ECX_SCRIPT.search(command or "")
-    if not m:
+    if not m or not ecx_legacy.in_ecx(command, m.start()):   # your own script can have the same name
         return None
-    args = m.group(3).strip().rstrip(")").replace(" &", "").replace(">/dev/null 2>&1", "").strip()
+    args = re.sub(r'--vault ("(\\.|`.|[^"\\`])*"|\S+)', "--vault", m.group(3))   # the vault may have moved
+    args = args.strip().rstrip(")").replace(" &", "").replace(">/dev/null 2>&1", "").strip()
     return m.group(1), m.group(2), re.sub(r"[\\`]+", "/", args)
 
 
@@ -618,8 +642,11 @@ def setup_advanced(vault, mcp_path, vpath, images, env_prefix):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--vault", default=os.path.join(HOME, "vault"))
-    ap.add_argument("--name", default=os.environ.get("USER", "me"))
+    last_vault, last_name = ecx_inventory.last_install(HOME)
+    ap.add_argument("--vault", default=last_vault or os.path.join(HOME, "vault"),
+                    help="your notes folder (default: the one from your last install, or ~/vault)")
+    ap.add_argument("--name", default=last_name or os.environ.get("USER", "me"),
+                    help="your first name (default: the one from your last install)")
     ap.add_argument("--with-mcp", action="store_true", help="register the local ecx-memory server for Claude Desktop, Cursor and Windsurf")
     ap.add_argument("--with-phone", action="store_true", help="sync the vault to its GitHub remote after every reply")
     ap.add_argument("--with-wake", action="store_true",
@@ -684,7 +711,9 @@ def main():
         if "ecx-memory" in servers and not ecx_mcp.is_ours(servers["ecx-memory"], ECX, vault):
             ap.error(f"{path} already defines a different ecx-memory server")
         mcp_configs[path] = cfg
-    check_json_files([gpath, vpath, cpath, cgpath, cfgp])
+    apath = os.path.join(HOME, ".gemini", "config", "hooks.json")
+    upath = os.path.join(HOME, ".cursor", "hooks.json")
+    check_json_files([gpath, vpath, cpath, cgpath, cfgp] + [apath] * a.with_agy + [upath] * a.with_cursor)
 
     bridge_paths = ecx_bridges.paths(HOME)
     bridge_specs = ecx_bridges.specs(ECX, PY, vault)
@@ -839,7 +868,6 @@ def main():
         # reads the name and vault from ~/.agent-sync/config.json instead.
         bridge = command_line(PY, os.path.join(ECX, "agent-sync", "ecx_bridge.py"))
     if a.with_agy:
-        apath = os.path.join(HOME, ".gemini", "config", "hooks.json")
         ag = load_json(apath)
         block = ag.setdefault("ecx-session-start", {}).setdefault("SessionStart", [])
         block[:] = [x for x in block if "ecx_bridge.py" not in str(x.get("command", ""))]
@@ -847,7 +875,6 @@ def main():
         save_json(apath, ag)
         say("+", "Antigravity: session-start hook in ~/.gemini/config/hooks.json (mail name: agy)")
     if a.with_cursor:
-        upath = os.path.join(HOME, ".cursor", "hooks.json")
         cu = load_json(upath)
         cu.setdefault("version", 1)
         block = cu.setdefault("hooks", {}).setdefault("sessionStart", [])
@@ -901,8 +928,12 @@ def main():
     # agent mail renders to a markdown file you can read
     mkdir(os.path.join(HOME, ".agent-sync"))
     cfg = load_json(cfgp)
-    cfg.setdefault("chat_md", os.path.join(vault, "agents", "AGENT_CHAT.md"))
+    if cfg.get("chat_md") in (None, os.path.join(last_vault, "agents", "AGENT_CHAT.md")):   # a path you chose stays
+        cfg["chat_md"] = os.path.join(vault, "agents", "AGENT_CHAT.md")
     cfg.update({"user": a.name, "vault": vault})        # read by agent-sync/ecx_bridge.py
+    # for doctor: what this install left out on purpose. --core takes nothing out, so after a full install it isn't one.
+    full = any(name in json.dumps(load_json(p)) for p, name in ((gpath, "mcp_health.py"), (cgpath, "tests_before_done.py")))
+    cfg.update({"core": a.core and not full, "without": ["claude"] * a.no_claude + ["codex"] * a.no_codex})
     save_json(cfgp, cfg)
 
     if not a.with_wake:
@@ -962,7 +993,7 @@ def main():
     else:
         start = f"Open your agent in {vault} and ask it to read AGENTS.md"
     print(f"\nDone. {start}\n"
-          f"Check everything any time: {PYTHON} {ECX}/scripts/doctor.py --vault {vault}\n")
+          f"Check everything any time: {ecx_inventory.pasteable(PYTHON, ECX + '/scripts/doctor.py', '--vault', vault)}\n")
 
 
 if __name__ == "__main__":
