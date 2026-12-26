@@ -22,7 +22,8 @@ BLOCK = [
      "deletes your whole disk or home folder"),
     (r"(?<![\w./-])mkfs(\.\w+)?\b(?![*-])", "formats a disk"),
     (r"\bdd\b.*\bof=/dev/(r?disk|sd|nvme)", "overwrites a raw disk"),
-    (r"\bdiskutil\s+(eraseDisk|eraseVolume|partitionDisk|zeroDisk|secureErase|reformat|apfs\s+deleteContainer)\b",
+    (r"\bdiskutil\s+(quiet\s+)?(eraseDisk|eraseVolume|partitionDisk|zeroDisk|secureErase|reformat|randomDisk"
+     r"|apfs\s+(deleteContainer|deleteVolumeGroup|deleteVolume|eraseVolume))\b",
      "erases a disk"),
     (r":\(\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:", "is a fork bomb"),
     (r"\bchmod\s+(-R\s+)?777\s+(/|~|\$HOME)(\s|$)", "opens your whole system to everyone"),
