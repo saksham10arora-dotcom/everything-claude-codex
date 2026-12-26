@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Refresh the README wall and optionally write the ECX site's wall.json.
+"""Refresh the wall in README.md and README.zh-CN.md, and optionally write the ECX site's wall.json.
 
 Run with an authenticated GitHub CLI:
     python3 scripts/wall.py [--snapshot /path/to/portfolio/public/ecx/wall.json]
@@ -11,13 +11,14 @@ from pathlib import Path
 import subprocess
 
 REPO = "saksham10arora-dotcom/ecx"
-README = Path(__file__).resolve().parents[1] / "README.md"
+ROOT = Path(__file__).resolve().parents[1]
+READMES = [ROOT / "README.md", ROOT / "README.zh-CN.md"]
 
 
 def github_people(endpoint, query):
     out = subprocess.run(
         ["gh", "api", "--paginate", "-H", "Accept: application/vnd.github.star+json",
-         f"repos/{REPO}/{endpoint}?per_page=100", "--jq", query],
+         f"repos/{REPO}/{endpoint}{'&' if '?' in endpoint else '?'}per_page=100", "--jq", query],
         capture_output=True, text=True, check=True,
     ).stdout
     return [json.loads(line) for line in out.splitlines()]
@@ -28,7 +29,7 @@ def replace_wall(text, name, people):
     head, found_start, rest = text.partition(start)
     _, found_end, tail = rest.partition(end)
     if not found_start or not found_end:
-        raise SystemExit(f"README.md has no {name} wall markers")
+        raise SystemExit(f"a README has no {name} wall markers")
 
     faces = []
     for person in people:
@@ -49,14 +50,24 @@ def main():
     contributors = github_people(
         "contributors", f".[] | {human} | select(.login != \"claude\") | {user_fields}",
     )
+    # GitHub's contributor list can be hours behind, so add everyone with a merged pull request.
+    known = {person["login"] for person in contributors}
+    for person in github_people(
+        "pulls?state=closed&sort=created&direction=asc",
+        f".[] | select(.merged_at) | .user | {human} | select(.login != \"claude\") | {user_fields}",
+    ):
+        if person["login"] not in known:
+            known.add(person["login"])
+            contributors.append(person)
     stargazers = github_people(
         "stargazers", f".[] | .starred_at as $time | .user | {human} | {user_fields} + {{starred_at: $time}}",
     )
 
-    text = README.read_text(encoding="utf-8")
-    text = replace_wall(text, "contributors", contributors)
-    text = replace_wall(text, "stars", reversed(stargazers))
-    README.write_text(text, encoding="utf-8")
+    for readme in READMES:
+        text = readme.read_text(encoding="utf-8")
+        text = replace_wall(text, "contributors", contributors)
+        text = replace_wall(text, "stars", stargazers[::-1])
+        readme.write_text(text, encoding="utf-8")
 
     if args.snapshot:
         snapshot = {"updated": date.today().isoformat(), "contributors": contributors, "stargazers": stargazers}

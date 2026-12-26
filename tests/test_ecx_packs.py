@@ -103,6 +103,26 @@ class Packs(unittest.TestCase):
         self.said = []
         ecx_packs.install(list(ids), self.home, dry, self.say)
 
+    def install_as_windows(self, *ids):
+        """install() where Windows refuses file symlinks, so subagents are copied."""
+        real = os.symlink
+
+        def no_file_links(src, dst, target_is_directory=False):
+            if not target_is_directory:
+                raise OSError("symlinks need Developer Mode")
+            real(src, dst, target_is_directory=True)
+
+        with mock.patch.object(ecx_packs.os, "symlink", no_file_links), \
+                mock.patch.object(ecx_packs.os, "name", "nt"):
+            self.install(*ids)
+
+    def drop(self, repo, *files):
+        """A newer commit of the repo without these files, and the pin moved to it."""
+        for rel in files:
+            os.remove(os.path.join(self.works[repo][0], *rel.split("/")))
+        self.shas[repo].append(pack_fixtures.more_commit(self.works, repo, {}))
+        os.environ["ECX_PACKS_PINS"] = self.pins(*ecx_packs.BY_ID)
+
     def path(self, *parts):
         return os.path.join(self.home, *parts)
 
@@ -304,26 +324,14 @@ class Packs(unittest.TestCase):
         self.assertEqual(os.listdir(self.path(".claude", "agents")), [])
 
     def test_subagent_copies_when_windows_refuses_file_symlinks(self):
-        real = os.symlink
-
-        def no_file_links(src, dst, target_is_directory=False):
-            if not target_is_directory:
-                raise OSError("symlinks need Developer Mode")
-            real(src, dst, target_is_directory=True)
-
-        def as_windows(*ids):
-            with mock.patch.object(ecx_packs.os, "symlink", no_file_links), \
-                    mock.patch.object(ecx_packs.os, "name", "nt"):
-                self.install(*ids)
-
-        as_windows("wshobson")
+        self.install_as_windows("wshobson")
         sub = self.path(".claude", "agents")
         reviewer = os.path.join(sub, "reviewer.md")
         self.assertTrue(os.path.isfile(reviewer) and not os.path.islink(reviewer))
         copies = ecx_packs.load_state(self.home)["wshobson"]["copies"]
         self.assertEqual(sorted(copies), [os.path.join(sub, "debugger.md"), reviewer])
 
-        as_windows("wshobson")                  # a re-run takes its own copies back, not as yours
+        self.install_as_windows("wshobson")     # a re-run takes its own copies back, not as yours
         self.assertNotIn("not a pack link", self.text())
         self.assertIn("wshobson: 1 skill already linked, nothing changed", self.text())
 
@@ -332,6 +340,42 @@ class Packs(unittest.TestCase):
         ecx_packs.remove("wshobson", self.home, False, self.say)
         self.assertFalse(os.path.lexists(reviewer))
         self.assertTrue(os.path.isfile(os.path.join(sub, "debugger.md")))
+
+    def test_an_update_says_which_skills_it_removed(self):
+        self.install("superpowers")
+        self.drop("obra/superpowers", "skills/shared/SKILL.md")
+        self.install("superpowers")
+        for agent in (".claude", ".agents"):
+            self.assertEqual(os.listdir(self.path(agent, "skills")), ["brainstorming"])
+        self.assertIn(("-", "superpowers: removed old links: shared"), self.said)
+        self.assertIn(("=", "superpowers: 1 skill already linked"), self.said)
+        self.assertNotIn("nothing changed", self.text())
+
+        self.install("superpowers")             # said once, not on every run after
+        self.assertNotIn("removed", self.text())
+        self.assertIn("nothing changed", self.text())
+
+    def test_an_update_removes_subagent_copies_the_pack_dropped(self):
+        self.install_as_windows("wshobson")
+        self.drop("wshobson/agents", "plugins/b/agents/debugger.md")
+        self.install_as_windows("wshobson")
+        sub = self.path(".claude", "agents")
+        self.assertEqual(os.listdir(sub), ["reviewer.md"])
+        self.assertIn(("-", "wshobson: removed old links: debugger"), self.said)
+        self.assertNotIn("nothing changed", self.text())
+        self.assertEqual(list(ecx_packs.load_state(self.home)["wshobson"]["copies"]),
+                         [os.path.join(sub, "reviewer.md")])
+
+    def test_an_update_keeps_a_subagent_copy_you_changed(self):
+        self.install_as_windows("wshobson")
+        debugger = self.path(".claude", "agents", "debugger.md")
+        with open(debugger, "a") as f:
+            f.write("my edit\n")
+        self.drop("wshobson/agents", "plugins/b/agents/debugger.md")
+        self.install_as_windows("wshobson")
+        with open(debugger) as f:
+            self.assertEqual(f.read(), "debugger\nmy edit\n")
+        self.assertNotIn("removed", self.text())
 
     def test_a_link_you_replaced_is_not_removed(self):
         self.install("superpowers")

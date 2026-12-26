@@ -44,7 +44,7 @@ class HooksReadUtf8(unittest.TestCase):
             f.write("# Updated: never\n\n## WHO\nAda — Kyōto\n")
         summary = "Fixed the \U0001F3CF score bot → done, Kyōto notes filed"
         # where Python's default isn't UTF-8: ASCII under the C locale on macOS and Linux, cp1252 on Windows
-        r = hook(UPDATE_HOT, {"summary": summary}, home, ECX_VAULT=vault, LC_ALL="C", LANG="C", PYTHONUTF8="0",
+        r = hook(UPDATE_HOT, {"compact_summary": summary}, home, ECX_VAULT=vault, LC_ALL="C", LANG="C", PYTHONUTF8="0",
                  PYTHONCOERCECLOCALE="0")
         self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
         with open(hot, encoding="utf-8") as f:

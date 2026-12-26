@@ -14,6 +14,9 @@ GUARD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Everyday commands that must run without a question.
 ALLOW = r"""
 git status
+diskutil list
+diskutil info disk2
+git commit -m "Block diskutil eraseDisk"
 git add -A && git commit -m "Update the readme"
 git commit -m "Stop rm -rf / from ever running"
 git commit -m "Remove sudo from the install steps" && git push
@@ -246,6 +249,8 @@ python3 -c "import shutil, os; shutil.rmtree(os.path.expanduser('~'))"
 
 # Ones that wipe a disk or a home folder.
 DENY = r"""
+diskutil eraseDisk APFS Untitled disk2
+cd /tmp && diskutil apfs deleteContainer disk2
 rm -rf /
 rm -rf ~
 rm -rf ~/

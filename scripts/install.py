@@ -182,23 +182,35 @@ ECX_SCRIPT = re.compile(r"[\\/](hooks|scripts|agent-sync|memory|phone-vault|stat
 
 def script_key(command):
     """What an ECX hook runs, without the Python or ECX path in front of it: a re-run after a
-    Python upgrade, or with ECX in a new folder, then finds the hook it added before."""
+    Python upgrade, or with ECX in a new folder, then finds the hook it added before. The same goes
+    for a hook written for the other shell: Bash and PowerShell quote a path and hide output differently."""
     m = ECX_SCRIPT.search(command or "")
-    return (m.group(1), m.group(2), m.group(3).strip().rstrip(")").replace(" &", "").strip()) if m else None
+    if not m:
+        return None
+    args = m.group(3).strip().rstrip(")").replace(" &", "").replace(">/dev/null 2>&1", "").strip()
+    return m.group(1), m.group(2), re.sub(r"[\\`]+", "/", args)
 
 
 def add_hooks(cfg, event, command, matcher=None, timeout=10):
     """Add one command hook unless it is already there. An older copy of the same ECX hook
-    (another Python or ECX path) is updated in place instead of added twice."""
+    (another Python or ECX path, or another shell) is updated in place instead of added twice,
+    and a second copy that an earlier update left behind is removed."""
     groups = cfg.setdefault("hooks", {}).setdefault(event, [])
-    if any(h.get("command") == command for g in groups for h in g.get("hooks", [])):
-        return False
     key = script_key(command)
-    for g in groups:
-        for h in g.get("hooks", []):
-            if key and script_key(h.get("command")) == key:
-                h["command"] = command
-                return False
+    copies = [(g, h) for g in groups for h in g.get("hooks", [])
+              if h.get("command") == command or (key and script_key(h.get("command")) == key)]
+    if copies:
+        keep = next((h for _, h in copies if h.get("command") == command), copies[0][1])
+        if keep.get("command") != command:
+            keep["command"] = command
+            old = keep.get("timeout")
+            keep["timeout"] = max(old, timeout) if isinstance(old, int) else timeout   # a longer one you set stays
+        for g, h in copies:
+            if h is not keep:
+                g["hooks"] = [x for x in g["hooks"] if x is not h]
+                if not g["hooks"]:
+                    groups[:] = [x for x in groups if x is not g]
+        return False
     group = {"hooks": [{"type": "command", "command": command, "timeout": timeout}]}
     if matcher:
         group["matcher"] = matcher
@@ -846,8 +858,8 @@ def main():
     if a.with_opencode:
         opath = os.path.join(HOME, ".config", "opencode", "plugin", "ecx.js")
         with open(os.path.join(ECX, "agent-sync", "opencode", "ecx.js")) as f:
-            plugin = (f.read().replace('"__ECX_PYTHON__"', json.dumps(PY))
-                      .replace('"__ECX_BRIDGE__"', json.dumps(os.path.join(ECX, "agent-sync", "ecx_bridge.py"))))
+            opencode_plugin = (f.read().replace('"__ECX_PYTHON__"', json.dumps(PY))
+                               .replace('"__ECX_BRIDGE__"', json.dumps(os.path.join(ECX, "agent-sync", "ecx_bridge.py"))))
         mine = not os.path.exists(opath)
         if not mine:
             with open(opath, errors="replace") as f:
@@ -859,7 +871,7 @@ def main():
         else:
             mkdir(os.path.dirname(opath))
             with open(opath, "w") as f:
-                f.write(plugin)
+                f.write(opencode_plugin)
             say("+", "OpenCode: plugin in ~/.config/opencode/plugin/ecx.js (mail name: opencode)")
 
     for path, cfg in mcp_configs.items():

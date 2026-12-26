@@ -166,6 +166,31 @@ def digest(cmd):
     return hashlib.sha256(cmd.encode()).hexdigest()
 
 
+def is_python_test_runner(cmd):
+    """Whether the command invokes pytest or unittest as its test runner."""
+    import shlex
+
+    try:
+        parts = shlex.split(cmd)
+    except ValueError:
+        return False
+    while parts:
+        program = os.path.basename(parts[0]).lower()
+        if program == "env":
+            parts = parts[1:]
+            while parts and (parts[0].startswith("-") or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", parts[0])):
+                parts = parts[1:]
+        elif program in ("uv", "poetry") and len(parts) > 2 and parts[1] == "run":
+            parts = parts[2:]
+        elif program in ("pytest", "pytest3"):
+            return True
+        elif re.fullmatch(r"python(?:\d+(?:\.\d+)*)?(?:\.exe)?", program):
+            return len(parts) > 2 and parts[1] == "-m" and parts[2] in ("pytest", "unittest")
+        else:
+            return False
+    return False
+
+
 def load_trust():
     try:
         with open(TRUST) as f:
@@ -281,7 +306,9 @@ def main():
                           "Install the project's dependencies to turn the check on.")
         return
 
-    if p.returncode == 0:
+    if p.returncode == 0 or (p.returncode == 5 and is_python_test_runner(cmd)):
+        if p.returncode == 5:
+            say(systemMessage=f"ECX: no tests were found (`{cmd}`), so the stop isn't blocked.")
         state["repos"][root] = fingerprint(root)[0]   # after the run, so files the tests write don't count
         state["tries"].pop(session, None)
         save(state)

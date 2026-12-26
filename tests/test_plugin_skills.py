@@ -30,8 +30,27 @@ class Layout(unittest.TestCase):
         self.assertIn("${CLAUDE_SKILL_DIR}/catchup.py", catchup)
         self.assertIn("~/.agents/skills/catchup/catchup.py", catchup)
         watchdog = open(os.path.join(PLUGIN_SKILLS, "watchdog", "SKILL.md"), encoding="utf-8").read()
-        self.assertIn("readlink ~/.agents/skills/watchdog)\")/../..", watchdog)
-        self.assertIn("${CLAUDE_PLUGIN_ROOT}", watchdog)   # Claude: the plugin, even after --core links only boot
+        self.assertIn('python3 "${CLAUDE_SKILL_DIR}/watchdog.py" on', watchdog)
+        self.assertIn('"$HOME/.agents/skills/watchdog/watchdog.py"', watchdog)
+
+    def test_the_watchdog_line_works_through_the_link(self):
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import install
+        home = tempfile.mkdtemp()
+        link = os.path.join(home, ".agents", "skills", "watchdog")
+        os.makedirs(os.path.dirname(link))
+        install.link_dir(os.path.join(PLUGIN_SKILLS, "watchdog"), link)
+        self.addCleanup(install.unlink_dir, link)
+        env = {**os.environ, "HOME": home, "USERPROFILE": home, "PY": sys.executable}
+        env["HOMEDRIVE"], env["HOMEPATH"] = os.path.splitdrive(home)   # where Windows PowerShell gets $HOME from
+        # sync.py answers an unknown word with its usage and changes nothing
+        script = '"$HOME/.agents/skills/watchdog/watchdog.py" nonsense'
+        argv = ["sh", "-c", f'"$PY" {script}']
+        if os.name == "nt":
+            argv = ["powershell", "-NoProfile", "-Command", f"& $env:PY {script}; exit $LASTEXITCODE"]
+        r = subprocess.run(argv, cwd=home, env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("usage: sync.py watchdog", r.stdout)
 
     def test_only_the_full_ecx_plugin_counts_as_on(self):
         sys.path.insert(0, os.path.join(ROOT, "scripts"))

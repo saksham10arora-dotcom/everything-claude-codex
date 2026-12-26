@@ -448,7 +448,13 @@ def _mail_text(m):
 
 
 def fmt_mail(me, msgs):
-    other = "codex" if me == "claude" else "claude"
+    senders = {m["from"] for m in msgs}
+    if len(senders) == 1:
+        other = next(iter(senders))
+    elif senders:
+        other = "<sender>"
+    else:
+        other = "codex" if me == "claude" else "claude"
     script = os.path.abspath(__file__)
     lines = []
     for m in msgs:

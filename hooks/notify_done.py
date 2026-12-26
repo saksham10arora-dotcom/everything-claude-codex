@@ -90,8 +90,18 @@ def main():
         if e.get("isSidechain") or e.get("isMeta"):
             continue
         content = (e.get("message") or {}).get("content")
-        if e.get("type") == "user" and isinstance(content, str) and not content.lstrip().startswith("<"):
-            started, reply = e.get("timestamp"), ""
+        if e.get("type") == "user":
+            text = text_of(content)
+            has_image = isinstance(content, list) and any(
+                isinstance(block, dict) and block.get("type") == "image"
+                for block in content
+            )
+            if (
+                not text.lstrip().startswith("[Request interrupted by user")
+                and not text.lstrip().startswith("<")
+                and (text or has_image)
+            ):
+                started, reply = e.get("timestamp"), ""
         elif e.get("type") == "assistant":
             reply = text_of(content) or reply
     if not started:

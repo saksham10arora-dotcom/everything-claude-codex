@@ -87,6 +87,24 @@ class Notify(unittest.TestCase):
 
 
 class MainInputEncoding(unittest.TestCase):
+    def run_main(self, entries):
+        with tempfile.TemporaryDirectory() as tmp:
+            transcript = os.path.join(tmp, "transcript.jsonl")
+            with open(transcript, "w", encoding="utf-8") as f:
+                for entry in entries:
+                    f.write(json.dumps(entry) + "\n")
+            raw = json.dumps({
+                "transcript_path": transcript,
+                "cwd": tmp,
+            }).encode("utf-8")
+            stdin = io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8")
+            env = {k: v for k, v in os.environ.items() if k != "ECX_QUIET_HOURS"}
+            with mock.patch.dict(os.environ, env, clear=True), \
+                    mock.patch.object(notify_done.sys, "stdin", stdin), \
+                    mock.patch.object(notify_done, "notify") as notify_mock:
+                notify_done.main()
+        return notify_mock
+
     def test_reads_utf8_cwd_even_when_stdin_is_cp1252(self):
         started = (datetime.now(timezone.utc) - timedelta(seconds=120)).isoformat()
         with tempfile.TemporaryDirectory() as tmp:
@@ -113,6 +131,49 @@ class MainInputEncoding(unittest.TestCase):
                 notify_done.main()
         notify_mock.assert_called_once()
         self.assertIn("Kyōto", notify_mock.call_args[0][0])
+
+    def test_newest_image_message_resets_the_start_time(self):
+        old = (datetime.now(timezone.utc) - timedelta(seconds=180)).isoformat()
+        recent = (datetime.now(timezone.utc) - timedelta(seconds=80)).isoformat()
+        notify_mock = self.run_main([
+            {"type": "user", "timestamp": old, "message": {"content": "hello"}},
+            {"type": "assistant", "message": {"content": "first reply"}},
+            {"type": "user", "timestamp": recent, "message": {
+                "content": [{"type": "image", "source": {"type": "base64", "data": "x"}}],
+            }},
+            {"type": "assistant", "message": {"content": "image reply"}},
+        ])
+        notify_mock.assert_called_once()
+        self.assertIn("took 1m", notify_mock.call_args[0][1])
+
+    def test_image_only_user_message_is_counted(self):
+        started = (datetime.now(timezone.utc) - timedelta(seconds=120)).isoformat()
+        notify_mock = self.run_main([
+            {"type": "user", "timestamp": started, "message": {
+                "content": [{"type": "image", "source": {"type": "base64", "data": "x"}}],
+            }},
+            {"type": "assistant", "message": {"content": "done"}},
+        ])
+        notify_mock.assert_called_once()
+
+    def test_tool_results_and_interruption_messages_do_not_reset_start(self):
+        started = (datetime.now(timezone.utc) - timedelta(seconds=120)).isoformat()
+        recent = (datetime.now(timezone.utc) - timedelta(seconds=10)).isoformat()
+        notify_mock = self.run_main([
+            {"type": "user", "timestamp": started, "message": {"content": "hello"}},
+            {"type": "user", "timestamp": recent, "message": {
+                "content": [{"type": "tool_result", "content": "tool output"}],
+            }},
+            {"type": "user", "timestamp": recent, "message": {
+                "content": "[Request interrupted by user]",
+            }},
+            {"type": "user", "timestamp": recent, "message": {
+                "content": [{"type": "text", "text": "[Request interrupted by user for tool use]"}],
+            }},
+            {"type": "user", "timestamp": recent, "message": {"content": "<tool invocation>"}},
+            {"type": "assistant", "message": {"content": "done"}},
+        ])
+        notify_mock.assert_called_once()
 
 
 if __name__ == "__main__":

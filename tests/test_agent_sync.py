@@ -147,6 +147,27 @@ class OwedMailTest(unittest.TestCase):
         msg = {"id": 1, "ts": ts(2), "from": "codex", "thread": "plan", "reply_wanted": True, "body": "hi"}
         self.assertIn(f'"{sys.executable}"', mod.fmt_mail("claude", [msg]))
 
+    def test_reply_hint_uses_the_sender_for_codex_to_claude(self):
+        self.sync("send", "--from", "codex", "--to", "claude", "--thread", "plan", "hello")
+        self.sync("send", "--from", "codex", "--to", "claude", "--thread", "plan", "again")
+        self.assertIn("--from claude --to codex --thread <thread>", self.sync("inbox", "--me", "claude"))
+
+    def test_reply_hint_uses_the_sender_for_cursor_to_claude(self):
+        self.sync("send", "--from", "cursor", "--to", "claude", "--thread", "plan", "hello")
+        self.assertIn("--from claude --to cursor --thread <thread>", self.sync("inbox", "--me", "claude"))
+
+    def test_reply_hint_uses_the_sender_for_codex_to_opencode(self):
+        self.sync("send", "--from", "codex", "--to", "opencode", "--thread", "plan", "hello")
+        self.assertIn("--from opencode --to codex --thread <thread>", self.sync("inbox", "--me", "opencode"))
+
+    def test_reply_hint_uses_placeholder_for_multiple_senders(self):
+        self.sync("send", "--from", "codex", "--to", "claude", "--thread", "one", "hello")
+        self.sync("send", "--from", "cursor", "--to", "claude", "--thread", "two", "hello")
+        self.assertIn("--from claude --to <sender> --thread <thread>", self.sync("inbox", "--me", "claude"))
+
+    def test_empty_inbox_keeps_existing_output(self):
+        self.assertEqual(self.sync("inbox", "--me", "claude"), "no new mail\n")
+
     def test_inbox_prints_utf8_when_the_pipe_defaults_to_cp1252(self):
         # Windows gives a pipe the cp1252 encoding, which has no "→".
         self.sync("send", "--from", "claude", "--to", "codex", "--thread", "plan", "please review")
@@ -386,27 +407,68 @@ class WatchTest(unittest.TestCase):
         path = os.path.join(d, "mail.jsonl")
         got = []
         gen = watch.follow(path, poll=0.05)
-        t = threading.Thread(target=lambda: [got.append(line) for line in gen], daemon=True)
+        t = threading.Thread(target=lambda: [got.append(next(gen)) for _ in range(2)], daemon=True)
+        os.makedirs(d)
         t.start()                                   # file does not exist yet: must wait, not crash
         import time
-        time.sleep(0.2)
+        try:
+            time.sleep(0.2)
+            pending = path + ".tmp"
+            with open(pending, "w") as f:
+                f.write("one\n")
+            os.replace(pending, path)
+            deadline = time.time() + 3
+            while time.time() < deadline and got != ["one\n"]:
+                time.sleep(0.05)
+            self.assertEqual(got, ["one\n"])
+            with open(path, "w") as f:              # mail cleared...
+                f.write("")
+            time.sleep(0.3)
+            with open(path, "a") as f:              # ...then new mail arrives
+                f.write("two\n")
+            t.join(3)
+            self.assertFalse(t.is_alive())
+            self.assertEqual(got, ["one\n", "two\n"])
+        finally:
+            if t.is_alive():
+                with open(path, "a") as f:
+                    f.write("cleanup\ncleanup\n")
+                t.join(3)
+            gen.close()
+
+    def test_skips_messages_in_preexisting_mail_file(self):
+        import importlib
+        import threading
+        import time
+        home = tempfile.mkdtemp()
+        d = os.path.join(home, ".agent-sync")
         os.makedirs(d)
+        path = os.path.join(d, "mail.jsonl")
         with open(path, "w") as f:
-            f.write("")
-        time.sleep(0.2)
-        with open(path, "a") as f:
-            f.write("one\n")
-        time.sleep(0.3)
-        with open(path, "w") as f:                  # mail cleared...
-            f.write("")
-        time.sleep(0.3)
-        with open(path, "a") as f:                  # ...then new mail arrives
-            f.write("two\n")
-        deadline = time.time() + 3
-        while time.time() < deadline and got != ["one\n", "two\n"]:
-            time.sleep(0.05)
-        self.assertEqual(got, ["one\n", "two\n"])
-        self.assertTrue(t.is_alive())
+            f.write("old\n")
+        sys.path.insert(0, os.path.dirname(self.WATCH))
+        try:
+            with mock.patch.dict(os.environ, sync_env(home), clear=True):
+                watch = importlib.reload(importlib.import_module("watch"))
+        finally:
+            sys.path.pop(0)
+        got = []
+        gen = watch.follow(path, poll=0.05)
+        t = threading.Thread(target=lambda: got.append(next(gen)), daemon=True)
+        t.start()
+        try:
+            time.sleep(0.2)
+            with open(path, "a") as f:
+                f.write("new\n")
+            t.join(3)
+            self.assertFalse(t.is_alive())
+            self.assertEqual(got, ["new\n"])
+        finally:
+            if t.is_alive():
+                with open(path, "a") as f:
+                    f.write("cleanup\n")
+                t.join(3)
+            gen.close()
 
     def test_prints_mail_a_pipe_in_the_default_encoding_cannot_hold(self):
         # /watchdog reads watch.py through a pipe, and on Windows a pipe defaults to cp1252, which has no "→".

@@ -357,13 +357,14 @@ def vault_sync(cfg, vault):
     hooks = cfg.get("hooks")
     if not isinstance(hooks, dict) or not os.path.isfile(script):
         return False
+    expected = os.path.normcase(os.path.normpath(script))
     for command in hook_commands({"hooks": {"Stop": hooks.get("Stop")}}):
         args = command_args(command)
         if args and os.path.basename(args[0]) == "nohup":
             args = args[1:]
         if args and os.path.basename(args[0]) in ("bash", "sh"):
             args = args[1:]
-        if args and args[0] == script:
+        if args and os.path.normcase(os.path.normpath(args[0])) == expected:
             return True
     return False
 
